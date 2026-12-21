@@ -1,0 +1,4033 @@
+import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
+
+// ============================================================================
+// CONSTANTES DE AISLAMIENTO POR SLUG ('expresion')
+// ============================================================================
+const SLUG = 'expresion';
+const SCHEMA_VERSION = 1;
+const STORAGE_KEY_DATA = `${SLUG}_datos`;
+const STORAGE_KEY_CONFIG = `${SLUG}_config`;
+const STORAGE_KEY_PRIVATE_AI = `${SLUG}_private_ai`;
+const STORAGE_KEY_CORRUPT = `${SLUG}_corrupto_backup`;
+const DEFAULT_AI_MODEL = 'gemini-3.8-flash';
+const DEFAULT_COURSE_ID = 'course_3ep_default';
+
+const MODALITY_META = {
+  oral: {
+    id: 'oral',
+    label: 'Expresión Oral',
+    short: 'Oral',
+    placeholderTask: 'Ej. Exposición: El Sistema Solar',
+    placeholderTpl: 'Ej. Debate en clase · 3º EP',
+    badgeLight: 'bg-teal-50 text-teal-700 border-teal-200',
+    badgeDark: 'bg-teal-500/15 text-teal-300 border-teal-500/30'
+  },
+  escrita: {
+    id: 'escrita',
+    label: 'Expresión Escrita',
+    short: 'Escrita',
+    placeholderTask: 'Ej. Cuento de aventuras U5',
+    placeholderTpl: 'Ej. Carta formal / Noticia · 3º EP',
+    badgeLight: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    badgeDark: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+  }
+};
+
+// ============================================================================
+// MARCO CURRICULAR DE EDUCACIÓN PRIMARIA: DECRETO 61/2022 (COMUNIDAD DE MADRID)
+// ============================================================================
+const GRADE_CATALOG = [
+  {
+    grade: '1º EP',
+    cycle: '1º Ciclo',
+    ageRange: '6-7 años',
+    focus: 'Expresión oral espontánea y guiada, articulación clara; escritura de oraciones sencillas con mayúscula y punto.'
+  },
+  {
+    grade: '2º EP',
+    cycle: '1º Ciclo',
+    ageRange: '7-8 años',
+    focus: 'Intervenciones orales breves con orden básico; textos escritos cortos con secuencia narrativa y signos básicos.'
+  },
+  {
+    grade: '3º EP',
+    cycle: '2º Ciclo',
+    ageRange: '8-9 años',
+    focus: 'Exposiciones orales estructuradas con vocabulario variado; redacción en párrafos con conectores y ortografía reglada básica.'
+  },
+  {
+    grade: '4º EP',
+    cycle: '2º Ciclo',
+    ageRange: '9-10 años',
+    focus: 'Presentaciones con apoyo visual y dominio del tema; textos coherentes, cohesión con conectores y revisión autónoma.'
+  },
+  {
+    grade: '5º EP',
+    cycle: '3º Ciclo',
+    ageRange: '10-11 años',
+    focus: 'Exposición y debate con registro adecuado y fluidez; textos narrativos/expositivos con cohesión y acentuación general.'
+  },
+  {
+    grade: '6º EP',
+    cycle: '3º Ciclo',
+    ageRange: '11-12 años',
+    focus: 'Oratoria segura, argumentación y escucha activa; textos complejos (argumentativos, noticias) con revisión crítica autónoma.'
+  }
+];
+
+const DECRETO_61_2022_BY_CYCLE = {
+  '1º Ciclo': `
+NORMATIVA: Decreto 61/2022 (BOCM Núm. 169, 18/07/2022) - Comunidad de Madrid.
+ÁREA: Lengua Castellana y Literatura - PRIMER CICLO (1º y 2º de Educación Primaria).
+COMPETENCIAS ESPECÍFICAS Y CRITERIOS:
+- CE 3 (3.1): Producir textos orales y multimodales coherentes, con planificación acompañada, sobre temas cercanos, con volumen y pronunciación adecuados.
+- CE 5 (5.1): Producir textos escritos y multimodales sencillos y coherentes ajustándose a modelos dados y movilizando estrategias elementales de planificación, textualización y revisión.
+- CE 9 (9.2): Revisar y mejorar los textos propios de manera acompañada a partir de la reflexión metalingüística básica.
+CALIFICACIONES OFICIALES (Art. 22.2): IN (<5), SU (5-5.99), BI (6-6.99), NT (7-8.99), SB (9-10).
+ATENCIÓN A LA DIVERSIDAD (Arts. 14-16): Equidad, inclusión, medidas DUA, DEA y ACNEE.`,
+
+  '2º Ciclo': `
+NORMATIVA: Decreto 61/2022 (BOCM Núm. 169, 18/07/2022) - Comunidad de Madrid.
+ÁREA: Lengua Castellana y Literatura - SEGUNDO CICLO (3º y 4º de Educación Primaria).
+COMPETENCIAS ESPECÍFICAS Y CRITERIOS:
+- CE 3 (3.1 / 3.2): Producir textos orales y multimodales con coherencia, entonación y postura adecuadas; participar en interacciones orales respetuosas.
+- CE 5 (5.1): Producir textos escritos y multimodales sencillos con coherencia y adecuación, organizando ideas en párrafos, usando conectores y normas ortográficas básicas.
+- CE 9 (9.2): Revisar y mejorar los textos propios y ajenos usando terminología básica adecuada.
+CALIFICACIONES OFICIALES (Art. 22.2): IN (<5), SU (5-5.99), BI (6-6.99), NT (7-8.99), SB (9-10).
+ATENCIÓN A LA DIVERSIDAD (Arts. 14-16): Equidad, inclusión, medidas DUA, DEA y ACNEE.`,
+
+  '3º Ciclo': `
+NORMATIVA: Decreto 61/2022 (BOCM Núm. 169, 18/07/2022) - Comunidad de Madrid.
+ÁREA: Lengua Castellana y Literatura - TERCER CICLO (5º y 6º de Educación Primaria).
+COMPETENCIAS ESPECÍFICAS Y CRITERIOS:
+- CE 3 (3.1 / 3.2): Producir textos orales y multimodales de relativa complejidad con planificación autónoma, fluidez, registro adecuado y argumentación.
+- CE 5 (5.1): Producir textos escritos y multimodales coherentes y cohesionados, aplicando normas gramaticales, ortográficas y de acentuación al servicio del texto.
+- CE 9 (9.2): Revisar y mejorar los textos propios y ajenos de manera autónoma a partir de la reflexión metalingüística.
+CALIFICACIONES OFICIALES (Art. 22.2): IN (<5), SU (5-5.99), BI (6-6.99), NT (7-8.99), SB (9-10).
+ATENCIÓN A LA DIVERSIDAD (Arts. 14-16): Equidad, inclusión, medidas DUA, DEA y ACNEE.`
+};
+
+const DEFAULT_LEVEL_LABELS = [
+  'Necesita mejorar',
+  'Regular',
+  'Adecuado',
+  'Bueno',
+  'Excelente'
+];
+
+// Expresión Oral (basada en RUBRICA_GENERAL del .tsx original) + Expresión Escrita
+const DEFAULT_RUBRICS_BY_CYCLE = {
+  '1º Ciclo': {
+    oral: {
+      title: 'Expresión Oral · 1º Ciclo EP',
+      subtitle: 'Decreto 61/2022 · Comunidad de Madrid · 1º y 2º Primaria',
+      modality: 'oral',
+      levelLabels: [...DEFAULT_LEVEL_LABELS],
+      criteria: [
+        {
+          id: 'volumen',
+          name: 'Volumen y Entonación',
+          weight: 20,
+          curriculumRef: 'CE 3.1 · Bloque B (Voz y pronunciación)',
+          levels: [
+            'Habla tan bajito que casi no se le oye. Le cuesta pronunciar con claridad.',
+            'Volumen bajo; se le oye desde cerca pero no desde el final del aula.',
+            'Volumen adecuado en la mayor parte de la intervención. Voz comprensible.',
+            'Se le escucha con claridad en toda la clase y da entonación a sus frases.',
+            'Voz clara, alegre y bien proyectada; entona con mucha expresividad.'
+          ]
+        },
+        {
+          id: 'postura',
+          name: 'Postura y Contacto Visual',
+          weight: 15,
+          curriculumRef: 'CE 3.2 · Bloque B (Comunicación no verbal)',
+          levels: [
+            'Se esconde o da la espalda al grupo. Evita mirar a sus compañeros.',
+            'Mira al suelo con nerviosismo o se mueve constantemente sin control.',
+            'Se coloca frente a la clase y mira a los compañeros de vez en cuando.',
+            'Postura relajada y atenta; mira a los compañeros mientras habla.',
+            'Muestra seguridad, mira con naturalidad a la clase y acompaña con gestos.'
+          ]
+        },
+        {
+          id: 'preparacion',
+          name: 'Preparación y Dominio',
+          weight: 20,
+          curriculumRef: 'CE 3.1 · Bloque B (Planificación acompañada)',
+          levels: [
+            'No recuerda de qué tenía que hablar ni con ayuda del docente.',
+            'Necesita mucha ayuda para recordar las ideas principales del tema.',
+            'Cuenta las ideas básicas con alguna indicación puntual del maestro/a.',
+            'Recuerda bien lo preparado y explica sus ideas con apoyo mínimo.',
+            'Conoce muy bien su tema y lo cuenta con seguridad y naturalidad.'
+          ]
+        },
+        {
+          id: 'estructura',
+          name: 'Estructura (Inicio, Desarrollo, Cierre)',
+          weight: 15,
+          curriculumRef: 'CE 3.1 · Bloque B (Orden de ideas)',
+          levels: [
+            'Dice frases sueltas sin orden; no se entiende el principio ni el final.',
+            'Empieza o termina de golpe, olvidando saludar o cerrar su turno.',
+            'Tiene un orden básico (cuenta qué es y algún detalle) con ayuda.',
+            'Saluda, explica dos o tres ideas ordenadas y se despide correctamente.',
+            'Organiza muy bien su exposición de principio a fin y cierra con claridad.'
+          ]
+        },
+        {
+          id: 'vocabulario',
+          name: 'Vocabulario',
+          weight: 15,
+          curriculumRef: 'CE 3.1 · Bloque D (Léxico básico)',
+          levels: [
+            'Vocabulario muy limitado; cuesta entender lo que quiere decir.',
+            'Repite mucho las mismas palabras sencillas al explicarse.',
+            'Usa palabras cotidianas correctas y comprensibles para su edad.',
+            'Utiliza palabras adecuadas y alguna palabra nueva del tema trabajado.',
+            'Emplea un vocabulario variado y preciso que enriquece su explicación.'
+          ]
+        },
+        {
+          id: 'fluidez',
+          name: 'Fluidez y Ritmo',
+          weight: 15,
+          curriculumRef: 'CE 3.1 · Bloque B (Fluidez oral)',
+          levels: [
+            'Se bloquea con mucha frecuencia y le cuesta enlazar palabras.',
+            'Hace pausas muy largas o habla demasiado rápido sin detenerse.',
+            'Ritmo aceptable con algunas dudas o repeticiones propias de su edad.',
+            'Habla con soltura y ritmo cómodo que permite seguirle fácilmente.',
+            'Se expresa con gran fluidez, naturalidad y pausas adecuadas.'
+          ]
+        }
+      ]
+    },
+    escrita: {
+      title: 'Expresión Escrita · 1º Ciclo EP',
+      subtitle: 'Decreto 61/2022 · Comunidad de Madrid · 1º y 2º Primaria',
+      modality: 'escrita',
+      levelLabels: [...DEFAULT_LEVEL_LABELS],
+      criteria: [
+        {
+          id: 'adecuacion',
+          name: 'Adecuación y Propósito',
+          weight: 15,
+          curriculumRef: 'CE 5.1 · Bloque B (Propósito comunicativo)',
+          levels: [
+            'El escrito no responde a la consigna propuesta ni con apoyo.',
+            'Responde solo parcialmente a lo pedido; faltan ideas clave.',
+            'Se ajusta a la tarea pedida de forma sencilla y comprensible.',
+            'Cumple bien el objetivo de la actividad (cuento, nota, descripción...).',
+            'Responde con creatividad y total adecuación al tipo de texto y lector.'
+          ]
+        },
+        {
+          id: 'coherencia',
+          name: 'Coherencia y Orden de Ideas',
+          weight: 20,
+          curriculumRef: 'CE 5.1 · Bloque B (Secuencia textual)',
+          levels: [
+            'Frases inconexas que no permiten seguir el sentido del texto.',
+            'Ideas algo mezcladas; cuesta identificar inicio y final.',
+            'Secuencia comprensible con un orden básico guiado.',
+            'Ideas bien ordenadas (principio, desarrollo y final claros).',
+            'Texto muy claro, bien secuenciado y completo para su nivel.'
+          ]
+        },
+        {
+          id: 'cohesion',
+          name: 'Cohesión y Conectores',
+          weight: 15,
+          curriculumRef: 'CE 5.1 · Bloque B (Enlace de oraciones)',
+          levels: [
+            'No enlaza las oraciones ni repite referencias con claridad.',
+            'Repite constantemente el mismo nexo ("y... y...") en todo el texto.',
+            'Enlaza oraciones sencillas usando conectores básicos (y, pero, luego).',
+            'Varía algunos conectores temporales sencillos (primero, después, al final).',
+            'Une las ideas con fluidez y naturalidad usando conectores variados.'
+          ]
+        },
+        {
+          id: 'ortografia',
+          name: 'Ortografía y Puntuación',
+          weight: 20,
+          curriculumRef: 'CE 5.1 · Bloque D (Ortografía natural y punto)',
+          levels: [
+            'Numerosas omisiones o sustituciones; sin mayúscula ni punto.',
+            'Frecuentes errores de ortografía natural y olvidos de puntuación básica.',
+            'Ortografía comprensible; aplica mayúscula inicial y punto final en casi todo.',
+            'Pocos errores; cuida mayúsculas, puntos y signos trabajados (¿? ¡!).',
+            'Ortografía natural muy precisa y uso correcto de los signos básicos.'
+          ]
+        },
+        {
+          id: 'lexico',
+          name: 'Léxico y Gramática',
+          weight: 15,
+          curriculumRef: 'CE 5.1 · Bloque D (Vocabulario y concordancia)',
+          levels: [
+            'Frases muy incompletas con frecuentes fallos de concordancia.',
+            'Vocabulario muy pobre y varias discordancias de género o número.',
+            'Oraciones sencillas correctas y vocabulario cotidiano adecuado.',
+            'Concordancia correcta y uso de adjetivos o palabras nuevas del tema.',
+            'Vocabulario variado y oraciones bien construidas para su edad.'
+          ]
+        },
+        {
+          id: 'presentacion',
+          name: 'Presentación y Revisión',
+          weight: 15,
+          curriculumRef: 'CE 9.2 · CPSAA5 (Revisión acompañada)',
+          levels: [
+            'Letra ilegible, hoja desordenada y no revisa ni con ayuda.',
+            'Presentación descuidada y revisión muy superficial.',
+            'Letra legible, orden básico y corrige algún fallo con guía.',
+            'Cuida la limpieza, los espacios entre palabras y revisa con atención.',
+            'Presentación muy cuidada y revisión eficaz con interés por mejorar.'
+          ]
+        }
+      ]
+    }
+  },
+
+  '2º Ciclo': {
+    oral: {
+      title: 'Presentación Oral General · 2º Ciclo EP',
+      subtitle: 'Decreto 61/2022 · Comunidad de Madrid · 3º y 4º Primaria',
+      modality: 'oral',
+      levelLabels: [...DEFAULT_LEVEL_LABELS],
+      criteria: [
+        {
+          id: 'volumen',
+          name: 'Volumen y Entonación',
+          weight: 20,
+          curriculumRef: 'CE 3.1 · Bloque B (Voz y entonación)',
+          levels: [
+            'Voz muy baja, casi no se le escucha. Tono monótono que aburre.',
+            'Volumen bajo. Intenta cambiar la entonación pero le cuesta mantenerla.',
+            'Volumen adecuado la mayor parte del tiempo. Entonación correcta pero poco expresiva.',
+            'Buena voz, se le escucha bien. Usa la entonación para dar sentido a lo que dice.',
+            'Voz clara y fuerte. Entonación muy expresiva que capta totalmente la atención.'
+          ]
+        },
+        {
+          id: 'postura',
+          name: 'Postura y Contacto Visual',
+          weight: 15,
+          curriculumRef: 'CE 3.2 · Bloque B (Comunicación no verbal)',
+          levels: [
+            'Mira siempre al suelo o al papel. Se mueve sin control o da la espalda.',
+            'Poco contacto visual con los compañeros. Postura cerrada o algo nerviosa.',
+            'Mira al público a ratos. Postura aceptable, aunque con algunos movimientos de nerviosismo.',
+            'Mantiene contacto visual frecuente. Postura relajada y natural la mayor parte del tiempo.',
+            'Mira a todos los compañeros con seguridad. Postura abierta, usando gestos que ayudan a explicar.'
+          ]
+        },
+        {
+          id: 'preparacion',
+          name: 'Preparación y Dominio',
+          weight: 20,
+          curriculumRef: 'CE 3.1 · Bloque B (Planificación y ensayo)',
+          levels: [
+            'No parece haber preparado el tema. Duda constantemente y no sabe seguir.',
+            'Preparación mínima. Lee casi todo el tiempo o se queda en blanco a menudo.',
+            'Conoce el tema básico, pero necesita mirar sus notas frecuentemente.',
+            'Domina bien el tema. Usa notas solo como apoyo puntual. Se nota que ha ensayado.',
+            'Dominio absoluto del tema. No necesita leer, explica con sus propias palabras y mucha seguridad.'
+          ]
+        },
+        {
+          id: 'estructura',
+          name: 'Estructura (Inicio, Desarrollo, Cierre)',
+          weight: 15,
+          curriculumRef: 'CE 3.1 · Bloque B (Organización del discurso)',
+          levels: [
+            'Desordenado. No se sabe de qué habla o termina de golpe sin avisar.',
+            'Falta una parte clara (ej. empieza sin saludar o no hay conclusión). Ideas algo desordenadas.',
+            'Tiene un orden básico, pero a veces mezcla ideas o la conclusión es muy rápida.',
+            'Estructura clara: saluda, explica el tema con orden y hace una buena despedida.',
+            'Excelente organización. Conecta las ideas perfectamente y cierra la exposición dejando un gran mensaje.'
+          ]
+        },
+        {
+          id: 'vocabulario',
+          name: 'Vocabulario',
+          weight: 15,
+          curriculumRef: 'CE 3.1 · Bloque D (Precisión léxica)',
+          levels: [
+            'Usa palabras muy repetitivas o incorrectas. Difícil de entender.',
+            'Vocabulario muy básico. Le faltan palabras para explicar bien su idea.',
+            'Usa palabras adecuadas, aunque sencillas. Se entiende bien el mensaje.',
+            'Usa vocabulario variado y algunas palabras nuevas relacionadas con el tema.',
+            'Vocabulario rico y preciso. Explica palabras difíciles si aparecen para que todos lo entiendan.'
+          ]
+        },
+        {
+          id: 'fluidez',
+          name: 'Fluidez y Ritmo',
+          weight: 15,
+          curriculumRef: 'CE 3.1 · Bloque B (Ritmo y pausas)',
+          levels: [
+            'Habla a trompicones, muy lento o demasiado rápido. Cuesta mucho seguirle.',
+            'Se atasca a menudo o hace pausas muy largas y silenciosas.',
+            'Ritmo normal, aunque con algunas dudas o muletillas ("ehhh", "y...").',
+            'Habla con fluidez, a buen ritmo, haciendo pausas adecuadas para respirar.',
+            'Ritmo perfecto y muy natural. Hace pausas intencionadas para dar emoción.'
+          ]
+        }
+      ]
+    },
+    escrita: {
+      title: 'Expresión Escrita · 2º Ciclo EP',
+      subtitle: 'Decreto 61/2022 · Comunidad de Madrid · 3º y 4º Primaria',
+      modality: 'escrita',
+      levelLabels: [...DEFAULT_LEVEL_LABELS],
+      criteria: [
+        {
+          id: 'adecuacion',
+          name: 'Adecuación y Propósito',
+          weight: 15,
+          curriculumRef: 'CE 5.1 · Bloque B (Tipo textual y destinatario)',
+          levels: [
+            'No se ajusta al tema ni al tipo de texto solicitado.',
+            'Adecuación parcial; omite elementos básicos de la consigna.',
+            'Cumple el propósito principal con formato básico reconocible.',
+            'Buena adecuación al propósito, género (cuento, carta, noticia...) y lector.',
+            'Excelente adecuación comunicativa; tono y formato plenamente logrados.'
+          ]
+        },
+        {
+          id: 'coherencia',
+          name: 'Coherencia y Estructura en Párrafos',
+          weight: 20,
+          curriculumRef: 'CE 5.1 · Bloque B (Organización en párrafos)',
+          levels: [
+            'Texto sin orden ni sentido global; todo en un bloque confuso.',
+            'Ideas desordenadas o incompletas; separación en párrafos poco clara.',
+            'Orden lógico básico (inicio, desarrollo y cierre), aunque con párrafos irregulares.',
+            'Buena organización en párrafos diferenciados con progresión clara.',
+            'Estructura sobresaliente en párrafos equilibrados y gran coherencia global.'
+          ]
+        },
+        {
+          id: 'cohesion',
+          name: 'Cohesión y Conectores',
+          weight: 15,
+          curriculumRef: 'CE 5.1 · Bloque B (Cohesión textual)',
+          levels: [
+            'Oraciones sueltas sin conexión ni uso adecuado de pronombres.',
+            'Repeticiones constantes de palabras y uso muy limitado de conectores.',
+            'Usa conectores sencillos (y, pero, porque, después) de forma correcta.',
+            'Emplea conectores variados y evita repeticiones innecesarias.',
+            'Texto muy fluido; integra conectores temporales, causales y de orden con naturalidad.'
+          ]
+        },
+        {
+          id: 'ortografia',
+          name: 'Ortografía y Puntuación',
+          weight: 20,
+          curriculumRef: 'CE 5.1 · Bloque D (Ortografía reglada básica)',
+          levels: [
+            'Numerosos errores ortográficos y ausencia de signos que dificultan leer.',
+            'Abundantes fallos en reglas trabajadas (b/v, g/j, h, r/rr) y puntos/comas.',
+            'Algunos errores aislados en ortografía reglada o mayúsculas tras punto.',
+            'Escasos errores leves; usa bien puntos, comas, interrogación y exclamación.',
+            'Ortografía y puntuación muy precisas conforme a las reglas del ciclo.'
+          ]
+        },
+        {
+          id: 'lexico',
+          name: 'Léxico y Gramática',
+          weight: 15,
+          curriculumRef: 'CE 5.1 · Bloque D (Vocabulario y concordancia)',
+          levels: [
+            'Vocabulario muy pobre y frecuentes errores gramaticales o de concordancia.',
+            'Expresiones repetitivas y varios fallos en tiempos verbales o concordancias.',
+            'Léxico adecuado y gramática mayoritariamente correcta.',
+            'Vocabulario variado y preciso; buena construcción de oraciones.',
+            'Riqueza léxica notable y dominio gramatical claro y expresivo.'
+          ]
+        },
+        {
+          id: 'presentacion',
+          name: 'Presentación y Revisión',
+          weight: 15,
+          curriculumRef: 'CE 9.2 · CPSAA5 (Autocorrección y orden)',
+          levels: [
+            'Ilegible, sin márgenes y sin intento de revisión del borrador.',
+            'Poco limpio o con tachones; corrige muy pocos errores evidentes.',
+            'Presentación aceptable y realiza una revisión básica guiada.',
+            'Letra clara, márgenes respetados y revisa corrigiendo la mayoría de fallos.',
+            'Presentación impecable y revisión autónoma eficaz antes de entregar.'
+          ]
+        }
+      ]
+    }
+  },
+
+  '3º Ciclo': {
+    oral: {
+      title: 'Expresión Oral · 3º Ciclo EP',
+      subtitle: 'Decreto 61/2022 · Comunidad de Madrid · 5º y 6º Primaria',
+      modality: 'oral',
+      levelLabels: [...DEFAULT_LEVEL_LABELS],
+      criteria: [
+        {
+          id: 'volumen',
+          name: 'Volumen y Entonación',
+          weight: 20,
+          curriculumRef: 'CE 3.1 · Bloque B (Dicción y prosodia)',
+          levels: [
+            'Voz inaudible o tono completamente plano que impide seguir el mensaje.',
+            'Volumen insuficiente o dicción imprecisa en gran parte de la intervención.',
+            'Volumen correcto y entonación adecuada con escasa modulación.',
+            'Voz clara, proyectada y entonación variada adaptada al contenido.',
+            'Dominio prosódico sobresaliente: dicción nítida, énfasis y gran capacidad expresiva.'
+          ]
+        },
+        {
+          id: 'postura',
+          name: 'Postura y Contacto Visual',
+          weight: 15,
+          curriculumRef: 'CE 3.2 · Bloque B (Comunicación no verbal)',
+          levels: [
+            'Evita mirar al público y mantiene postura rígida o inadecuada.',
+            'Contacto visual escaso; depende demasiado del soporte o notas.',
+            'Alterna contacto visual aceptable con momentos de inseguridad corporal.',
+            'Postura segura y abierta; conecta visualmente con todo el grupo.',
+            'Presencia escénica muy natural; gestualidad intencionada que refuerza cada idea.'
+          ]
+        },
+        {
+          id: 'preparacion',
+          name: 'Preparación y Dominio',
+          weight: 20,
+          curriculumRef: 'CE 3.1 · Bloque B (Planificación y rigor)',
+          levels: [
+            'Sin preparación aparente; información errónea o bloqueos constantes.',
+            'Lee de forma literal la mayoría del tiempo sin sintetizar ideas.',
+            'Conoce los datos esenciales, aunque recurre frecuentemente al guion.',
+            'Domina con soltura los contenidos y responde preguntas con coherencia.',
+            'Dominio profundo y crítico del tema; argumenta con ejemplos y sin leer.'
+          ]
+        },
+        {
+          id: 'estructura',
+          name: 'Estructura (Inicio, Desarrollo, Cierre)',
+          weight: 15,
+          curriculumRef: 'CE 3.1 · Bloque B (Cohesión del discurso)',
+          levels: [
+            'Sin estructura identificable; salta entre ideas sin hilo conductor.',
+            'Estructura incompleta (falta introducción motivadora o conclusión).',
+            'Desarrollo comprensible con inicio y cierre convencionales.',
+            'Discurso bien estructurado con transiciones claras y resumen final.',
+            'Estructura excelente con gancho inicial, progresión sólida y cierre memorable.'
+          ]
+        },
+        {
+          id: 'vocabulario',
+          name: 'Vocabulario',
+          weight: 15,
+          curriculumRef: 'CE 3.1 · Bloque D (Registro y léxico específico)',
+          levels: [
+            'Registro inadecuado y vocabulario muy pobre o impreciso.',
+            'Uso de términos coloquiales o repetitivos en un contexto formal.',
+            'Vocabulario correcto y comprensible acorde a 3º Ciclo.',
+            'Registro adecuado con léxico específico del tema tratado.',
+            'Léxico rico, variado y riguroso; aclara tecnicismos con naturalidad.'
+          ]
+        },
+        {
+          id: 'fluidez',
+          name: 'Fluidez y Ritmo',
+          weight: 15,
+          curriculumRef: 'CE 3.1 · Bloque B (Fluidez y control del tiempo)',
+          levels: [
+            'Discurso entrecortado, con pausas largas o ritmo acelerado difícil de seguir.',
+            'Frecuentes muletillas o vacilaciones que rompen el hilo comunicativo.',
+            'Fluidez aceptable con alguna muletilla ocasional o desajuste de tiempo.',
+            'Habla con fluidez, ritmo equilibrado y buen control del tiempo asignado.',
+            'Fluidez excelente, pausas estratégicas y dominio completo del ritmo expositivo.'
+          ]
+        }
+      ]
+    },
+    escrita: {
+      title: 'Expresión Escrita · 3º Ciclo EP',
+      subtitle: 'Decreto 61/2022 · Comunidad de Madrid · 5º y 6º Primaria',
+      modality: 'escrita',
+      levelLabels: [...DEFAULT_LEVEL_LABELS],
+      criteria: [
+        {
+          id: 'adecuacion',
+          name: 'Adecuación y Propósito',
+          weight: 15,
+          curriculumRef: 'CE 5.1 · Bloque B (Registro, género y audiencia)',
+          levels: [
+            'No respeta la tipología textual ni el registro requerido.',
+            'Se desvía parcialmente de la finalidad o carece de rasgos propios del género.',
+            'Adecuación general correcta a la consigna y al destinatario.',
+            'Ajuste preciso al propósito, estructura del género y registro formal/informal.',
+            'Adecuación sobresaliente; voz propia, propósito claro y gran eficacia comunicativa.'
+          ]
+        },
+        {
+          id: 'coherencia',
+          name: 'Coherencia y Estructura en Párrafos',
+          weight: 20,
+          curriculumRef: 'CE 5.1 · Bloque B (Progresión temática)',
+          levels: [
+            'Ideas contradictorias o sin orden; carece de párrafos funcionales.',
+            'Párrafos descompensados o salto brusco entre argumentos/hechos.',
+            'Organización comprensible en introducción, desarrollo y conclusión.',
+            'Párrafos bien delimitados con una idea principal clara en cada uno.',
+            'Excelente arquitectura textual: progresión temática rigurosa y cierre sólido.'
+          ]
+        },
+        {
+          id: 'cohesion',
+          name: 'Cohesión y Conectores',
+          weight: 15,
+          curriculumRef: 'CE 5.1 · Bloque B (Conectores discursivos)',
+          levels: [
+            'Ausencia de conectores; abundantes repeticiones que empobrecen el texto.',
+            'Uso repetitivo de nexos básicos sin mecanismos de referencia.',
+            'Conectores adecuados y algunas sustituciones léxicas o pronominales.',
+            'Variedad de conectores (de contraste, causa, consecuencia, orden).',
+            'Cohesión ejemplar con conectores precisos y fluidez estilística notable.'
+          ]
+        },
+        {
+          id: 'ortografia',
+          name: 'Ortografía y Puntuación',
+          weight: 20,
+          curriculumRef: 'CE 5.1 · Bloque D (Ortografía y acentuación)',
+          levels: [
+            'Numerosas faltas ortográficas, de tildes y de puntuación esencial.',
+            'Frecuentes errores en reglas generales de acentuación y signos.',
+            'Errores puntuales en hiatos, homófonos o signos menos frecuentes.',
+            'Escasos errores leves; domina acentuación general y puntuación variada.',
+            'Corrección ortográfica, acentual y de puntuación excelente (raya, comillas, dos puntos).'
+          ]
+        },
+        {
+          id: 'lexico',
+          name: 'Léxico y Gramática',
+          weight: 15,
+          curriculumRef: 'CE 5.1 · Bloque D (Sintaxis y riqueza léxica)',
+          levels: [
+            'Estructuras sintácticas incorrectas y vocabulario muy limitado.',
+            'Repeticiones frecuentes y fallos en concordancias o tiempos verbales.',
+            'Construcción gramatical correcta y vocabulario apropiado.',
+            'Léxico preciso, variedad de estructuras oracionales y buen manejo verbal.',
+            'Riqueza léxica y precisión sintáctica sobresalientes para el nivel.'
+          ]
+        },
+        {
+          id: 'presentacion',
+          name: 'Presentación y Revisión',
+          weight: 15,
+          curriculumRef: 'CE 9.2 · CPSAA5 (Edición y revisión autónoma)',
+          levels: [
+            'Sin cuidado formal ni evidencias de revisión previa.',
+            'Presentación irregular y revisión insuficiente del borrador.',
+            'Escrito limpio y ordenado con corrección básica de errores.',
+            'Buena maquetación/caligrafía y mejora visible tras la revisión.',
+            'Presentación sobresaliente y revisión crítica autónoma muy rigurosa.'
+          ]
+        }
+      ]
+    }
+  }
+};
+
+const AI_QUICK_PROMPTS = {
+  oral: [
+    {
+      label: 'Debate',
+      text: 'Adapta la rúbrica de Expresión Oral para evaluar un DEBATE escolar (respeto de turnos, argumentación con razones, escucha activa y refutación respetuosa). Reequilibra los pesos al 100%.'
+    },
+    {
+      label: 'Exposición con apoyo visual',
+      text: 'Adapta la rúbrica para una EXPOSICIÓN ORAL con mural o diapositivas, añadiendo un criterio de "Uso de apoyos visuales" (15%) y ajustando los demás pesos para sumar 100%.'
+    },
+    {
+      label: 'Entrevista / Podcast',
+      text: 'Adapta los criterios y descriptores para evaluar una ENTREVISTA o PODCAST escolar (formulación de preguntas, escucha, naturalidad y vocalización) con pesos sumando 100%.'
+    },
+    {
+      label: 'Teatro / Dramatización',
+      text: 'Adapta esta rúbrica oral para una DRAMATIZACIÓN O TEATRO breve (expresión corporal, intención dramática, proyección de voz e interacción escénica). Pesos al 100%.'
+    },
+    {
+      label: 'Adaptación DUA / Timidez',
+      text: 'Adapta los descriptores para alumnado con apoyo DUA o timidez elevada (Arts. 14-16 Decreto 61/2022), permitiendo formato en pequeño grupo o guion de apoyo y valorando el progreso.'
+    }
+  ],
+  escrita: [
+    {
+      label: 'Cuento / Narrativa',
+      text: 'Adapta la rúbrica de Expresión Escrita para evaluar un CUENTO (personajes, conflicto y desenlace, diálogos, creatividad y descripción). Reequilibra los pesos al 100%.'
+    },
+    {
+      label: 'Carta / Correo',
+      text: 'Adapta la rúbrica para una CARTA o correo (lugar y fecha, saludo, cuerpo organizado, despedida y registro adecuado al destinatario). Suma exacta 100%.'
+    },
+    {
+      label: 'Noticia escolar',
+      text: 'Adapta criterios y descriptores para redactar una NOTICIA (titular atractivo, entradilla con qué/quién/cuándo/dónde, objetividad y párrafos breves). Pesos al 100%.'
+    },
+    {
+      label: 'Texto argumentativo',
+      text: 'Adapta esta rúbrica escrita para un TEXTO ARGUMENTATIVO (tesis clara, mínimo dos argumentos con ejemplos, conectores de contraste y conclusión). Pesos al 100%.'
+    },
+    {
+      label: 'Adaptación DEA / Dislexia',
+      text: 'Adapta los descriptores para alumnado con DEA/Dislexia (Art. 16 Decreto 61/2022), priorizando ideas, coherencia y proceso de revisión por encima de penalizaciones ortográficas.'
+    }
+  ]
+};
+
+// ============================================================================
+// UTILIDADES GENERALES
+// ============================================================================
+function deepClone(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getCycleForGrade(grade) {
+  const found = GRADE_CATALOG.find((g) => g.grade === grade);
+  return found ? found.cycle : '2º Ciclo';
+}
+
+function buildRubric(grade, modality, customName) {
+  const cycle = getCycleForGrade(grade);
+  const mod = modality === 'escrita' ? 'escrita' : 'oral';
+  const base = (DEFAULT_RUBRICS_BY_CYCLE[cycle] && DEFAULT_RUBRICS_BY_CYCLE[cycle][mod]) || DEFAULT_RUBRICS_BY_CYCLE['2º Ciclo'][mod];
+  const label = mod === 'oral' ? 'Expresión Oral' : 'Expresión Escrita';
+  return {
+    title: `${label} · ${customName || grade}`,
+    subtitle: `Decreto 61/2022 · Comunidad de Madrid · ${cycle} (${grade})`,
+    modality: mod,
+    levelLabels: [...base.levelLabels],
+    criteria: base.criteria.map((c) => ({ ...c, levels: [...c.levels] }))
+  };
+}
+
+function buildCourseRubrics(grade, customName) {
+  return {
+    oral: buildRubric(grade, 'oral', customName),
+    escrita: buildRubric(grade, 'escrita', customName)
+  };
+}
+
+function getOfficialGrade(score) {
+  if (score >= 9) {
+    return {
+      code: 'SB',
+      label: 'Sobresaliente',
+      hex: '#10b981',
+      badgeLight: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      badgeDark: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+    };
+  }
+  if (score >= 7) {
+    return {
+      code: 'NT',
+      label: 'Notable',
+      hex: '#3b82f6',
+      badgeLight: 'bg-blue-50 text-blue-700 border-blue-200',
+      badgeDark: 'bg-blue-500/15 text-blue-300 border-blue-500/30'
+    };
+  }
+  if (score >= 6) {
+    return {
+      code: 'BI',
+      label: 'Bien',
+      hex: '#06b6d4',
+      badgeLight: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+      badgeDark: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+    };
+  }
+  if (score >= 5) {
+    return {
+      code: 'SU',
+      label: 'Suficiente',
+      hex: '#f59e0b',
+      badgeLight: 'bg-amber-50 text-amber-700 border-amber-200',
+      badgeDark: 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+    };
+  }
+  return {
+    code: 'IN',
+    label: 'Insuficiente',
+    hex: '#f43f5e',
+    badgeLight: 'bg-rose-50 text-rose-700 border-rose-200',
+    badgeDark: 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+  };
+}
+
+function getLevelVisual(levelIdx, totalLevels, isDark) {
+  const ratio = totalLevels <= 1 ? 1 : levelIdx / (totalLevels - 1);
+  if (ratio <= 0.15) {
+    return {
+      dot: 'bg-rose-500',
+      selected: isDark
+        ? 'bg-rose-500/15 border-rose-500/70 ring-1 ring-rose-500/40 text-rose-100'
+        : 'bg-rose-50/90 border-rose-400 ring-2 ring-rose-500/20 text-rose-950'
+    };
+  }
+  if (ratio <= 0.38) {
+    return {
+      dot: 'bg-orange-500',
+      selected: isDark
+        ? 'bg-orange-500/15 border-orange-500/70 ring-1 ring-orange-500/40 text-orange-100'
+        : 'bg-orange-50/90 border-orange-400 ring-2 ring-orange-500/20 text-orange-950'
+    };
+  }
+  if (ratio <= 0.62) {
+    return {
+      dot: 'bg-amber-500',
+      selected: isDark
+        ? 'bg-amber-500/15 border-amber-500/70 ring-1 ring-amber-500/40 text-amber-100'
+        : 'bg-amber-50/90 border-amber-400 ring-2 ring-amber-500/20 text-amber-950'
+    };
+  }
+  if (ratio <= 0.85) {
+    return {
+      dot: 'bg-sky-500',
+      selected: isDark
+        ? 'bg-sky-500/15 border-sky-500/70 ring-1 ring-sky-500/40 text-sky-100'
+        : 'bg-sky-50/90 border-sky-400 ring-2 ring-sky-500/20 text-sky-950'
+    };
+  }
+  return {
+    dot: 'bg-emerald-500',
+    selected: isDark
+      ? 'bg-emerald-500/15 border-emerald-500/70 ring-1 ring-emerald-500/40 text-emerald-100'
+      : 'bg-emerald-50/90 border-emerald-400 ring-2 ring-emerald-500/20 text-emerald-950'
+  };
+}
+
+function sanitizeDocId(text) {
+  return encodeURIComponent(String(text || '').trim().toLowerCase())
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .slice(0, 120) || 'alumno';
+}
+
+function getInitials(name) {
+  const parts = String(name || '?').replace(/\(.*?\)/g, '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return 'EP';
+}
+
+function getTotalWeight(targetRubric) {
+  if (!targetRubric || !Array.isArray(targetRubric.criteria)) return 0;
+  return targetRubric.criteria.reduce((sum, c) => sum + (Number(c.weight) || 0), 0);
+}
+
+// Con 5 niveles y suma 100 equivale exactamente a ((puntuación / 5) * peso / 100) * 10
+function calculateTotal(currentScores, targetRubric) {
+  if (!targetRubric || !Array.isArray(targetRubric.criteria) || !targetRubric.criteria.length) return 0;
+  const levelsCount = (targetRubric.levelLabels && targetRubric.levelLabels.length) || 5;
+  const weightSum = targetRubric.criteria.reduce((acc, c) => acc + (Number(c.weight) || 0), 0);
+  if (weightSum <= 0) return 0;
+
+  let total = 0;
+  targetRubric.criteria.forEach((crit) => {
+    const level = currentScores && currentScores[crit.id];
+    if (level) {
+      total += (level / levelsCount) * ((Number(crit.weight) || 0) / weightSum) * 10;
+    }
+  });
+  return total;
+}
+
+// ============================================================================
+// DATOS DEMO INICIALES (ANONIMIZADOS RGPD, updatedAt = null)
+// ============================================================================
+function buildInitialCourse() {
+  return {
+    id: DEFAULT_COURSE_ID,
+    name: '3º EP',
+    grade: '3º EP',
+    cycle: '2º Ciclo',
+    rubrics: buildCourseRubrics('3º EP', '3º EP'),
+    createdAt: 1700000000000
+  };
+}
+
+function buildDemoEvaluations(course) {
+  const now = Date.now();
+  const day = 86400000;
+
+  const makeEval = (id, studentName, modality, taskTitle, adaptationType, scores, comment, daysAgo) => {
+    const rubricRef = course.rubrics[modality];
+    const totalGrade = calculateTotal(scores, rubricRef);
+    return {
+      id,
+      courseId: course.id,
+      courseName: course.name,
+      grade: course.grade,
+      cycle: course.cycle,
+      modality,
+      studentName,
+      taskTitle,
+      adaptationType,
+      scores,
+      totalGrade,
+      officialGrade: getOfficialGrade(totalGrade).code,
+      teacherComment: comment,
+      attachedFilesMeta: [],
+      rubricSnapshot: deepClone({
+        title: rubricRef.title,
+        modality,
+        levelLabels: rubricRef.levelLabels,
+        criteria: rubricRef.criteria
+      }),
+      date: now - daysAgo * day,
+      updatedAt: now - daysAgo * day
+    };
+  };
+
+  return [
+    makeEval(
+      'demo_oral_1',
+      'EP3-01 (Ejemplo)',
+      'oral',
+      'Exposición: El Sistema Solar',
+      'Estándar',
+      { volumen: 4, postura: 4, preparacion: 4, estructura: 5, vocabulario: 4, fluidez: 4 },
+      'Muy buena organización y tono expresivo. Mantiene contacto visual con el grupo.',
+      10
+    ),
+    makeEval(
+      'demo_esc_1',
+      'EP3-01 (Ejemplo)',
+      'escrita',
+      'Cuento de aventuras U5',
+      'Estándar',
+      { adecuacion: 4, coherencia: 4, cohesion: 3, ortografia: 3, lexico: 4, presentacion: 4 },
+      'Historia creativa bien estructurada en párrafos. Conviene ampliar conectores temporales y revisar tildes.',
+      4
+    ),
+    makeEval(
+      'demo_oral_2',
+      'EP3-02 (Ejemplo)',
+      'oral',
+      'Exposición: Animales vertebrados',
+      'Apoyo / DUA',
+      { volumen: 3, postura: 3, preparacion: 3, estructura: 3, vocabulario: 3, fluidez: 3 },
+      'Sigue bien su guion de apoyo visual. Seguir practicando proyección de voz desde el fondo.',
+      7
+    ),
+    makeEval(
+      'demo_esc_2',
+      'EP3-02 (Ejemplo)',
+      'escrita',
+      'Carta a un amigo U5',
+      'Apoyo / DUA',
+      { adecuacion: 4, coherencia: 3, cohesion: 3, ortografia: 2, lexico: 3, presentacion: 3 },
+      'Respeta saludo y despedida con claridad. Reforzar mayúsculas tras punto y regla b/v.',
+      2
+    )
+  ];
+}
+
+// ============================================================================
+// ESTADO EN MEMORIA Y PROTECCIÓN _privateAi
+// ============================================================================
+const DEFAULT_CONFIG = {
+  darkMode: false,
+  syncAiKey: true,
+  firebaseConfig: null,
+  lastSyncAt: null
+};
+
+const state = {
+  updatedAt: null, // null en datos demo para nunca pisar Firestore en un dispositivo nuevo
+  courses: [],
+  activeCourseId: DEFAULT_COURSE_ID,
+  evaluations: [],
+  templates: [], // { id, name, modality: 'oral'|'escrita', grade, cycle, rubric, updatedAt }
+  studentReports: {},
+  config: { ...DEFAULT_CONFIG },
+  privateAi: { apiKey: '', model: DEFAULT_AI_MODEL }
+};
+
+const ui = {
+  activeView: 'evaluate', // evaluate | students | analytics | designer
+  evalModality: 'oral',   // oral | escrita
+  designerModality: 'oral',
+  studentsFilter: 'all',  // all | oral | escrita
+  analyticsFilter: 'all', // all | oral | escrita
+  evoFilter: 'all',       // all | oral | escrita
+  activeRubric: null,     // copia en edición/evaluación actual
+  editingSnapshotActive: false,
+  previousRubrics: { oral: null, escrita: null },
+  editingId: null,
+  scores: {},
+  searchTerm: '',
+  compareStudent: null,
+  itemToDelete: null,
+  courseToDelete: null,
+  newCourseGrade: '1º EP',
+  newCourseSource: 'cycle_default',
+  aiMode: 'modify_rubric', // modify_rubric | grade_student
+  attachedFiles: [],
+  aiLoading: false,
+  aiAbortController: null,
+  pendingAiRubric: null, // { modality, rubric, explanation }
+  evoAiLoading: false,
+  showKeyText: false
+};
+
+let lastRemotePrivateAi = null;
+let userExplicitlyClearedAiKey = false;
+let designerSaveTimer = null;
+
+const charts = {
+  classDist: null,
+  classCriteria: null,
+  studentTimeline: null,
+  studentRadar: null
+};
+
+// ============================================================================
+// ALMACENAMIENTO LOCAL Y SANITIZACIÓN
+// ============================================================================
+function safeReadStorage(key, backupCorrupt = false) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch (_) {
+      if (backupCorrupt) {
+        window.localStorage.setItem(STORAGE_KEY_CORRUPT, raw);
+      }
+      return null;
+    }
+  } catch (_) {
+    return null;
+  }
+}
+
+function sanitizeConfigForStorage(cfg) {
+  const src = cfg && typeof cfg === 'object' ? cfg : {};
+  return {
+    darkMode: Boolean(src.darkMode),
+    syncAiKey: src.syncAiKey !== false,
+    firebaseConfig: src.firebaseConfig && src.firebaseConfig.apiKey ? src.firebaseConfig : null,
+    lastSyncAt: src.lastSyncAt || null
+  };
+}
+
+function sanitizeConfigForSync(cfg) {
+  const src = cfg && typeof cfg === 'object' ? cfg : {};
+  return { darkMode: Boolean(src.darkMode) };
+}
+
+function buildDataPayload() {
+  return {
+    version: SCHEMA_VERSION,
+    updatedAt: state.updatedAt || null,
+    activeCourseId: state.activeCourseId,
+    courses: state.courses,
+    evaluations: state.evaluations,
+    templates: state.templates,
+    studentReports: state.studentReports
+  };
+}
+
+function savePrivateAi(opts = {}) {
+  const syncCloud = Boolean(opts.syncCloud);
+  try {
+    window.localStorage.setItem(STORAGE_KEY_PRIVATE_AI, JSON.stringify({
+      apiKey: String(state.privateAi.apiKey || '').trim(),
+      model: String(state.privateAi.model || '').trim() || DEFAULT_AI_MODEL
+    }));
+  } catch (_) {}
+  if (syncCloud && cloudSync.isConnected() && !cloudSync.isApplyingRemote()) {
+    cloudSync.schedulePush();
+  }
+}
+
+function loadPrivateAi() {
+  const saved = safeReadStorage(STORAGE_KEY_PRIVATE_AI);
+  if (saved && typeof saved === 'object') {
+    state.privateAi = {
+      apiKey: saved.apiKey ? String(saved.apiKey).trim() : '',
+      model: (saved.model ? String(saved.model).trim() : '') || DEFAULT_AI_MODEL
+    };
+  } else {
+    state.privateAi = { apiKey: '', model: DEFAULT_AI_MODEL };
+  }
+}
+
+function saveState(opts = {}) {
+  const touchUpdatedAt = opts.touchUpdatedAt !== false;
+  const syncCloud = opts.syncCloud !== false;
+
+  if (touchUpdatedAt) {
+    state.updatedAt = new Date().toISOString();
+  }
+
+  try {
+    window.localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(buildDataPayload()));
+    window.localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(sanitizeConfigForStorage(state.config)));
+    savePrivateAi({ syncCloud: false });
+    if (!cloudSync.isConnected()) {
+      setSyncStatus('local', 'Modo local aislado');
+    }
+  } catch (_) {
+    if (!cloudSync.isConnected()) {
+      setSyncStatus('local', 'Sesión local (memoria)');
+    }
+  }
+
+  if (syncCloud && cloudSync.isConnected() && !cloudSync.isApplyingRemote()) {
+    cloudSync.schedulePush();
+  }
+}
+
+function normalizeLoadedState(raw) {
+  const courses = Array.isArray(raw.courses) && raw.courses.length
+    ? raw.courses.map((c) => {
+        const grade = c.grade || '3º EP';
+        const name = c.name || grade;
+        const cycle = c.cycle || getCycleForGrade(grade);
+        const fallbackRubrics = buildCourseRubrics(grade, name);
+        const oral = c.rubrics && c.rubrics.oral && Array.isArray(c.rubrics.oral.criteria) && c.rubrics.oral.criteria.length
+          ? c.rubrics.oral
+          : fallbackRubrics.oral;
+        const escrita = c.rubrics && c.rubrics.escrita && Array.isArray(c.rubrics.escrita.criteria) && c.rubrics.escrita.criteria.length
+          ? c.rubrics.escrita
+          : fallbackRubrics.escrita;
+        return {
+          id: c.id || `course_${Date.now()}`,
+          name,
+          grade,
+          cycle,
+          rubrics: { oral, escrita },
+          createdAt: c.createdAt || Date.now()
+        };
+      })
+    : [buildInitialCourse()];
+
+  const activeCourseId = courses.some((c) => c.id === raw.activeCourseId) ? raw.activeCourseId : courses[0].id;
+
+  const evaluations = Array.isArray(raw.evaluations)
+    ? raw.evaluations.map((ev) => ({
+        ...ev,
+        courseId: ev.courseId || courses[0].id,
+        modality: ev.modality === 'escrita' ? 'escrita' : 'oral'
+      }))
+    : [];
+  evaluations.sort((a, b) => (b.date || 0) - (a.date || 0));
+
+  const templates = Array.isArray(raw.templates)
+    ? raw.templates.map((t) => ({ ...t, modality: t.modality === 'escrita' ? 'escrita' : 'oral' }))
+    : [];
+
+  const studentReports = raw.studentReports && typeof raw.studentReports === 'object' ? raw.studentReports : {};
+  return { courses, activeCourseId, evaluations, templates, studentReports };
+}
+
+function loadInitialData() {
+  loadPrivateAi();
+  const savedData = safeReadStorage(STORAGE_KEY_DATA, true);
+  const savedConfig = safeReadStorage(STORAGE_KEY_CONFIG, false);
+
+  if (savedData && (Array.isArray(savedData.courses) || Array.isArray(savedData.evaluations))) {
+    const norm = normalizeLoadedState(savedData);
+    state.updatedAt = savedData.updatedAt || null;
+    state.courses = norm.courses;
+    state.activeCourseId = norm.activeCourseId;
+    state.evaluations = norm.evaluations;
+    state.templates = norm.templates;
+    state.studentReports = norm.studentReports;
+    state.config = sanitizeConfigForStorage(savedConfig || {});
+  } else {
+    // Estado demo en dispositivo nuevo: updatedAt = null para no pisar Firestore
+    const initialCourse = buildInitialCourse();
+    state.updatedAt = null;
+    state.courses = [initialCourse];
+    state.activeCourseId = initialCourse.id;
+    state.evaluations = buildDemoEvaluations(initialCourse);
+    state.templates = [];
+    state.studentReports = {};
+    state.config = sanitizeConfigForStorage(savedConfig || DEFAULT_CONFIG);
+  }
+
+  ui.activeRubric = deepClone(getActiveCourse().rubrics[ui.evalModality]);
+  saveState({ touchUpdatedAt: false, syncCloud: false });
+}
+
+// ============================================================================
+// FIREBASE SYNC (AISLADO POR SLUG 'expresion')
+// ============================================================================
+function buildSyncPayload() {
+  return {
+    ...buildDataPayload(),
+    config: sanitizeConfigForSync(state.config)
+  };
+}
+
+function applyRemoteData(remoteData) {
+  if (!remoteData || typeof remoteData !== 'object') return;
+  const norm = normalizeLoadedState(remoteData);
+  state.courses = norm.courses;
+  state.activeCourseId = norm.activeCourseId;
+  state.evaluations = norm.evaluations;
+  state.templates = norm.templates;
+  state.studentReports = norm.studentReports;
+
+  const preservedFirebaseConfig = state.config.firebaseConfig;
+  const preservedSyncAiKey = state.config.syncAiKey;
+  if (remoteData.config && typeof remoteData.config === 'object') {
+    state.config = sanitizeConfigForStorage({
+      ...state.config,
+      darkMode: Boolean(remoteData.config.darkMode),
+      firebaseConfig: preservedFirebaseConfig,
+      syncAiKey: preservedSyncAiKey
+    });
+  }
+
+  state.updatedAt = remoteData.updatedAt || state.updatedAt || null;
+  if (!ui.editingSnapshotActive) {
+    const mod = ui.activeView === 'designer' ? ui.designerModality : ui.evalModality;
+    ui.activeRubric = deepClone(getActiveCourse().rubrics[mod]);
+  }
+  saveState({ touchUpdatedAt: false, syncCloud: false });
+  applyTheme();
+  renderAll();
+}
+
+const cloudSync = createFirebaseSync({
+  slug: SLUG,
+  embeddedConfig: EMBEDDED_FIREBASE_CONFIG,
+  getCustomConfig: () => (state.config && state.config.firebaseConfig ? state.config.firebaseConfig : null),
+  getState: buildSyncPayload,
+  onRemotePrivateAi: (remotePrivateAi) => {
+    if (remotePrivateAi && remotePrivateAi.apiKey) {
+      const remoteKey = String(remotePrivateAi.apiKey).trim();
+      const remoteModel = String(remotePrivateAi.model || '').trim() || DEFAULT_AI_MODEL;
+      if (remoteKey) {
+        lastRemotePrivateAi = { apiKey: remoteKey, model: remoteModel };
+        if (state.config.syncAiKey !== false) {
+          if (!state.privateAi.apiKey || state.privateAi.apiKey !== remoteKey || state.privateAi.model !== remoteModel) {
+            state.privateAi = { apiKey: remoteKey, model: remoteModel };
+            userExplicitlyClearedAiKey = false;
+            savePrivateAi({ syncCloud: false });
+            syncAiSettingsFields();
+            updateSidebarApiButton();
+          }
+        }
+      }
+    }
+  },
+  getPrivateAiPayload: () => {
+    if (state.config.syncAiKey === false) return null;
+    const localKey = String(state.privateAi.apiKey || '').trim();
+    if (localKey) {
+      return {
+        apiKey: localKey,
+        model: String(state.privateAi.model || '').trim() || DEFAULT_AI_MODEL
+      };
+    }
+    if (!userExplicitlyClearedAiKey && lastRemotePrivateAi && lastRemotePrivateAi.apiKey) {
+      return {
+        apiKey: lastRemotePrivateAi.apiKey,
+        model: lastRemotePrivateAi.model || DEFAULT_AI_MODEL
+      };
+    }
+    return null;
+  },
+  onRemoteState: applyRemoteData,
+  onSynced: () => {
+    try {
+      const safe = sanitizeConfigForStorage(state.config);
+      safe.lastSyncAt = new Date().toISOString();
+      window.localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(safe));
+    } catch (_) {}
+  },
+  onStatusChange: (mode, label) => setSyncStatus(mode, label),
+  onAuthChange: () => renderCloudModal(),
+  onPermissionDenied: () => {
+    showToast('Nube reservada al titular. Tu trabajo continúa seguro en modo local en este dispositivo.', 'info');
+  }
+});
+
+// ============================================================================
+// GETTERS Y ANALÍTICA (SIN MEZCLAR NI CONTAR COMO 0 ENTRE MODALIDADES)
+// ============================================================================
+function getActiveCourse() {
+  return state.courses.find((c) => c.id === state.activeCourseId) || state.courses[0];
+}
+
+function getCourseEvaluations(courseId = state.activeCourseId, modalityFilter = 'all') {
+  const fallbackId = state.courses[0] ? state.courses[0].id : DEFAULT_COURSE_ID;
+  return state.evaluations.filter((ev) => {
+    if ((ev.courseId || fallbackId) !== courseId) return false;
+    if (modalityFilter === 'oral' || modalityFilter === 'escrita') {
+      return ev.modality === modalityFilter;
+    }
+    return true;
+  });
+}
+
+function getGroupedEvaluations(modalityFilter = ui.studentsFilter) {
+  const list = getCourseEvaluations(state.activeCourseId, modalityFilter);
+  const q = ui.searchTerm.trim().toLowerCase();
+  const groups = {};
+
+  list.forEach((ev) => {
+    const match = !q ||
+      String(ev.studentName || '').toLowerCase().includes(q) ||
+      String(ev.taskTitle || '').toLowerCase().includes(q);
+    if (!match) return;
+    if (!groups[ev.studentName]) groups[ev.studentName] = [];
+    groups[ev.studentName].push(ev);
+  });
+
+  const sortedStudents = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'es'));
+  sortedStudents.forEach((st) => groups[st].sort((a, b) => (b.date || 0) - (a.date || 0)));
+  return { groups, sortedStudents, filteredCount: list.length, totalInCourse: getCourseEvaluations().length };
+}
+
+function getStudentHistory(studentName, modalityFilter = ui.evoFilter) {
+  if (!studentName) return [];
+  return getCourseEvaluations(state.activeCourseId, modalityFilter)
+    .filter((ev) => ev.studentName === studentName)
+    .sort((a, b) => (a.date || 0) - (b.date || 0));
+}
+
+/**
+ * Calcula la media de cada criterio ÚNICAMENTE con las evaluaciones que tienen
+ * ese criterio puntuado (>0). Cuando modalityFilter === 'all', separa criterios
+ * por modalidad y los etiqueta con [Oral] / [Escrita] para nunca mezclarlos ni
+ * contaminar medias con ceros.
+ */
+function computeCriteriaAverages(evalList, modalityFilter) {
+  const course = getActiveCourse();
+  const stats = {};
+
+  evalList.forEach((ev) => {
+    const mod = ev.modality === 'escrita' ? 'escrita' : 'oral';
+    const criteriaList = (ev.rubricSnapshot && Array.isArray(ev.rubricSnapshot.criteria) && ev.rubricSnapshot.criteria) ||
+      (course.rubrics[mod] && course.rubrics[mod].criteria) || [];
+    const levelsCount = (ev.rubricSnapshot && ev.rubricSnapshot.levelLabels && ev.rubricSnapshot.levelLabels.length) || 5;
+
+    criteriaList.forEach((c) => {
+      const val = ev.scores && ev.scores[c.id];
+      if (typeof val === 'number' && val > 0) {
+        const key = modalityFilter === 'all' ? `${mod}::${c.name}` : c.name;
+        const prefix = modalityFilter === 'all' ? (mod === 'oral' ? '[Oral] ' : '[Escrita] ') : '';
+        if (!stats[key]) {
+          stats[key] = { fullName: `${prefix}${c.name}`, modality: mod, sum: 0, count: 0 };
+        }
+        stats[key].sum += (val / levelsCount) * 10;
+        stats[key].count += 1;
+      }
+    });
+  });
+
+  return Object.values(stats)
+    .map((entry) => ({
+      name: entry.fullName.length > 26 ? `${entry.fullName.slice(0, 25)}…` : entry.fullName,
+      fullName: entry.fullName,
+      modality: entry.modality,
+      count: entry.count,
+      media: Number((entry.sum / entry.count).toFixed(2))
+    }));
+}
+
+function computeClassAnalytics() {
+  const list = getCourseEvaluations(state.activeCourseId, ui.analyticsFilter);
+  if (!list.length) {
+    return { count: 0, avg: 0, passRate: 0, uniqueStudents: 0, distribution: [], criteriaAvg: [], weakest: null, strongest: null };
+  }
+
+  const totalSum = list.reduce((s, e) => s + (e.totalGrade || 0), 0);
+  const avg = totalSum / list.length;
+  const passed = list.filter((e) => (e.totalGrade || 0) >= 5).length;
+  const passRate = (passed / list.length) * 100;
+  const uniqueStudents = new Set(list.map((e) => e.studentName)).size;
+
+  const distMap = { IN: 0, SU: 0, BI: 0, NT: 0, SB: 0 };
+  list.forEach((ev) => {
+    const code = getOfficialGrade(ev.totalGrade || 0).code;
+    distMap[code] = (distMap[code] || 0) + 1;
+  });
+
+  const distribution = [
+    { code: 'IN', label: 'Insuficiente', count: distMap.IN, fill: '#f43f5e' },
+    { code: 'SU', label: 'Suficiente', count: distMap.SU, fill: '#f59e0b' },
+    { code: 'BI', label: 'Bien', count: distMap.BI, fill: '#06b6d4' },
+    { code: 'NT', label: 'Notable', count: distMap.NT, fill: '#3b82f6' },
+    { code: 'SB', label: 'Sobresaliente', count: distMap.SB, fill: '#10b981' }
+  ];
+
+  const criteriaAvg = computeCriteriaAverages(list, ui.analyticsFilter).sort((a, b) => a.media - b.media);
+  return {
+    count: list.length,
+    avg,
+    passRate,
+    uniqueStudents,
+    distribution,
+    criteriaAvg,
+    weakest: criteriaAvg[0] || null,
+    strongest: criteriaAvg[criteriaAvg.length - 1] || null
+  };
+}
+
+// ============================================================================
+// UI HELPERS
+// ============================================================================
+const $ = (id) => document.getElementById(id);
+
+function showToast(message, type = 'success') {
+  const container = $('toast-container');
+  if (!container) return;
+  const el = document.createElement('div');
+  const cls = type === 'error'
+    ? 'bg-rose-600/95 text-white border-rose-500'
+    : type === 'info'
+      ? 'bg-teal-700/95 text-white border-teal-600'
+      : 'bg-slate-900/95 dark:bg-zinc-800/95 text-white border-slate-800 dark:border-zinc-700';
+  el.className = `toast-enter pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl border text-sm font-medium backdrop-blur-md max-w-sm ${cls}`;
+  el.textContent = message;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transition = 'opacity 0.2s ease';
+    setTimeout(() => el.remove(), 220);
+  }, 3600);
+}
+
+function setSyncStatus(mode, msg) {
+  const dot = $('sync-dot');
+  const text = $('sync-text');
+  if (!dot || !text) return;
+  text.textContent = msg || 'Modo local aislado';
+  let dotCls = 'bg-slate-400';
+  if (mode === 'cloud') dotCls = 'bg-emerald-500';
+  else if (mode === 'syncing') dotCls = 'bg-amber-400 animate-pulse';
+  dot.className = `w-2 h-2 rounded-full shrink-0 ${dotCls}`;
+}
+
+function applyTheme() {
+  const dark = Boolean(state.config.darkMode);
+  document.documentElement.classList.toggle('dark', dark);
+  $('icon-moon')?.classList.toggle('hidden', dark);
+  $('icon-sun')?.classList.toggle('hidden', !dark);
+}
+
+function openModal(id) {
+  const el = $(id);
+  if (!el) return;
+  el.classList.remove('hidden');
+  el.classList.add('flex');
+}
+
+function closeModal(id) {
+  const el = $(id);
+  if (!el) return;
+  el.classList.add('hidden');
+  el.classList.remove('flex');
+}
+
+function openMobileSidebar(open) {
+  $('sidebar')?.classList.toggle('-translate-x-full', !open);
+  $('mobile-sidebar-overlay')?.classList.toggle('hidden', !open);
+}
+
+function updateSidebarApiButton() {
+  const btn = $('btn-open-ai-settings');
+  const lbl = $('sidebar-api-label');
+  if (!btn || !lbl) return;
+  const hasKey = Boolean(String(state.privateAi.apiKey || '').trim());
+  lbl.textContent = hasKey ? 'API AI Studio Activa' : 'Conectar API AI Studio';
+  btn.className = hasKey
+    ? 'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition-colors bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+    : 'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition-colors bg-white dark:bg-zinc-800/80 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700/80';
+}
+
+function getCurrentAiModality() {
+  return ui.activeView === 'designer' ? ui.designerModality : ui.evalModality;
+}
+
+function styleSegmentButtons(selector, attr, activeValue) {
+  document.querySelectorAll(selector).forEach((btn) => {
+    const val = btn.getAttribute(attr);
+    const active = val === activeValue;
+    btn.className = `${selector.slice(1)} px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+      active
+        ? 'bg-white dark:bg-zinc-800 text-teal-700 dark:text-white shadow-sm'
+        : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
+    }`;
+  });
+}
+
+// ============================================================================
+// RENDERIZADO: SIDEBAR, TOPBAR Y NAVEGACIÓN
+// ============================================================================
+function renderNavAndHeader() {
+  const activeCourse = getActiveCourse();
+  const courseEvals = getCourseEvaluations();
+  const currentMod = getCurrentAiModality();
+
+  document.querySelectorAll('.nav-btn').forEach((btn) => {
+    const active = ui.activeView === btn.getAttribute('data-view');
+    btn.className = `nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+      active
+        ? 'bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 dark:ring-1 dark:ring-teal-500/30'
+        : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800/70 hover:text-slate-900 dark:hover:text-zinc-100'
+    }`;
+  });
+
+  const bEval = $('nav-badge-evaluate');
+  if (bEval) {
+    if (ui.editingId) {
+      bEval.textContent = 'Editando';
+      bEval.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300';
+    } else {
+      bEval.className = 'hidden';
+    }
+  }
+
+  const bStu = $('nav-badge-students');
+  if (bStu) {
+    const totalStudents = new Set(courseEvals.map((e) => e.studentName)).size;
+    if (totalStudents > 0) {
+      bStu.textContent = String(totalStudents);
+      bStu.className = `text-[11px] font-bold px-2 py-0.5 rounded-full ${
+        ui.activeView === 'students'
+          ? 'bg-teal-100 dark:bg-teal-500/25 text-teal-700 dark:text-teal-200'
+          : 'bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400'
+      }`;
+    } else {
+      bStu.className = 'hidden';
+    }
+  }
+
+  const bDes = $('nav-badge-designer');
+  if (bDes) {
+    if (state.templates.length > 0) {
+      bDes.textContent = String(state.templates.length);
+      bDes.className = `text-[11px] font-bold px-2 py-0.5 rounded-full ${
+        ui.activeView === 'designer'
+          ? 'bg-teal-100 dark:bg-teal-500/25 text-teal-700 dark:text-teal-200'
+          : 'bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400'
+      }`;
+    } else {
+      bDes.className = 'hidden';
+    }
+  }
+
+  $('topbar-course-name').textContent = activeCourse.name;
+  $('topbar-cycle-badge').textContent = `Decreto 61/2022 · ${activeCourse.cycle}`;
+  const subtitleMap = {
+    evaluate: `${MODALITY_META[ui.evalModality].label} · ${ui.activeRubric ? ui.activeRubric.title : ''}`,
+    students: `${new Set(courseEvals.map((e) => e.studentName)).size} alumnos/as · ${courseEvals.length} evaluaciones`,
+    analytics: 'Radiografía del grupo-clase por modalidad y criterios',
+    designer: `Editando rúbrica de ${MODALITY_META[ui.designerModality].label}`
+  };
+  $('topbar-subtitle').textContent = subtitleMap[ui.activeView] || '';
+
+  const hasUndo = Boolean(ui.previousRubrics[currentMod]);
+  const undoBtn = $('btn-undo-rubric');
+  if (undoBtn) {
+    undoBtn.classList.toggle('hidden', !hasUndo);
+    undoBtn.classList.toggle('sm:flex', hasUndo);
+  }
+
+  const attCount = $('ai-attached-count');
+  if (attCount) {
+    attCount.textContent = String(ui.attachedFiles.length);
+    attCount.classList.toggle('hidden', ui.attachedFiles.length === 0);
+  }
+
+  // Lista de cursos
+  const coursesList = $('courses-list');
+  if (coursesList) {
+    const fallbackId = state.courses[0] ? state.courses[0].id : DEFAULT_COURSE_ID;
+    coursesList.innerHTML = state.courses.map((course) => {
+      const isActive = course.id === activeCourse.id;
+      const count = state.evaluations.filter((ev) => (ev.courseId || fallbackId) === course.id).length;
+      const gradeNum = escapeHtml(course.grade.replace(' EP', ''));
+      const rowCls = isActive
+        ? 'bg-slate-900 dark:bg-zinc-800 border-slate-900 dark:border-zinc-700 text-white shadow-sm'
+        : 'border-transparent text-slate-700 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800/50 dark:hover:text-zinc-200';
+      const iconCls = isActive
+        ? 'bg-teal-500 text-white'
+        : 'bg-teal-50 dark:bg-zinc-800 text-teal-700 dark:text-teal-400';
+      const subCls = isActive ? 'text-slate-300' : 'text-slate-400 dark:text-zinc-500';
+      const delBtn = state.courses.length > 1
+        ? `<button type="button" data-delete-course="${escapeHtml(course.id)}" title="Eliminar ${escapeHtml(course.name)}" class="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-lg transition-all ${
+            isActive ? 'text-slate-300 hover:bg-white/15 hover:text-white' : 'text-slate-400 hover:bg-rose-100 hover:text-rose-600'
+          }">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>`
+        : '';
+      return `
+        <div data-select-course="${escapeHtml(course.id)}" class="group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl cursor-pointer transition-all border ${rowCls}">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 text-xs font-bold ${iconCls}">${gradeNum}</div>
+            <div class="min-w-0">
+              <div class="text-sm font-semibold truncate">${escapeHtml(course.name)}</div>
+              <div class="text-[11px] truncate ${subCls}">${escapeHtml(course.cycle)} · ${count} ${count === 1 ? 'eval.' : 'evals.'}</div>
+            </div>
+          </div>
+          ${delBtn}
+        </div>
+      `;
+    }).join('');
+  }
+
+  ['evaluate', 'students', 'analytics', 'designer'].forEach((v) => {
+    $(`view-${v}`)?.classList.toggle('hidden', ui.activeView !== v);
+  });
+  $('floating-score-bar')?.classList.toggle('hidden', ui.activeView !== 'evaluate');
+  updateSidebarApiButton();
+}
+
+// ============================================================================
+// RENDERIZADO: VISTA 1 · EVALUAR (ORAL / ESCRITA)
+// ============================================================================
+function renderEvaluateView() {
+  const isDark = Boolean(state.config.darkMode);
+  const mod = ui.evalModality;
+  const rubric = ui.activeRubric || getActiveCourse().rubrics[mod];
+  const numLevels = (rubric.levelLabels && rubric.levelLabels.length) || 5;
+  const totalWeight = getTotalWeight(rubric);
+  const weightBase = totalWeight > 0 ? totalWeight : 100;
+
+  // Estilo pestañas Oral / Escrita
+  document.querySelectorAll('.eval-modality-tab').forEach((btn) => {
+    const m = btn.getAttribute('data-eval-modality');
+    const active = m === mod;
+    const activeStyle = m === 'oral'
+      ? 'bg-teal-600 text-white shadow-sm'
+      : 'bg-indigo-600 text-white shadow-sm';
+    btn.className = `eval-modality-tab flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold transition-all ${
+      active ? activeStyle : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800/70'
+    }`;
+  });
+
+  $('eval-form-mode-label').textContent = ui.editingId
+    ? `Editando Evaluación · ${MODALITY_META[mod].label}`
+    : `Nueva Evaluación · ${MODALITY_META[mod].label}`;
+  $('eval-task-title').placeholder = MODALITY_META[mod].placeholderTask;
+  $('eval-snapshot-banner').classList.toggle('hidden', !ui.editingSnapshotActive);
+
+  const warnBtn = $('btn-eval-weight-warning');
+  if (warnBtn) {
+    warnBtn.classList.toggle('hidden', totalWeight === 100);
+    warnBtn.textContent = `Pesos: ${totalWeight}% · Ajustar a 100%`;
+  }
+
+  const dl = $('existing-students-list');
+  if (dl) {
+    const uniqueNames = Array.from(new Set(getCourseEvaluations().map((e) => e.studentName))).sort((a, b) => a.localeCompare(b, 'es'));
+    dl.innerHTML = uniqueNames.map((n) => `<option value="${escapeHtml(n)}"></option>`).join('');
+  }
+
+  const listEl = $('evaluate-criteria-list');
+  if (listEl) {
+    listEl.innerHTML = rubric.criteria.map((crit, critIndex) => {
+      const selectedLevel = ui.scores[crit.id];
+      const maxPartial = ((Number(crit.weight) || 0) / weightBase) * 10;
+      const partialGrade = selectedLevel ? (selectedLevel / numLevels) * maxPartial : 0;
+
+      const idxBadgeCls = selectedLevel
+        ? (mod === 'oral' ? 'bg-teal-600 text-white' : 'bg-indigo-600 text-white')
+        : 'bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400';
+      const scoreBadgeCls = selectedLevel
+        ? 'bg-slate-900 dark:bg-zinc-800 border-slate-900 dark:border-zinc-700 text-white'
+        : 'bg-slate-50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 text-slate-400 dark:text-zinc-500';
+      const weightPillCls = mod === 'oral'
+        ? 'bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300'
+        : 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300';
+
+      const levelsHtml = crit.levels.map((levelText, levelIdx) => {
+        const levelVal = levelIdx + 1;
+        const isSelected = selectedLevel === levelVal;
+        const vis = getLevelVisual(levelIdx, numLevels, isDark);
+        const lbl = rubric.levelLabels[levelIdx] || `Nivel ${levelVal}`;
+        const btnCls = isSelected
+          ? vis.selected
+          : 'bg-slate-50/50 dark:bg-zinc-950/60 border-slate-200/80 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 hover:bg-white dark:hover:bg-zinc-800/40 text-slate-700 dark:text-zinc-300';
+        const checkSvg = isSelected
+          ? `<svg class="w-4 h-4 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`
+          : '';
+        return `
+          <button type="button" data-score-crit="${escapeHtml(crit.id)}" data-score-level="${levelVal}" class="level-btn text-left p-3.5 rounded-xl border flex flex-col justify-between gap-2 ${btnCls}">
+            <div class="flex items-center justify-between gap-2 w-full">
+              <span class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full ${vis.dot}"></span>
+                <span class="text-[11px] font-bold uppercase tracking-wide">N${levelVal} · ${escapeHtml(lbl)}</span>
+              </span>
+              ${checkSvg}
+            </div>
+            <p class="text-xs leading-relaxed opacity-90">${escapeHtml(levelText)}</p>
+          </button>
+        `;
+      }).join('');
+
+      return `
+        <div class="print-card rounded-2xl border p-4 sm:p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div class="flex flex-wrap items-start justify-between gap-3 mb-3.5">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center ${idxBadgeCls}">${critIndex + 1}</span>
+                <h3 class="text-base font-bold tracking-tight">${escapeHtml(crit.name)}</h3>
+                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${weightPillCls}">${Number(crit.weight) || 0}%</span>
+              </div>
+              ${crit.curriculumRef ? `<p class="text-xs pl-8 text-slate-500 dark:text-zinc-400">${escapeHtml(crit.curriculumRef)}</p>` : ''}
+            </div>
+            <div class="px-3 py-1 rounded-xl border text-xs font-bold tabular-nums ${scoreBadgeCls}">
+              ${selectedLevel ? `${partialGrade.toFixed(2)} / ${maxPartial.toFixed(2)} pts` : `Sin valorar (máx. ${maxPartial.toFixed(1)})`}
+            </div>
+          </div>
+          <div class="criteria-levels-grid">${levelsHtml}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  updateFloatingScoreBar();
+}
+
+function updateFloatingScoreBar() {
+  const isDark = Boolean(state.config.darkMode);
+  const rubric = ui.activeRubric || getActiveCourse().rubrics[ui.evalModality];
+  const total = calculateTotal(ui.scores, rubric);
+  const off = getOfficialGrade(total);
+  const scoredCount = rubric.criteria.filter((c) => Boolean(ui.scores[c.id])).length;
+  const allScored = rubric.criteria.length > 0 && scoredCount === rubric.criteria.length;
+
+  const studentName = ($('eval-student-name')?.value || '').trim();
+  const taskTitle = ($('eval-task-title')?.value || '').trim();
+  const comment = ($('eval-teacher-comment')?.value || '').trim();
+  const isFormComplete = studentName !== '' && taskTitle !== '' && allScored;
+
+  $('live-total-score').textContent = total.toFixed(2);
+  const badge = $('live-official-badge');
+  badge.textContent = `${off.code} · ${off.label}`;
+  badge.className = `inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border w-fit ${isDark ? off.badgeDark : off.badgeLight}`;
+  $('live-scored-count').textContent = `${scoredCount}/${rubric.criteria.length} criterios marcados`;
+
+  $('btn-eval-clear')?.classList.toggle('hidden', !(studentName || taskTitle || Object.keys(ui.scores).length > 0 || comment));
+
+  const saveBtn = $('btn-save-evaluation');
+  const saveLbl = $('btn-save-eval-label');
+  if (saveBtn) {
+    saveBtn.disabled = !isFormComplete;
+    saveBtn.className = isFormComplete
+      ? 'flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-sm bg-teal-600 hover:bg-teal-700 text-white shadow-teal-500/25'
+      : 'flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-sm bg-slate-200 dark:bg-zinc-800 text-slate-400 dark:text-zinc-500 cursor-not-allowed';
+  }
+  if (saveLbl) saveLbl.textContent = ui.editingId ? 'Actualizar Evaluación' : 'Guardar Evaluación';
+}
+
+// ============================================================================
+// RENDERIZADO: VISTA 2 · ALUMNADO / HISTÓRICO
+// ============================================================================
+function renderStudentsView() {
+  const isDark = Boolean(state.config.darkMode);
+  const activeCourse = getActiveCourse();
+  styleSegmentButtons('.students-filter-btn', 'data-students-filter', ui.studentsFilter);
+
+  const { groups, sortedStudents, filteredCount, totalInCourse } = getGroupedEvaluations(ui.studentsFilter);
+
+  const csvBtn = $('btn-export-csv-course');
+  const csvLbl = $('btn-export-csv-label');
+  if (csvBtn) csvBtn.disabled = totalInCourse === 0;
+  if (csvLbl) csvLbl.textContent = `Exportar Excel (${activeCourse.name})`;
+
+  const csvAllBtn = $('btn-export-csv-all');
+  if (csvAllBtn) {
+    const showAll = state.courses.length > 1 && state.evaluations.length > totalInCourse;
+    csvAllBtn.classList.toggle('hidden', !showAll);
+    csvAllBtn.classList.toggle('flex', showAll);
+  }
+
+  const container = $('students-list');
+  if (!container) return;
+
+  if (!sortedStudents.length) {
+    container.innerHTML = `
+      <div class="rounded-2xl border border-dashed p-12 text-center space-y-3 bg-white dark:bg-zinc-900 border-slate-300 dark:border-zinc-800">
+        <h3 class="font-bold text-base">${filteredCount === 0 ? `Sin evaluaciones para este filtro en ${escapeHtml(activeCourse.name)}` : 'Sin resultados para tu búsqueda'}</h3>
+        <p class="text-sm max-w-md mx-auto text-slate-500 dark:text-zinc-400">
+          Prueba cambiando el filtro de modalidad (Todas / Oral / Escrita) o registra una nueva evaluación.
+        </p>
+        <button type="button" data-go-evaluate class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-teal-600 hover:bg-teal-700 text-white">Ir a Evaluar</button>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = sortedStudents.map((student) => {
+    const list = groups[student];
+    const avg = list.reduce((s, e) => s + (e.totalGrade || 0), 0) / list.length;
+    const avgOff = getOfficialGrade(avg);
+    const oralCount = list.filter((e) => e.modality === 'oral').length;
+    const escCount = list.filter((e) => e.modality === 'escrita').length;
+
+    const rowsHtml = list.map((ev) => {
+      const off = getOfficialGrade(ev.totalGrade || 0);
+      const dateStr = new Date(ev.date).toLocaleDateString('es-ES');
+      const mMeta = MODALITY_META[ev.modality === 'escrita' ? 'escrita' : 'oral'];
+      const adaptBadge = ev.adaptationType && ev.adaptationType !== 'Estándar'
+        ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300">${escapeHtml(ev.adaptationType)}</span>`
+        : '';
+      return `
+        <div class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-zinc-800/60 transition-colors">
+          <div class="min-w-0 space-y-0.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${isDark ? mMeta.badgeDark : mMeta.badgeLight}">${mMeta.short}</span>
+              <span class="font-semibold text-sm">${escapeHtml(ev.taskTitle)}</span>
+              <span class="text-xs text-slate-400 dark:text-zinc-500">${escapeHtml(dateStr)}</span>
+              ${adaptBadge}
+            </div>
+            ${ev.teacherComment ? `<p class="text-xs truncate max-w-2xl text-slate-500 dark:text-zinc-400">${escapeHtml(ev.teacherComment)}</p>` : ''}
+          </div>
+          <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+            <span class="px-3 py-1 rounded-full text-xs font-bold border tabular-nums ${isDark ? off.badgeDark : off.badgeLight}">
+              ${(ev.totalGrade || 0).toFixed(2)} · ${off.code}
+            </span>
+            <div class="flex items-center gap-1">
+              <button type="button" data-word-eval="${escapeHtml(ev.id)}" title="Exportar a Word (.doc)" class="p-2 rounded-lg text-teal-600 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-500/15 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              </button>
+              <button type="button" data-edit-eval="${escapeHtml(ev.id)}" title="Editar evaluación" class="p-2 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/15 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+              </button>
+              <button type="button" data-delete-eval="${escapeHtml(ev.id)}" title="Eliminar evaluación" class="p-2 rounded-lg text-rose-500 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="rounded-2xl border overflow-hidden bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
+        <div class="px-5 py-4 border-b border-slate-200/80 dark:border-zinc-800 flex flex-wrap justify-between items-center gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white font-bold text-sm flex items-center justify-center shadow-sm">${escapeHtml(getInitials(student))}</div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="font-bold text-base">${escapeHtml(student)}</h3>
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border tabular-nums ${isDark ? avgOff.badgeDark : avgOff.badgeLight}">Media ${avg.toFixed(2)} · ${avgOff.code}</span>
+              </div>
+              <p class="text-xs text-slate-500 dark:text-zinc-400">${oralCount} oral · ${escCount} escrita</p>
+            </div>
+          </div>
+          <button type="button" data-open-evo="${escapeHtml(student)}" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition-colors">
+            Gráficas y Comentarios →
+          </button>
+        </div>
+        <div class="divide-y divide-slate-100 dark:divide-zinc-800">${rowsHtml}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ============================================================================
+// CHART.JS PLUGIN: LÍNEA DE REFERENCIA EN 5
+// ============================================================================
+const referenceLinePlugin = {
+  id: 'referenceLine',
+  afterDatasetsDraw(chart, _args, pluginOpts) {
+    if (!pluginOpts || typeof pluginOpts.value !== 'number') return;
+    const { ctx, chartArea, scales } = chart;
+    if (!chartArea) return;
+    const axis = pluginOpts.axis || 'y';
+    const scale = scales[axis];
+    if (!scale) return;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.setLineDash([5, 5]);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = pluginOpts.color || '#f59e0b';
+
+    if (axis === 'y') {
+      const y = scale.getPixelForValue(pluginOpts.value);
+      ctx.moveTo(chartArea.left, y);
+      ctx.lineTo(chartArea.right, y);
+    } else {
+      const x = scale.getPixelForValue(pluginOpts.value);
+      ctx.moveTo(x, chartArea.top);
+      ctx.lineTo(x, chartArea.bottom);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+};
+
+function destroyChart(key) {
+  if (charts[key]) {
+    charts[key].destroy();
+    charts[key] = null;
+  }
+}
+
+function getChartPalette() {
+  const isDark = Boolean(state.config.darkMode);
+  return {
+    tick: isDark ? '#a1a1aa' : '#475569',
+    tickStrong: isDark ? '#d4d4d8' : '#334155',
+    grid: isDark ? 'rgba(63, 63, 70, 0.7)' : 'rgba(226, 232, 240, 0.9)',
+    line: isDark ? '#f8fafc' : '#0f172a',
+    tooltipBg: isDark ? '#18181b' : '#ffffff',
+    tooltipText: isDark ? '#f4f4f5' : '#0f172a',
+    tooltipBorder: isDark ? '#27272a' : '#e2e8f0'
+  };
+}
+
+// ============================================================================
+// RENDERIZADO: VISTA 3 · ANALÍTICA DE AULA
+// ============================================================================
+function renderAnalyticsView() {
+  styleSegmentButtons('.analytics-filter-btn', 'data-analytics-filter', ui.analyticsFilter);
+  const activeCourse = getActiveCourse();
+  const analytics = computeClassAnalytics();
+
+  $('analytics-empty')?.classList.toggle('hidden', analytics.count > 0);
+  $('analytics-content')?.classList.toggle('hidden', analytics.count === 0);
+  const modLabel = ui.analyticsFilter === 'all' ? 'Oral y Escrita' : MODALITY_META[ui.analyticsFilter].label;
+  $('analytics-empty-title').textContent = `Todavía no hay datos analíticos de ${modLabel} en ${activeCourse.name}`;
+
+  if (!analytics.count) {
+    destroyChart('classDist');
+    destroyChart('classCriteria');
+    return;
+  }
+
+  const avgOff = getOfficialGrade(analytics.avg);
+  $('kpi-class-avg').textContent = analytics.avg.toFixed(2);
+  $('kpi-class-avg-label').textContent = `${avgOff.label} (${avgOff.code})`;
+  $('kpi-class-pass').textContent = `${analytics.passRate.toFixed(0)}%`;
+  $('kpi-class-count').textContent = `${analytics.count} evals · ${analytics.uniqueStudents} alumnos/as`;
+  $('kpi-class-strong').textContent = analytics.strongest ? analytics.strongest.fullName : '—';
+  $('kpi-class-strong-avg').textContent = analytics.strongest ? `Media: ${analytics.strongest.media.toFixed(2)} / 10 (n=${analytics.strongest.count})` : '—';
+  $('kpi-class-weak').textContent = analytics.weakest ? analytics.weakest.fullName : '—';
+  $('kpi-class-weak-avg').textContent = analytics.weakest ? `Media: ${analytics.weakest.media.toFixed(2)} / 10 (n=${analytics.weakest.count})` : '—';
+
+  renderAnalyticsCharts(analytics);
+}
+
+function renderAnalyticsCharts(analyticsInput) {
+  if (typeof window.Chart === 'undefined') return;
+  const analytics = analyticsInput || computeClassAnalytics();
+  if (!analytics.count) return;
+  const p = getChartPalette();
+
+  const distCanvas = $('chart-class-dist');
+  if (distCanvas) {
+    destroyChart('classDist');
+    charts.classDist = new window.Chart(distCanvas, {
+      type: 'bar',
+      data: {
+        labels: analytics.distribution.map((d) => d.code),
+        datasets: [{
+          label: 'Evaluaciones',
+          data: analytics.distribution.map((d) => d.count),
+          backgroundColor: analytics.distribution.map((d) => d.fill),
+          borderRadius: 8,
+          maxBarThickness: 44
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: p.tooltipBg,
+            titleColor: p.tooltipText,
+            bodyColor: p.tooltipText,
+            borderColor: p.tooltipBorder,
+            borderWidth: 1,
+            callbacks: {
+              title: (items) => analytics.distribution[items[0].dataIndex].label,
+              label: (ctx) => `${ctx.parsed.y} evaluaciones`
+            }
+          }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: p.tick, font: { size: 12, weight: 'bold' } } },
+          y: { beginAtZero: true, ticks: { precision: 0, color: p.tick, font: { size: 11 } }, grid: { color: p.grid } }
+        }
+      }
+    });
+  }
+
+  const critCanvas = $('chart-class-criteria');
+  if (critCanvas) {
+    destroyChart('classCriteria');
+    charts.classCriteria = new window.Chart(critCanvas, {
+      type: 'bar',
+      data: {
+        labels: analytics.criteriaAvg.map((c) => c.name),
+        datasets: [{
+          label: 'Media / 10',
+          data: analytics.criteriaAvg.map((c) => c.media),
+          backgroundColor: analytics.criteriaAvg.map((c) => (c.modality === 'escrita' ? '#6366f1' : '#0d9488')),
+          borderRadius: 8,
+          barThickness: analytics.criteriaAvg.length > 8 ? 14 : 20
+        }]
+      },
+      plugins: [referenceLinePlugin],
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          referenceLine: { axis: 'x', value: 5, color: '#f59e0b' },
+          tooltip: {
+            backgroundColor: p.tooltipBg,
+            titleColor: p.tooltipText,
+            bodyColor: p.tooltipText,
+            borderColor: p.tooltipBorder,
+            borderWidth: 1,
+            callbacks: {
+              title: (items) => analytics.criteriaAvg[items[0].dataIndex].fullName,
+              label: (ctx) => {
+                const item = analytics.criteriaAvg[ctx.dataIndex];
+                return `${ctx.parsed.x.toFixed(2)} / 10 (n=${item.count})`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: { min: 0, max: 10, ticks: { color: p.tick, font: { size: 11 } }, grid: { color: p.grid } },
+          y: { ticks: { color: p.tickStrong, font: { size: 10 } }, grid: { display: false } }
+        }
+      }
+    });
+  }
+}
+
+// ============================================================================
+// RENDERIZADO: VISTA 4 · DISEÑADOR Y PLANTILLAS SEPARADAS POR MODALIDAD
+// ============================================================================
+function updateDesignerWeightUI() {
+  const totalWeight = getTotalWeight(ui.activeRubric);
+  const badge = $('designer-weight-badge');
+  const balBtn = $('btn-designer-balance');
+  if (badge) {
+    badge.textContent = `Suma total: ${totalWeight}%`;
+    badge.className = totalWeight === 100
+      ? 'text-xs font-bold px-3 py-1 rounded-full border bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
+      : 'text-xs font-bold px-3 py-1 rounded-full border bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/30';
+  }
+  balBtn?.classList.toggle('hidden', totalWeight === 100);
+}
+
+function renderDesignerView() {
+  const activeCourse = getActiveCourse();
+  const mod = ui.designerModality;
+  const rubric = ui.activeRubric || activeCourse.rubrics[mod];
+  const numLevels = (rubric.levelLabels && rubric.levelLabels.length) || 5;
+
+  document.querySelectorAll('.designer-modality-tab').forEach((btn) => {
+    const m = btn.getAttribute('data-designer-modality');
+    const active = m === mod;
+    const activeStyle = m === 'oral' ? 'bg-teal-600 text-white shadow-sm' : 'bg-indigo-600 text-white shadow-sm';
+    btn.className = `designer-modality-tab flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-bold transition-all ${
+      active ? activeStyle : 'text-slate-600 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800/70'
+    }`;
+  });
+
+  $('designer-heading').textContent = `Diseñador · ${MODALITY_META[mod].label} (${activeCourse.name})`;
+  $('designer-reset-label').textContent = `Base ${activeCourse.cycle} (${MODALITY_META[mod].short})`;
+  $('designer-title-input').value = rubric.title || '';
+  $('designer-subtitle-input').value = rubric.subtitle || '';
+  $('designer-num-levels').textContent = String(numLevels);
+  $('designer-levels-heading').textContent = `Nombres de los ${numLevels} Indicadores de Logro`;
+  $('designer-template-name').placeholder = MODALITY_META[mod].placeholderTpl;
+
+  updateDesignerWeightUI();
+
+  const labelsEl = $('designer-level-labels');
+  if (labelsEl) {
+    labelsEl.innerHTML = rubric.levelLabels.map((lbl, idx) => `
+      <div class="space-y-1">
+        <span class="text-[10px] font-bold uppercase text-slate-400 dark:text-zinc-500">Nivel ${idx + 1}</span>
+        <input type="text" data-level-label-idx="${idx}" value="${escapeHtml(lbl)}" class="w-full px-3 py-1.5 rounded-lg border text-xs font-semibold bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15" />
+      </div>
+    `).join('');
+  }
+
+  const critList = $('designer-criteria-list');
+  if (critList) {
+    critList.innerHTML = rubric.criteria.map((crit, idx) => {
+      const descHtml = crit.levels.map((text, lIdx) => `
+        <div class="space-y-1">
+          <span data-des-lbl="${lIdx}" class="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">N${lIdx + 1} · ${escapeHtml(rubric.levelLabels[lIdx] || `Nivel ${lIdx + 1}`)}</span>
+          <textarea rows="3" data-crit-desc="${escapeHtml(crit.id)}" data-level-idx="${lIdx}" class="w-full p-2.5 rounded-xl border text-xs leading-relaxed resize-none bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15">${escapeHtml(text)}</textarea>
+        </div>
+      `).join('');
+
+      return `
+        <div class="rounded-2xl border p-5 space-y-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+            <div class="md:col-span-5">
+              <label class="block text-[11px] font-bold uppercase mb-1 text-slate-500 dark:text-zinc-400">Criterio #${idx + 1}</label>
+              <input type="text" data-crit-field="name" data-crit-id="${escapeHtml(crit.id)}" value="${escapeHtml(crit.name)}" class="w-full px-3 py-2 rounded-xl border text-sm font-bold bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15" />
+            </div>
+            <div class="md:col-span-2">
+              <label class="block text-[11px] font-bold uppercase mb-1 text-slate-500 dark:text-zinc-400">Peso (%)</label>
+              <input type="number" min="1" max="100" data-crit-field="weight" data-crit-id="${escapeHtml(crit.id)}" value="${Number(crit.weight) || 0}" class="w-full px-3 py-2 rounded-xl border text-sm font-bold bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15" />
+            </div>
+            <div class="md:col-span-4">
+              <label class="block text-[11px] font-bold uppercase mb-1 text-slate-500 dark:text-zinc-400">Ref. Decreto 61/2022</label>
+              <input type="text" data-crit-field="curriculumRef" data-crit-id="${escapeHtml(crit.id)}" value="${escapeHtml(crit.curriculumRef || '')}" class="w-full px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15" />
+            </div>
+            <div class="md:col-span-1 flex justify-end">
+              <button type="button" data-remove-crit="${escapeHtml(crit.id)}" title="Eliminar criterio" class="p-2.5 rounded-xl text-rose-500 hover:bg-rose-500/10 transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="criteria-levels-grid">${descHtml}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  renderTemplatesList();
+}
+
+function renderTemplatesList() {
+  const mod = ui.designerModality;
+  const otherMod = mod === 'oral' ? 'escrita' : 'oral';
+  const filtered = state.templates.filter((t) => t.modality === mod);
+  const otherCount = state.templates.filter((t) => t.modality === otherMod).length;
+
+  $('designer-templates-modality-label').textContent = MODALITY_META[mod].label;
+  $('designer-templates-count').textContent = String(filtered.length);
+  $('designer-templates-other-count').textContent = `${MODALITY_META[otherMod].short}: ${otherCount} guardada(s)`;
+
+  const el = $('designer-templates-list');
+  if (!el) return;
+  if (!filtered.length) {
+    el.innerHTML = `<div class="col-span-full text-xs text-slate-500 dark:text-zinc-400 italic py-2">Aún no hay plantillas guardadas para ${MODALITY_META[mod].label}.</div>`;
+    return;
+  }
+  el.innerHTML = filtered.map((tpl) => `
+    <div class="p-3.5 rounded-xl border bg-slate-50/80 dark:bg-zinc-950/60 border-slate-200/70 dark:border-zinc-800 flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="text-sm font-bold truncate">${escapeHtml(tpl.name)}</div>
+        <div class="text-xs text-slate-500 dark:text-zinc-400">
+          ${tpl.cycle ? `${escapeHtml(tpl.cycle)} · ` : ''}${tpl.rubric.criteria.length} criterios · ${tpl.rubric.levelLabels.length} niveles
+        </div>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" data-load-tpl="${escapeHtml(tpl.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white">Cargar</button>
+        <button type="button" data-delete-tpl="${escapeHtml(tpl.id)}" class="p-1.5 text-rose-500 hover:bg-rose-500/10 rounded-lg" title="Eliminar plantilla">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function persistRubricToCourse(modality, nextRubric, opts = {}) {
+  const pushUndo = opts.pushUndo !== false;
+  const active = getActiveCourse();
+  if (pushUndo && active.rubrics[modality]) {
+    ui.previousRubrics[modality] = deepClone(active.rubrics[modality]);
+  }
+  const clean = deepClone({ ...nextRubric, modality });
+  const idx = state.courses.findIndex((c) => c.id === active.id);
+  if (idx !== -1) {
+    state.courses[idx] = {
+      ...state.courses[idx],
+      rubrics: { ...state.courses[idx].rubrics, [modality]: clean },
+      updatedAt: Date.now()
+    };
+  }
+  if (!ui.editingSnapshotActive && ((ui.activeView === 'designer' && ui.designerModality === modality) || (ui.activeView !== 'designer' && ui.evalModality === modality))) {
+    ui.activeRubric = deepClone(clean);
+  }
+  saveState({ touchUpdatedAt: true, syncCloud: true });
+}
+
+function scheduleDesignerSave() {
+  clearTimeout(designerSaveTimer);
+  designerSaveTimer = setTimeout(() => {
+    const active = getActiveCourse();
+    const mod = ui.designerModality;
+    const idx = state.courses.findIndex((c) => c.id === active.id);
+    if (idx !== -1 && ui.activeRubric) {
+      state.courses[idx] = {
+        ...state.courses[idx],
+        rubrics: { ...state.courses[idx].rubrics, [mod]: deepClone({ ...ui.activeRubric, modality: mod }) },
+        updatedAt: Date.now()
+      };
+      saveState({ touchUpdatedAt: true, syncCloud: true });
+    }
+  }, 450);
+}
+
+// ============================================================================
+// MODAL DE EVOLUCIÓN DEL ALUMNO
+// ============================================================================
+function openEvolutionModal(studentName) {
+  ui.compareStudent = studentName;
+  ui.evoFilter = 'all';
+  const activeCourse = getActiveCourse();
+  $('evo-avatar').textContent = getInitials(studentName);
+  $('evo-title').textContent = `Evolución de ${studentName}`;
+  $('evo-subtitle').textContent = `${activeCourse.name} · ${activeCourse.cycle} · Decreto 61/2022`;
+
+  const scopedKey = `${activeCourse.id}__${sanitizeDocId(studentName)}`;
+  const legacyKey = sanitizeDocId(studentName);
+  $('evo-comment-input').value =
+    (state.studentReports[scopedKey] && state.studentReports[scopedKey].comment) ||
+    (state.studentReports[legacyKey] && state.studentReports[legacyKey].comment) ||
+    '';
+
+  openModal('modal-evolution');
+  renderEvolutionContent();
+}
+
+function renderEvolutionContent() {
+  if (!ui.compareStudent) return;
+  styleSegmentButtons('.evo-filter-btn', 'data-evo-filter', ui.evoFilter);
+  const isDark = Boolean(state.config.darkMode);
+  const history = getStudentHistory(ui.compareStudent, ui.evoFilter);
+
+  $('evo-empty-msg')?.classList.toggle('hidden', history.length > 0);
+  $('evo-body')?.classList.toggle('hidden', history.length === 0);
+  $('evo-radar-hint').textContent = ui.evoFilter === 'all'
+    ? 'Separados [Oral] / [Escrita], sin mezclar ni contar 0'
+    : `Media por criterios (${MODALITY_META[ui.evoFilter].label})`;
+
+  if (!history.length) {
+    destroyChart('studentTimeline');
+    destroyChart('studentRadar');
+    return;
+  }
+
+  const grades = history.map((e) => e.totalGrade || 0);
+  const avg = grades.reduce((a, b) => a + b, 0) / grades.length;
+  const latest = grades[grades.length - 1];
+  const best = Math.max(...grades);
+  const diff = grades.length >= 2 ? latest - grades[0] : 0;
+  const avgOff = getOfficialGrade(avg);
+
+  $('evo-kpi-avg').textContent = avg.toFixed(2);
+  const badge = $('evo-kpi-avg-badge');
+  badge.textContent = `${avgOff.label} (${avgOff.code})`;
+  badge.className = `inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${isDark ? avgOff.badgeDark : avgOff.badgeLight}`;
+  $('evo-kpi-last').textContent = latest.toFixed(2);
+  $('evo-kpi-last-title').textContent = history[history.length - 1].taskTitle;
+  $('evo-kpi-best').textContent = best.toFixed(2);
+
+  const diffEl = $('evo-kpi-diff');
+  diffEl.textContent = grades.length >= 2 ? `${diff >= 0 ? '+' : ''}${diff.toFixed(2)}` : '—';
+  diffEl.className = `text-2xl font-black mt-0.5 tabular-nums ${diff > 0 ? 'text-emerald-500' : diff < 0 ? 'text-rose-500' : ''}`;
+
+  renderEvolutionCharts(history);
+}
+
+function renderEvolutionCharts(historyInput) {
+  if (!ui.compareStudent || typeof window.Chart === 'undefined') return;
+  const history = historyInput || getStudentHistory(ui.compareStudent, ui.evoFilter);
+  if (!history.length) return;
+  const p = getChartPalette();
+
+  const timelineCanvas = $('chart-student-timeline');
+  if (timelineCanvas) {
+    destroyChart('studentTimeline');
+    const labels = history.map((ev) => (ev.taskTitle.length > 14 ? `${ev.taskTitle.slice(0, 13)}…` : ev.taskTitle));
+    const values = history.map((ev) => Number((ev.totalGrade || 0).toFixed(2)));
+    const dates = history.map((ev) => new Date(ev.date).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }));
+    const barColors = history.map((ev) => (ev.modality === 'escrita' ? 'rgba(99, 102, 241, 0.85)' : 'rgba(13, 148, 136, 0.85)'));
+
+    charts.studentTimeline = new window.Chart(timelineCanvas, {
+      data: {
+        labels,
+        datasets: [
+          {
+            type: 'bar',
+            label: 'Nota',
+            data: values,
+            backgroundColor: barColors,
+            borderRadius: 8,
+            maxBarThickness: 42,
+            order: 2
+          },
+          {
+            type: 'line',
+            label: 'Tendencia',
+            data: values,
+            borderColor: p.line,
+            backgroundColor: '#f59e0b',
+            borderWidth: 2.5,
+            tension: 0.25,
+            pointRadius: 4.5,
+            pointBackgroundColor: '#f59e0b',
+            order: 1
+          }
+        ]
+      },
+      plugins: [referenceLinePlugin],
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          referenceLine: { axis: 'y', value: 5, color: '#f59e0b' },
+          tooltip: {
+            backgroundColor: p.tooltipBg,
+            titleColor: p.tooltipText,
+            bodyColor: p.tooltipText,
+            borderColor: p.tooltipBorder,
+            borderWidth: 1,
+            callbacks: {
+              title: (items) => {
+                const idx = items[0].dataIndex;
+                const ev = history[idx];
+                return `[${MODALITY_META[ev.modality === 'escrita' ? 'escrita' : 'oral'].short}] ${ev.taskTitle} (${dates[idx]})`;
+              },
+              label: (ctx) => `${ctx.parsed.y.toFixed(2)} / 10`
+            }
+          }
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: p.tick, font: { size: 11 } } },
+          y: { min: 0, max: 10, ticks: { stepSize: 2, color: p.tick, font: { size: 11 } }, grid: { color: p.grid } }
+        }
+      }
+    });
+  }
+
+  // Radar de criterios (sin mezclar modalidades ni contar 0)
+  const radarData = computeCriteriaAverages(history, ui.evoFilter);
+  const radarWrap = $('evo-radar-wrap');
+  const radarFallback = $('evo-radar-fallback');
+  const radarCanvas = $('chart-student-radar');
+
+  if (radarData.length >= 3 && radarCanvas) {
+    radarWrap.classList.remove('hidden');
+    radarFallback.classList.add('hidden');
+    radarFallback.classList.remove('flex');
+    destroyChart('studentRadar');
+    charts.studentRadar = new window.Chart(radarCanvas, {
+      type: 'radar',
+      data: {
+        labels: radarData.map((r) => (r.fullName.length > 18 ? `${r.fullName.slice(0, 17)}…` : r.fullName)),
+        datasets: [{
+          label: 'Media / 10',
+          data: radarData.map((r) => r.media),
+          borderColor: ui.evoFilter === 'escrita' ? '#6366f1' : '#0d9488',
+          backgroundColor: ui.evoFilter === 'escrita' ? 'rgba(99, 102, 241, 0.25)' : 'rgba(13, 148, 136, 0.25)',
+          borderWidth: 2,
+          pointBackgroundColor: ui.evoFilter === 'escrita' ? '#6366f1' : '#0d9488',
+          pointRadius: 3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: p.tooltipBg,
+            titleColor: p.tooltipText,
+            bodyColor: p.tooltipText,
+            borderColor: p.tooltipBorder,
+            borderWidth: 1,
+            callbacks: {
+              title: (items) => radarData[items[0].dataIndex].fullName,
+              label: (ctx) => `${ctx.parsed.r.toFixed(2)} / 10 (n=${radarData[ctx.dataIndex].count})`
+            }
+          }
+        },
+        scales: {
+          r: {
+            min: 0,
+            max: 10,
+            ticks: { stepSize: 2, display: false },
+            grid: { color: p.grid },
+            angleLines: { color: p.grid },
+            pointLabels: { color: p.tickStrong, font: { size: 9.5 } }
+          }
+        }
+      }
+    });
+  } else {
+    destroyChart('studentRadar');
+    radarWrap?.classList.add('hidden');
+    if (radarFallback) {
+      radarFallback.classList.remove('hidden');
+      radarFallback.classList.add('flex');
+    }
+  }
+}
+
+function renderActiveCharts() {
+  if (ui.activeView === 'analytics') renderAnalyticsCharts();
+  if (ui.compareStudent) renderEvolutionCharts();
+}
+
+// ============================================================================
+// COPILOTO IA (VISTA PREVIA / CONFIRMACIÓN + AbortController 60s)
+// ============================================================================
+function renderAiDrawer() {
+  const activeCourse = getActiveCourse();
+  const mod = getCurrentAiModality();
+  const modLabel = MODALITY_META[mod].label;
+
+  $('ai-drawer-subtitle').textContent = `${modLabel} · ${activeCourse.grade} (${activeCourse.cycle}) · Decreto 61/2022`;
+
+  const isMod = ui.aiMode === 'modify_rubric';
+  const activeCls = 'py-2 px-3 rounded-lg text-xs font-bold transition-all bg-white dark:bg-zinc-800 text-teal-700 dark:text-white shadow-sm';
+  const idleCls = 'py-2 px-3 rounded-lg text-xs font-bold transition-all text-slate-500 dark:text-zinc-400';
+  $('ai-mode-modify').className = isMod ? activeCls : idleCls;
+  $('ai-mode-grade').className = isMod ? idleCls : activeCls;
+
+  $('ai-prompt-label').textContent = isMod
+    ? `Instrucciones para adaptar la rúbrica de ${modLabel}`
+    : `Notas o evidencias para evaluar (${modLabel})`;
+  $('ai-prompt-input').placeholder = isMod
+    ? (mod === 'oral'
+        ? 'Ej: "Adapta la rúbrica para un debate sobre energías renovables en 4º EP con 4 niveles y pesos al 100%."'
+        : 'Ej: "Adapta la rúbrica para evaluar una noticia escolar en 5º EP destacando titular, entradilla y ortografía."')
+    : 'Ej: "Adjunto foto del borrador / guion de EP3-01. Sugiere niveles por criterio y un feedback formativo constructivo."';
+
+  // Chips rápidos diferenciados por modalidad
+  const chipsContainer = $('ai-quick-chips');
+  if (isMod) {
+    const chips = AI_QUICK_PROMPTS[mod] || AI_QUICK_PROMPTS.oral;
+    chipsContainer.innerHTML = chips.map((chip, idx) => `
+      <button type="button" data-ai-chip="${idx}" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border transition-colors bg-white dark:bg-zinc-800/80 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700/80">+ ${escapeHtml(chip.label)}</button>
+    `).join('');
+  } else {
+    chipsContainer.innerHTML = `
+      <button type="button" data-ai-chip="feedback_default" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border transition-colors bg-white dark:bg-zinc-800/80 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700/80">+ Evaluar y redactar feedback formativo (${escapeHtml(modLabel)})</button>
+    `;
+  }
+
+  // Archivos adjuntos
+  $('ai-files-list').innerHTML = ui.attachedFiles.map((f) => `
+    <div class="flex items-center justify-between gap-2.5 p-2 rounded-xl border bg-slate-50/80 dark:bg-zinc-950/60 border-slate-200/70 dark:border-zinc-800">
+      <div class="flex items-center gap-2.5 min-w-0">
+        ${f.previewUrl
+          ? `<img src="${f.previewUrl}" alt="${escapeHtml(f.name)}" class="w-9 h-9 rounded-lg object-cover border border-slate-300 dark:border-zinc-700 shrink-0" />`
+          : `<div class="w-9 h-9 rounded-lg bg-teal-500/10 text-teal-600 flex items-center justify-center shrink-0 text-[10px] font-bold">DOC</div>`}
+        <div class="min-w-0">
+          <p class="text-xs font-semibold truncate">${escapeHtml(f.name)}</p>
+          <p class="text-[10px] text-slate-400 dark:text-zinc-500">${(f.size / 1024).toFixed(0)} KB</p>
+        </div>
+      </div>
+      <button type="button" data-remove-file="${escapeHtml(f.id)}" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10" title="Quitar archivo">✕</button>
+    </div>
+  `).join('');
+
+  // Vista previa pendiente de confirmación
+  const prevBox = $('ai-preview-box');
+  if (ui.pendingAiRubric && isMod) {
+    const prop = ui.pendingAiRubric;
+    const sumW = getTotalWeight(prop.rubric);
+    $('ai-preview-title').textContent = prop.rubric.title;
+    $('ai-preview-meta').textContent = `${MODALITY_META[prop.modality].label} · ${prop.rubric.criteria.length} criterios · ${prop.rubric.levelLabels.length} niveles · Suma pesos: ${sumW}%`;
+    $('ai-preview-explanation').textContent = prop.explanation || '';
+    $('ai-preview-criteria').innerHTML = prop.rubric.criteria.map((c) => `
+      <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white/80 dark:bg-zinc-900/70 border border-amber-200/70 dark:border-zinc-700 text-xs">
+        <span class="font-semibold truncate">${escapeHtml(c.name)}</span>
+        <span class="font-bold text-teal-700 dark:text-teal-300 shrink-0">${Number(c.weight) || 0}%</span>
+      </div>
+    `).join('');
+    prevBox.classList.remove('hidden');
+  } else {
+    prevBox.classList.add('hidden');
+  }
+
+  $('btn-ai-run').disabled = ui.aiLoading;
+  $('btn-ai-run-label').textContent = ui.aiLoading
+    ? 'Procesando...'
+    : isMod ? 'Generar propuesta' : 'Evaluar y redactar';
+  $('btn-ai-cancel').classList.toggle('hidden', !ui.aiLoading);
+
+  const hasUndo = Boolean(ui.previousRubrics[mod]);
+  $('ai-footer-undo')?.classList.toggle('hidden', !hasUndo);
+  $('ai-footer-config')?.classList.toggle('hidden', hasUndo);
+}
+
+function openAiDrawer(mode) {
+  if (mode) ui.aiMode = mode;
+  renderAiDrawer();
+  const drawer = $('ai-drawer');
+  drawer.classList.remove('hidden');
+  drawer.classList.add('flex');
+}
+
+function closeAiDrawer() {
+  const drawer = $('ai-drawer');
+  drawer.classList.add('hidden');
+  drawer.classList.remove('flex');
+}
+
+function readFileForGemini(file) {
+  return new Promise((resolve, reject) => {
+    const isText = file.type.startsWith('text/') || /\.(txt|md|csv|json)$/i.test(file.name);
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`No se pudo leer el archivo ${file.name}`));
+
+    if (isText) {
+      reader.onload = () => resolve({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        name: file.name,
+        mimeType: file.type || 'text/plain',
+        size: file.size,
+        kind: 'text',
+        textContent: String(reader.result || '').slice(0, 25000)
+      });
+      reader.readAsText(file);
+    } else {
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '');
+        const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+        resolve({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          name: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          size: file.size,
+          kind: file.type.startsWith('image/') ? 'image' : 'document',
+          base64,
+          previewUrl: file.type.startsWith('image/') ? dataUrl : null
+        });
+      };
+      reader.readAsDataURL(file);
+    }
+  });
+}
+
+function buildMultimodalParts(promptText) {
+  const parts = [{ text: promptText }];
+  ui.attachedFiles.forEach((file) => {
+    if (file.kind === 'text') {
+      parts.push({ text: `\n--- CONTENIDO DEL ARCHIVO ADJUNTO (${file.name}) ---\n${file.textContent}\n--- FIN ARCHIVO ---` });
+    } else if (file.base64) {
+      parts.push({ text: `[Archivo adjunto: ${file.name}]` });
+      parts.push({ inlineData: { mimeType: file.mimeType, data: file.base64 } });
+    }
+  });
+  return parts;
+}
+
+async function callGeminiAPI({ apiKey, model, payload, externalController, timeoutMs = 60000 }) {
+  const effectiveKey = String(apiKey || '').trim();
+  if (!effectiveKey) {
+    throw new Error('Falta tu API Key de Google AI Studio. Configúrala en "Conectar API AI Studio".');
+  }
+  const effectiveModel = String(model || DEFAULT_AI_MODEL).trim();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(effectiveModel)}:generateContent?key=${encodeURIComponent(effectiveKey)}`;
+  const delays = [1000, 2000, 4000];
+  let lastError = null;
+
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    const controller = externalController || new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
+
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        const errMsg = (errData && errData.error && errData.error.message) || `Error HTTP ${res.status}`;
+        if ((res.status === 429 || res.status === 503 || res.status >= 500) && attempt < delays.length) {
+          lastError = new Error(errMsg);
+          await new Promise((r) => setTimeout(r, delays[attempt]));
+          continue;
+        }
+        throw new Error(errMsg);
+      }
+
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) throw new Error('La IA no devolvió contenido utilizable.');
+      return text;
+    } catch (err) {
+      clearTimeout(timer);
+      if (err && err.name === 'AbortError') {
+        throw new Error(timedOut ? 'Tiempo de espera agotado (60 s).' : 'Petición cancelada por el usuario.');
+      }
+      lastError = err;
+      if (attempt < delays.length && (err.name === 'TypeError' || String(err.message || '').includes('429'))) {
+        await new Promise((r) => setTimeout(r, delays[attempt]));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastError || new Error('No se pudo conectar con Google AI Studio.');
+}
+
+async function detectAvailableGeminiModels() {
+  const apiKey = String(state.privateAi.apiKey || $('cfg-api-key')?.value || '').trim();
+  if (!apiKey) {
+    showToast('Pega primero tu clave API de Gemini para detectar los modelos disponibles.', 'info');
+    return;
+  }
+
+  const btn = $('btn-detect-models');
+  const hint = $('gemini-model-hint');
+  if (btn) { btn.disabled = true; btn.textContent = 'Detectando...'; }
+  if (hint) hint.textContent = 'Consultando los modelos habilitados para tu clave API...';
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, {
+      method: 'GET',
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+
+    const models = (Array.isArray(data.models) ? data.models : [])
+      .filter((m) => /gemini/i.test(String(m?.name || '')) && Array.isArray(m?.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+      .map((m) => {
+        const id = String(m.name || '').replace(/^models\//, '').trim();
+        return { id, display: String(m.displayName || id).trim() };
+      })
+      .filter((m) => Boolean(m.id));
+
+    if (!models.length) throw new Error('Google no devolvió modelos Gemini compatibles con generateContent.');
+
+    const rank = (id) => {
+      if (id === 'gemini-3.8-flash') return 0;
+      if (id === 'gemini-3.5-flash-lite') return 1;
+      if (id === 'gemini-4-hydrogen') return 2;
+      if (/flash/i.test(id)) return 3;
+      if (/pro/i.test(id)) return 4;
+      return 5;
+    };
+    models.sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
+
+    const select = $('cfg-gemini-model');
+    if (select) {
+      const prevValue = String(state.privateAi.model || select.value || DEFAULT_AI_MODEL).trim();
+      $('detected-models-group')?.remove();
+      const group = document.createElement('optgroup');
+      group.id = 'detected-models-group';
+      group.label = 'Disponibles en tu API Key';
+      models.forEach((m) => {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.display === m.id ? m.id : `${m.display} (${m.id})`;
+        group.appendChild(opt);
+      });
+      select.appendChild(group);
+
+      const chosen = models.some((m) => m.id === prevValue) ? prevValue : models[0].id;
+      select.value = chosen;
+      if (chosen !== prevValue) {
+        state.privateAi.model = chosen;
+        if (state.privateAi.apiKey) lastRemotePrivateAi = { apiKey: state.privateAi.apiKey, model: chosen };
+        savePrivateAi({ syncCloud: true });
+      }
+    }
+
+    if (hint) hint.textContent = `${models.length} modelo(s) detectado(s) para tu clave API.`;
+    showToast(`${models.length} modelo(s) Gemini disponibles detectados.`);
+  } catch (err) {
+    clearTimeout(timer);
+    const msg = err?.name === 'AbortError' ? 'Tiempo de espera agotado (15 s).' : (err?.message || 'Error consultando modelos.');
+    if (hint) hint.textContent = `No se pudo detectar la lista: ${msg}`;
+    showToast(`Error al detectar modelos: ${msg}`, 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Detectar disponibles'; }
+  }
+}
+
+async function runAiAssistant() {
+  const promptText = ($('ai-prompt-input')?.value || '').trim();
+  const errBox = $('ai-error-box');
+  const resBox = $('ai-response-box');
+  errBox.classList.add('hidden');
+  resBox.classList.add('hidden');
+
+  if (!promptText && ui.attachedFiles.length === 0) {
+    errBox.textContent = 'Escribe una instrucción o adjunta al menos un archivo.';
+    errBox.classList.remove('hidden');
+    return;
+  }
+
+  const activeCourse = getActiveCourse();
+  const mod = getCurrentAiModality();
+  const modLabel = MODALITY_META[mod].label;
+  const rubric = ui.activeRubric || activeCourse.rubrics[mod];
+  const numLevels = (rubric.levelLabels && rubric.levelLabels.length) || 5;
+  const cycleContext = DECRETO_61_2022_BY_CYCLE[activeCourse.cycle] || DECRETO_61_2022_BY_CYCLE['2º Ciclo'];
+
+  ui.aiLoading = true;
+  ui.aiAbortController = new AbortController();
+  if (ui.aiMode === 'modify_rubric') ui.pendingAiRubric = null;
+  renderAiDrawer();
+
+  try {
+    if (ui.aiMode === 'modify_rubric') {
+      const systemPrompt = `Eres un asesor pedagógico experto en Educación Primaria (Comunidad de Madrid).
+Adapta una rúbrica de **${modLabel}** para ${activeCourse.grade} (${activeCourse.cycle}) conforme al marco legal:
+${cycleContext}
+
+REGLAS ESTRICTAS:
+1. Mantén el enfoque específico de ${modLabel} (${mod === 'oral' ? 'debate, exposición, entrevista, teatro, podcast...' : 'cuento, carta, noticia, texto argumentativo, descripción...'}).
+2. La suma de todos los "weight" (enteros) DEBE ser exactamente 100.
+3. Todos los criterios deben tener exactamente el mismo número de descriptores en "levels" que elementos tenga "levelLabels" (entre 3 y 7).
+4. Incluye siempre en "curriculumRef" la referencia al Decreto 61/2022 para ${activeCourse.cycle}.
+5. Devuelve estrictamente el JSON solicitado.`;
+
+      const userText = `MODALIDAD: ${modLabel}\nCURSO: ${activeCourse.name} (${activeCourse.grade} · ${activeCourse.cycle})\nRÚBRICA ACTUAL:\n${JSON.stringify(rubric, null, 2)}\n\nINSTRUCCIÓN DEL DOCENTE:\n${promptText || `Adapta la rúbrica de ${modLabel} basándote en los archivos adjuntos.`}`;
+
+      const payload = {
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: 'user', parts: buildMultimodalParts(userText) }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              explanation: { type: 'STRING' },
+              rubric: {
+                type: 'OBJECT',
+                properties: {
+                  title: { type: 'STRING' },
+                  subtitle: { type: 'STRING' },
+                  levelLabels: { type: 'ARRAY', items: { type: 'STRING' } },
+                  criteria: {
+                    type: 'ARRAY',
+                    items: {
+                      type: 'OBJECT',
+                      properties: {
+                        id: { type: 'STRING' },
+                        name: { type: 'STRING' },
+                        weight: { type: 'NUMBER' },
+                        curriculumRef: { type: 'STRING' },
+                        levels: { type: 'ARRAY', items: { type: 'STRING' } }
+                      },
+                      required: ['id', 'name', 'weight', 'curriculumRef', 'levels']
+                    }
+                  }
+                },
+                required: ['title', 'subtitle', 'levelLabels', 'criteria']
+              }
+            },
+            required: ['explanation', 'rubric']
+          }
+        }
+      };
+
+      const rawJson = await callGeminiAPI({
+        apiKey: state.privateAi.apiKey,
+        model: state.privateAi.model,
+        payload,
+        externalController: ui.aiAbortController,
+        timeoutMs: 60000
+      });
+      const parsed = JSON.parse(rawJson);
+      if (!parsed?.rubric?.criteria?.length || !parsed?.rubric?.levelLabels?.length) {
+        throw new Error('La respuesta no contiene una estructura de rúbrica válida.');
+      }
+
+      const targetLen = parsed.rubric.levelLabels.length;
+      const sanitized = {
+        title: parsed.rubric.title || rubric.title,
+        subtitle: parsed.rubric.subtitle || rubric.subtitle,
+        modality: mod,
+        levelLabels: parsed.rubric.levelLabels,
+        criteria: parsed.rubric.criteria.map((c, idx) => ({
+          id: c.id || `crit_${Date.now()}_${idx}`,
+          name: c.name || `Criterio ${idx + 1}`,
+          weight: Number(c.weight) || 0,
+          curriculumRef: c.curriculumRef || `Decreto 61/2022 · ${activeCourse.cycle}`,
+          levels: Array.from({ length: targetLen }, (_, lIdx) => (c.levels && c.levels[lIdx]) || `Nivel ${lIdx + 1}`)
+        }))
+      };
+
+      // Guardar propuesta en vista previa (NO sobrescribir hasta confirmar)
+      ui.pendingAiRubric = { modality: mod, rubric: sanitized, explanation: parsed.explanation || 'Propuesta generada.' };
+      showToast('Revisa la vista previa antes de aplicar los cambios.', 'info');
+    } else {
+      const studentName = ($('eval-student-name')?.value || '').trim();
+      const taskTitle = ($('eval-task-title')?.value || '').trim();
+      const adaptation = $('eval-adaptation')?.value || 'Estándar';
+
+      const systemPrompt = `Eres un docente especialista en Lengua Castellana de ${activeCourse.grade} (${activeCourse.cycle}) en la Comunidad de Madrid.
+Marco curricular:
+${cycleContext}
+
+Evalúa la evidencia adjunta (texto, foto de redacción/guion o notas del docente) para la modalidad **${modLabel}**:
+1. Sugiere el nivel de logro (1 a ${numLevels}) para CADA criterio de la rúbrica actual.
+2. Redacta un feedback formativo constructivo, concreto y motivador para el alumno/a.
+3. Respeta el enfoque inclusivo del Decreto 61/2022 (Arts. 14–16).`;
+
+      const userText = `MODALIDAD: ${modLabel}\nCURSO: ${activeCourse.name}\nALUMNO/A: ${studentName || 'No indicado'}\nACTIVIDAD: ${taskTitle || 'Sin título'}\nADAPTACIÓN: ${adaptation}\nRÚBRICA ACTUAL (${numLevels} niveles):\n${JSON.stringify(rubric.criteria, null, 2)}\n\nOBSERVACIONES DEL DOCENTE:\n${promptText || 'Evalúa el archivo adjunto con esta rúbrica.'}`;
+
+      const payload = {
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: 'user', parts: buildMultimodalParts(userText) }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              suggestedTaskTitle: { type: 'STRING' },
+              suggestedStudentName: { type: 'STRING' },
+              evaluations: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    criterionId: { type: 'STRING' },
+                    level: { type: 'INTEGER' },
+                    reason: { type: 'STRING' }
+                  },
+                  required: ['criterionId', 'level', 'reason']
+                }
+              },
+              pedagogicalComment: { type: 'STRING' },
+              summaryForTeacher: { type: 'STRING' }
+            },
+            required: ['evaluations', 'pedagogicalComment', 'summaryForTeacher']
+          }
+        }
+      };
+
+      const rawJson = await callGeminiAPI({
+        apiKey: state.privateAi.apiKey,
+        model: state.privateAi.model,
+        payload,
+        externalController: ui.aiAbortController,
+        timeoutMs: 60000
+      });
+      const parsed = JSON.parse(rawJson);
+
+      (parsed.evaluations || []).forEach((item) => {
+        if (rubric.criteria.some((c) => c.id === item.criterionId)) {
+          ui.scores[item.criterionId] = Math.max(1, Math.min(numLevels, Number(item.level) || 1));
+        }
+      });
+      if (parsed.pedagogicalComment) $('eval-teacher-comment').value = parsed.pedagogicalComment;
+      if (!studentName && parsed.suggestedStudentName) $('eval-student-name').value = parsed.suggestedStudentName;
+      if (!taskTitle && parsed.suggestedTaskTitle) $('eval-task-title').value = parsed.suggestedTaskTitle;
+
+      ui.activeView = 'evaluate';
+      resBox.textContent = `${parsed.summaryForTeacher}\n\nSe han pre-marcado los niveles y redactado el borrador de feedback formativo.`;
+      resBox.classList.remove('hidden');
+      renderAll();
+      showToast('Pre-evaluación IA aplicada. Revísala antes de guardar.');
+    }
+  } catch (err) {
+    errBox.textContent = `Error al consultar Google AI Studio: ${err.message}`;
+    errBox.classList.remove('hidden');
+  } finally {
+    ui.aiLoading = false;
+    ui.aiAbortController = null;
+    renderAiDrawer();
+  }
+}
+
+async function generateEvolutionAnalysis() {
+  if (!ui.compareStudent || ui.evoAiLoading) return;
+  const activeCourse = getActiveCourse();
+  const history = getStudentHistory(ui.compareStudent, ui.evoFilter);
+  if (!history.length) return;
+
+  const btn = $('btn-evo-ai');
+  ui.evoAiLoading = true;
+  if (btn) { btn.disabled = true; btn.textContent = 'Analizando...'; }
+
+  try {
+    const summary = history.map((ev) => ({
+      modalidad: MODALITY_META[ev.modality === 'escrita' ? 'escrita' : 'oral'].label,
+      fecha: new Date(ev.date).toLocaleDateString('es-ES'),
+      actividad: ev.taskTitle,
+      notaSobre10: Number((ev.totalGrade || 0).toFixed(2)),
+      calificacion: getOfficialGrade(ev.totalGrade || 0).label,
+      adaptacion: ev.adaptationType || 'Estándar',
+      observaciones: ev.teacherComment || 'Sin observaciones'
+    }));
+
+    const systemPrompt = `Eres un tutor/a de ${activeCourse.grade} (${activeCourse.cycle}, Decreto 61/2022, Comunidad de Madrid).
+Redacta una valoración evolutiva breve, clara y constructiva en español sobre el desempeño del alumno/a en Expresión Oral y/o Escrita.
+Estructura en 4 bloques cortos con texto plano limpio:
+1. RESUMEN DE LA EVOLUCIÓN.
+2. FORTALEZAS CONSOLIDADAS.
+3. ASPECTOS A REFORZAR.
+4. PROPUESTAS PRÁCTICAS PARA AULA Y FAMILIA.`;
+
+    const payload = {
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents: [{ role: 'user', parts: [{ text: `Curso: ${activeCourse.name}\nAlumno/a: ${ui.compareStudent}\nFiltro: ${ui.evoFilter}\nHistorial:\n${JSON.stringify(summary, null, 2)}` }] }]
+    };
+
+    const text = await callGeminiAPI({ apiKey: state.privateAi.apiKey, model: state.privateAi.model, payload, timeoutMs: 60000 });
+    const clean = text.trim();
+    $('evo-comment-input').value = clean;
+    saveStudentEvolutionComment(ui.compareStudent, clean);
+    showToast('Análisis evolutivo generado y guardado.');
+  } catch (err) {
+    showToast(`No se pudo generar el análisis IA: ${err.message}`, 'error');
+  } finally {
+    ui.evoAiLoading = false;
+    if (btn) { btn.disabled = false; btn.textContent = 'Redactar Análisis con IA'; }
+  }
+}
+
+function saveStudentEvolutionComment(student, commentText) {
+  const active = getActiveCourse();
+  const key = `${active.id}__${sanitizeDocId(student)}`;
+  state.studentReports[key] = {
+    courseId: active.id,
+    courseName: active.name,
+    grade: active.grade,
+    studentName: student,
+    comment: commentText,
+    updatedAt: Date.now()
+  };
+  saveState({ touchUpdatedAt: true, syncCloud: true });
+}
+
+// ============================================================================
+// MODALES: AI SETTINGS, CLOUD/FIREBASE, AÑADIR CURSO
+// ============================================================================
+function syncAiSettingsFields() {
+  const keyInput = $('cfg-api-key');
+  const statusEl = $('ai-key-status');
+  const modelSel = $('cfg-gemini-model');
+  const syncChk = $('cfg-sync-ai-key');
+
+  const apiKey = String(state.privateAi.apiKey || '').trim();
+  if (keyInput && document.activeElement !== keyInput) keyInput.value = apiKey;
+  if (statusEl) {
+    statusEl.textContent = apiKey ? 'Clave privada activa' : 'Sin clave';
+    statusEl.className = apiKey
+      ? 'text-[11px] font-semibold text-emerald-700 dark:text-emerald-400'
+      : 'text-[11px] font-semibold text-amber-700 dark:text-amber-400';
+  }
+  if (modelSel) {
+    const m = state.privateAi.model || DEFAULT_AI_MODEL;
+    if (!Array.from(modelSel.options).some((o) => o.value === m)) {
+      const opt = document.createElement('option');
+      opt.value = m;
+      opt.textContent = m;
+      modelSel.appendChild(opt);
+    }
+    modelSel.value = m;
+  }
+  if (syncChk) syncChk.checked = state.config.syncAiKey !== false;
+}
+
+function renderCloudModal() {
+  const banner = $('cloud-status-banner');
+  const controls = $('cloud-auth-controls');
+  const cfgInput = $('firebase-config-input');
+  if (!banner || !controls || !cfgInput) return;
+
+  const cfg = cloudSync.getEffectiveConfig();
+  const user = cloudSync.getUser();
+  cfgInput.value = state.config.firebaseConfig ? JSON.stringify(state.config.firebaseConfig, null, 2) : '';
+  controls.innerHTML = '';
+
+  if (user) {
+    banner.className = 'p-3 rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed';
+    banner.innerHTML = `<strong>Sincronización activa:</strong> conectado como <strong>${escapeHtml(user.email || user.uid)}</strong>. Los cambios se replican en tiempo real en <code>expresion_app/${escapeHtml(user.uid)}</code> con respaldo local inmediato.`;
+
+    const btnSync = document.createElement('button');
+    btnSync.type = 'button';
+    btnSync.className = 'px-3.5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition';
+    btnSync.textContent = 'Sincronizar ahora';
+    btnSync.addEventListener('click', () => cloudSync.pushNow().then(() => showToast('Nube actualizada.')));
+
+    const btnOut = document.createElement('button');
+    btnOut.type = 'button';
+    btnOut.className = 'px-3.5 py-2 rounded-lg bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-semibold transition';
+    btnOut.textContent = 'Cerrar sesión';
+    btnOut.addEventListener('click', async () => {
+      await cloudSync.signOut();
+      showToast('Sesión cerrada. Sigues trabajando en modo local aislado.', 'info');
+    });
+    controls.append(btnSync, btnOut);
+  } else if (cfg) {
+    banner.className = 'p-3 rounded-xl border border-teal-200 dark:border-teal-500/30 bg-teal-50 dark:bg-teal-500/10 text-xs text-teal-900 dark:text-teal-200 leading-relaxed';
+    banner.innerHTML = '<strong>Modo local aislado:</strong> todos tus datos se guardan solo en este dispositivo (<code>expresion_datos</code>) sin consultar ni escribir en la nube. Si eres el titular, inicia sesión con Google para sincronizar tus dispositivos.';
+
+    const btnIn = document.createElement('button');
+    btnIn.type = 'button';
+    btnIn.className = 'px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition';
+    btnIn.textContent = 'Iniciar sesión docente (Google)';
+    btnIn.addEventListener('click', async () => {
+      try {
+        const res = await cloudSync.signInWithGoogle();
+        if (!res.ok) { showToast('Añade primero una configuración de Firebase válida.', 'info'); return; }
+        showToast('Sesión docente iniciada.');
+      } catch (err) {
+        showToast(`No se pudo iniciar sesión: ${err.code || err.message}`, 'error');
+      }
+    });
+    controls.appendChild(btnIn);
+  } else {
+    banner.className = 'p-3 rounded-xl border border-teal-200 dark:border-teal-500/30 bg-teal-50 dark:bg-teal-500/10 text-xs text-teal-900 dark:text-teal-200 leading-relaxed';
+    banner.innerHTML = '<strong>Modo local aislado activo:</strong> la app funciona sin nube guardando todo en <code>expresion_datos</code>.';
+  }
+}
+
+function renderAddCourseModal() {
+  const active = getActiveCourse();
+  $('new-course-cycles-grid').innerHTML = ['1º Ciclo', '2º Ciclo', '3º Ciclo'].map((cycleLabel) => `
+    <div class="p-3 rounded-xl border space-y-2 bg-slate-50/80 dark:bg-zinc-950/60 border-slate-200/70 dark:border-zinc-800">
+      <div class="text-[11px] font-bold uppercase text-teal-600 dark:text-teal-400">${cycleLabel}</div>
+      <div class="grid grid-cols-2 gap-2">
+        ${GRADE_CATALOG.filter((g) => g.cycle === cycleLabel).map((item) => {
+          const sel = ui.newCourseGrade === item.grade;
+          const cls = sel
+            ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+            : 'bg-white dark:bg-zinc-800/80 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700/80 hover:bg-slate-50';
+          return `<button type="button" data-pick-grade="${item.grade}" class="py-2.5 rounded-xl text-sm font-bold border transition-all ${cls}">${item.grade}</button>`;
+        }).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  const info = GRADE_CATALOG.find((g) => g.grade === ui.newCourseGrade);
+  if (info) {
+    $('new-course-info').innerHTML = `<b>${escapeHtml(info.grade)} (${escapeHtml(info.cycle)} · ${escapeHtml(info.ageRange)}):</b> ${escapeHtml(info.focus)}`;
+  }
+
+  const cycle = getCycleForGrade(ui.newCourseGrade);
+  $('course-src-cycle-title').textContent = `Oficial ${cycle}`;
+  $('course-src-cycle-desc').textContent = `Rúbricas Oral y Escrita adaptadas por ley a ${ui.newCourseGrade}.`;
+  $('course-src-clone-title').textContent = `Clonar rúbricas de ${active.name}`;
+
+  const isCycle = ui.newCourseSource === 'cycle_default';
+  $('btn-course-src-cycle').className = `p-3.5 rounded-xl border text-left transition-all ${
+    isCycle ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-400 dark:border-emerald-500/50' : 'bg-slate-50/80 dark:bg-zinc-950/60 border-slate-200/70 dark:border-zinc-800'
+  }`;
+  $('btn-course-src-clone').className = `p-3.5 rounded-xl border text-left transition-all ${
+    !isCycle ? 'bg-teal-50 dark:bg-teal-500/15 border-teal-400 dark:border-teal-500/50' : 'bg-slate-50/80 dark:bg-zinc-950/60 border-slate-200/70 dark:border-zinc-800'
+  }`;
+
+  const suffix = ($('new-course-group')?.value || '').trim();
+  $('btn-confirm-create-course').textContent = `+ Crear ${suffix ? `${ui.newCourseGrade} · ${suffix}` : ui.newCourseGrade}`;
+}
+
+// ============================================================================
+// CRUD: CURSOS, EVALUACIONES Y EXPORTACIONES (CON rubricSnapshot)
+// ============================================================================
+function selectCourse(courseId) {
+  if (courseId === state.activeCourseId) { openMobileSidebar(false); return; }
+  const target = state.courses.find((c) => c.id === courseId);
+  if (!target) return;
+  state.activeCourseId = courseId;
+  ui.previousRubrics = { oral: null, escrita: null };
+  ui.compareStudent = null;
+  clearEvaluationForm();
+  const mod = ui.activeView === 'designer' ? ui.designerModality : ui.evalModality;
+  ui.activeRubric = deepClone(target.rubrics[mod]);
+  saveState({ touchUpdatedAt: false, syncCloud: false });
+  openMobileSidebar(false);
+  renderAll();
+}
+
+function clearEvaluationForm() {
+  ui.editingId = null;
+  ui.editingSnapshotActive = false;
+  ui.scores = {};
+  ui.attachedFiles = [];
+  if ($('eval-student-name')) $('eval-student-name').value = '';
+  if ($('eval-task-title')) $('eval-task-title').value = '';
+  if ($('eval-adaptation')) $('eval-adaptation').value = 'Estándar';
+  if ($('eval-teacher-comment')) $('eval-teacher-comment').value = '';
+  $('ai-error-box')?.classList.add('hidden');
+  $('ai-response-box')?.classList.add('hidden');
+  ui.activeRubric = deepClone(getActiveCourse().rubrics[ui.evalModality]);
+}
+
+function saveEvaluation() {
+  const activeCourse = getActiveCourse();
+  const mod = ui.evalModality;
+  const rubric = ui.activeRubric || activeCourse.rubrics[mod];
+  const studentName = ($('eval-student-name').value || '').trim();
+  const taskTitle = ($('eval-task-title').value || '').trim();
+  const adaptationType = $('eval-adaptation').value || 'Estándar';
+  const teacherComment = ($('eval-teacher-comment').value || '').trim();
+
+  if (!studentName || !taskTitle || rubric.criteria.some((c) => !ui.scores[c.id])) {
+    showToast('Completa alumno/a, actividad y selecciona todos los criterios.', 'error');
+    return;
+  }
+
+  const totalGrade = calculateTotal(ui.scores, rubric);
+  const existing = ui.editingId ? state.evaluations.find((e) => e.id === ui.editingId) : null;
+  const evalObj = {
+    id: ui.editingId || `eval_${Date.now()}`,
+    courseId: activeCourse.id,
+    courseName: activeCourse.name,
+    grade: activeCourse.grade,
+    cycle: activeCourse.cycle,
+    modality: mod,
+    studentName,
+    taskTitle,
+    adaptationType,
+    scores: deepClone(ui.scores),
+    totalGrade,
+    officialGrade: getOfficialGrade(totalGrade).code,
+    teacherComment,
+    attachedFilesMeta: ui.attachedFiles.map((f) => ({ name: f.name, mimeType: f.mimeType })),
+    // Instantánea inmutable de la rúbrica y niveles usados en ese momento
+    rubricSnapshot: deepClone({
+      title: rubric.title,
+      modality: mod,
+      levelLabels: rubric.levelLabels,
+      criteria: rubric.criteria
+    }),
+    date: existing ? existing.date : Date.now(),
+    updatedAt: Date.now()
+  };
+
+  state.evaluations = [evalObj, ...state.evaluations.filter((e) => e.id !== evalObj.id)]
+    .sort((a, b) => (b.date || 0) - (a.date || 0));
+  saveState({ touchUpdatedAt: true, syncCloud: true });
+
+  showToast(ui.editingId ? 'Evaluación actualizada.' : 'Evaluación guardada correctamente.');
+  clearEvaluationForm();
+  renderAll();
+}
+
+function editEvaluation(id) {
+  const ev = state.evaluations.find((e) => e.id === id);
+  if (!ev) return;
+  const mod = ev.modality === 'escrita' ? 'escrita' : 'oral';
+  ui.evalModality = mod;
+  ui.editingId = ev.id;
+  if (ev.rubricSnapshot && Array.isArray(ev.rubricSnapshot.criteria) && ev.rubricSnapshot.criteria.length) {
+    ui.activeRubric = deepClone({
+      title: ev.rubricSnapshot.title || getActiveCourse().rubrics[mod].title,
+      subtitle: getActiveCourse().rubrics[mod].subtitle,
+      modality: mod,
+      levelLabels: ev.rubricSnapshot.levelLabels || DEFAULT_LEVEL_LABELS,
+      criteria: ev.rubricSnapshot.criteria
+    });
+    ui.editingSnapshotActive = true;
+  } else {
+    ui.activeRubric = deepClone(getActiveCourse().rubrics[mod]);
+    ui.editingSnapshotActive = false;
+  }
+  ui.scores = deepClone(ev.scores || {});
+  $('eval-student-name').value = ev.studentName || '';
+  $('eval-task-title').value = ev.taskTitle || '';
+  $('eval-adaptation').value = ev.adaptationType || 'Estándar';
+  $('eval-teacher-comment').value = ev.teacherComment || '';
+  ui.activeView = 'evaluate';
+  renderAll();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  showToast(`Editando "${ev.taskTitle}" (${MODALITY_META[mod].short}) con su rúbrica original.`, 'info');
+}
+
+function autoBalanceWeights() {
+  const mod = ui.activeView === 'designer' ? ui.designerModality : ui.evalModality;
+  const rubric = deepClone(ui.activeRubric || getActiveCourse().rubrics[mod]);
+  if (!rubric.criteria.length) return;
+  const sum = rubric.criteria.reduce((a, c) => a + (Number(c.weight) || 0), 0);
+  if (sum <= 0) {
+    const base = Math.floor(100 / rubric.criteria.length);
+    rubric.criteria = rubric.criteria.map((c, idx) => ({ ...c, weight: idx === 0 ? 100 - base * (rubric.criteria.length - 1) : base }));
+  } else {
+    let running = 0;
+    rubric.criteria = rubric.criteria.map((c, idx) => {
+      if (idx === rubric.criteria.length - 1) return { ...c, weight: Math.max(1, 100 - running) };
+      const w = Math.max(1, Math.round(((Number(c.weight) || 0) / sum) * 100));
+      running += w;
+      return { ...c, weight: w };
+    });
+  }
+  if (ui.editingSnapshotActive && ui.activeView === 'evaluate') {
+    ui.activeRubric = rubric;
+  } else {
+    persistRubricToCourse(mod, rubric);
+  }
+  renderAll();
+  showToast('Pesos equilibrados al 100%.');
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function buildRubricWordHtml({ title, courseName, grade, cycle, modality, studentName, taskTitle, adaptation, dateStr, total, scores, rubric, comment }) {
+  const off = getOfficialGrade(total);
+  const numLevels = (rubric.levelLabels && rubric.levelLabels.length) || 5;
+  const weightSum = getTotalWeight(rubric) || 100;
+  const accent = modality === 'escrita' ? '#312e81' : '#115e59';
+
+  let html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+    <head><meta charset='utf-8'><title>Evaluación - ${escapeHtml(studentName || 'Plantilla')}</title>
+    <style>
+      body { font-family: Calibri, Arial, sans-serif; color: #1e293b; }
+      table { border-collapse: collapse; width: 100%; margin-top: 14px; }
+      th, td { border: 1px solid #cbd5e1; padding: 7px; text-align: center; font-size: 11px; vertical-align: top; }
+      th { background-color: ${accent}; color: #ffffff; }
+      .crit { text-align: left; background-color: #f1f5f9; font-weight: bold; }
+      .ref { font-size: 9px; color: ${accent}; font-weight: normal; }
+      .highlight { background-color: #dcfce7; font-weight: bold; border: 2px solid #16a34a; }
+      .box { background: #f8fafc; border: 1px solid #cbd5e1; padding: 10px; margin-top: 14px; font-size: 12px; }
+      h1 { color: ${accent}; margin-bottom: 4px; font-size: 20px; }
+      .meta { font-size: 12px; color: #334155; margin-bottom: 6px; }
+    </style></head><body>
+    <h1>${escapeHtml(title)}</h1>
+    <div class="meta"><b>Modalidad:</b> ${escapeHtml(MODALITY_META[modality].label)} &nbsp;|&nbsp; <b>Marco:</b> Decreto 61/2022 (${escapeHtml(cycle)} · ${escapeHtml(grade)}) &nbsp;|&nbsp; <b>Aula:</b> ${escapeHtml(courseName)}</div>
+    <div class="meta"><b>Alumno/a:</b> ${escapeHtml(studentName || 'Sin especificar')} &nbsp;|&nbsp; <b>Actividad:</b> ${escapeHtml(taskTitle || 'Sin especificar')} &nbsp;|&nbsp; <b>Atención:</b> ${escapeHtml(adaptation)} &nbsp;|&nbsp; <b>Fecha:</b> ${escapeHtml(dateStr)}</div>
+    <div class="meta"><b>Nota Total:</b> ${total.toFixed(2)} / 10 &nbsp;|&nbsp; <b>Calificación Oficial (Art. 22.2):</b> ${escapeHtml(off.label)} (${off.code})</div>
+    <table><tr><th>Criterio y Decreto 61/2022</th>${rubric.levelLabels.map((l, i) => `<th>${escapeHtml(l)} (${i + 1})</th>`).join('')}<th>Nota</th></tr>`;
+
+  rubric.criteria.forEach((crit) => {
+    const sel = scores && scores[crit.id];
+    const partial = sel ? ((sel / numLevels) * ((Number(crit.weight) || 0) / weightSum) * 10).toFixed(2) : '-';
+    html += `<tr><td class="crit">${escapeHtml(crit.name)} (${Number(crit.weight) || 0}%)<br/><span class="ref">${escapeHtml(crit.curriculumRef || '')}</span></td>`;
+    crit.levels.forEach((txt, idx) => {
+      html += `<td class="${sel === idx + 1 ? 'highlight' : ''}">${escapeHtml(txt)}</td>`;
+    });
+    html += `<td><b>${partial}</b></td></tr>`;
+  });
+
+  html += '</table>';
+  if (comment) html += `<div class="box"><b>Observaciones Formativas:</b><br/>${escapeHtml(comment).replace(/\n/g, '<br/>')}</div>`;
+  html += '</body></html>';
+  return html;
+}
+
+function exportCurrentToWord() {
+  const active = getActiveCourse();
+  const mod = ui.evalModality;
+  const rubric = ui.activeRubric || active.rubrics[mod];
+  const studentName = ($('eval-student-name')?.value || '').trim();
+  const taskTitle = ($('eval-task-title')?.value || '').trim();
+  const total = calculateTotal(ui.scores, rubric);
+  const html = buildRubricWordHtml({
+    title: rubric.title,
+    courseName: active.name,
+    grade: active.grade,
+    cycle: active.cycle,
+    modality: mod,
+    studentName,
+    taskTitle,
+    adaptation: $('eval-adaptation')?.value || 'Estándar',
+    dateStr: new Date().toLocaleDateString('es-ES'),
+    total,
+    scores: ui.scores,
+    rubric,
+    comment: ($('eval-teacher-comment')?.value || '').trim()
+  });
+  const safeStu = (studentName || 'Plantilla').replace(/[^\w\-]+/g, '_');
+  const safeTask = (taskTitle || mod).replace(/[^\w\-]+/g, '_');
+  downloadBlob(new Blob(['\ufeff', html], { type: 'application/msword' }), `Rubrica_${mod}_${active.grade}_${safeStu}_${safeTask}.doc`);
+  showToast('Rúbrica exportada a Word (.doc).');
+}
+
+function exportEvaluationToWord(id) {
+  const ev = state.evaluations.find((e) => e.id === id);
+  if (!ev) return;
+  const mod = ev.modality === 'escrita' ? 'escrita' : 'oral';
+  const rubric = (ev.rubricSnapshot && Array.isArray(ev.rubricSnapshot.criteria) && ev.rubricSnapshot) || getActiveCourse().rubrics[mod];
+  const html = buildRubricWordHtml({
+    title: rubric.title || MODALITY_META[mod].label,
+    courseName: ev.courseName || getActiveCourse().name,
+    grade: ev.grade || getActiveCourse().grade,
+    cycle: ev.cycle || getActiveCourse().cycle,
+    modality: mod,
+    studentName: ev.studentName,
+    taskTitle: ev.taskTitle,
+    adaptation: ev.adaptationType || 'Estándar',
+    dateStr: new Date(ev.date).toLocaleDateString('es-ES'),
+    total: ev.totalGrade || 0,
+    scores: ev.scores || {},
+    rubric,
+    comment: ev.teacherComment || ''
+  });
+  const safeStu = ev.studentName.replace(/[^\w\-]+/g, '_');
+  const safeTask = ev.taskTitle.replace(/[^\w\-]+/g, '_');
+  downloadBlob(new Blob(['\ufeff', html], { type: 'application/msword' }), `Evaluacion_${mod}_${safeStu}_${safeTask}.doc`);
+  showToast(`Evaluación de ${ev.studentName} exportada a Word.`);
+}
+
+function exportEvolutionReportToWord() {
+  if (!ui.compareStudent) return;
+  const active = getActiveCourse();
+  const history = getStudentHistory(ui.compareStudent, ui.evoFilter);
+  if (!history.length) return;
+  const criteriaData = computeCriteriaAverages(history, ui.evoFilter);
+  const avg = history.reduce((acc, ev) => acc + (ev.totalGrade || 0), 0) / history.length;
+  const avgOff = getOfficialGrade(avg);
+  const comment = ($('evo-comment-input')?.value || '').trim();
+
+  const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+    <head><meta charset='utf-8'><title>Informe de Evolución</title>
+    <style>
+      body { font-family: Calibri, Arial, sans-serif; color: #1e293b; line-height: 1.45; }
+      h1 { color: #115e59; font-size: 20px; border-bottom: 2px solid #0d9488; padding-bottom: 6px; }
+      h2 { color: #0f766e; font-size: 15px; margin-top: 18px; }
+      table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+      th, td { border: 1px solid #cbd5e1; padding: 7px; font-size: 12px; text-align: left; }
+      th { background-color: #f0fdfa; color: #115e59; }
+      .box { background: #f8fafc; border: 1px solid #cbd5e1; padding: 12px; margin-top: 10px; font-size: 12px; }
+    </style></head><body>
+    <h1>Informe de Evolución · Expresión Oral y Escrita</h1>
+    <p><b>Alumno/a:</b> ${escapeHtml(ui.compareStudent)} &nbsp;|&nbsp; <b>Curso:</b> ${escapeHtml(active.name)} (${escapeHtml(active.cycle)} · Decreto 61/2022) &nbsp;|&nbsp; <b>Filtro:</b> ${ui.evoFilter === 'all' ? 'Oral y Escrita' : MODALITY_META[ui.evoFilter].label}</p>
+    <p><b>Evaluaciones:</b> ${history.length} &nbsp;|&nbsp; <b>Nota Media:</b> ${avg.toFixed(2)} / 10 (${escapeHtml(avgOff.label)} - ${avgOff.code})</p>
+    <h2>1. Registro Cronológico</h2>
+    <table><tr><th>Fecha</th><th>Modalidad</th><th>Actividad</th><th>Atención</th><th>Nota</th><th>Calif.</th><th>Observaciones</th></tr>
+    ${history.map((ev) => {
+      const off = getOfficialGrade(ev.totalGrade || 0);
+      return `<tr><td>${new Date(ev.date).toLocaleDateString('es-ES')}</td><td>${MODALITY_META[ev.modality === 'escrita' ? 'escrita' : 'oral'].short}</td><td><b>${escapeHtml(ev.taskTitle)}</b></td><td>${escapeHtml(ev.adaptationType || 'Estándar')}</td><td><b>${(ev.totalGrade || 0).toFixed(2)}</b></td><td>${off.code}</td><td>${escapeHtml(ev.teacherComment || '-')}</td></tr>`;
+    }).join('')}
+    </table>
+    <h2>2. Media por Criterios (sobre 10)</h2>
+    <table><tr><th>Criterio</th><th>Evaluaciones (n)</th><th>Media Alcanzada</th></tr>
+    ${criteriaData.map((r) => `<tr><td>${escapeHtml(r.fullName)}</td><td>${r.count}</td><td><b>${r.media.toFixed(2)} / 10</b></td></tr>`).join('')}
+    </table>
+    <h2>3. Valoración Evolutiva y Recomendaciones</h2>
+    <div class="box">${escapeHtml(comment || 'Sin comentario evolutivo registrado.').replace(/\n/g, '<br/>')}</div>
+    </body></html>`;
+
+  const safeStu = ui.compareStudent.replace(/[^\w\-]+/g, '_');
+  downloadBlob(new Blob(['\ufeff', html], { type: 'application/msword' }), `Informe_Evolucion_Expresion_${active.grade}_${safeStu}.doc`);
+  showToast(`Informe de ${ui.compareStudent} exportado a Word.`);
+}
+
+function exportToCSV(exportAllCourses = false) {
+  const active = getActiveCourse();
+  const list = exportAllCourses ? state.evaluations : getCourseEvaluations();
+  if (!list.length) return;
+
+  const headers = [
+    'Fecha', 'Curso / Aula', 'Ciclo (Decreto 61/2022)', 'Modalidad', 'Alumno/a',
+    'Actividad', 'Atención / DUA', 'Nota (sobre 10)', 'Calificación Art. 22.2',
+    'Detalle Criterios (snapshot)', 'Observaciones Formativas'
+  ];
+
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  let csv = headers.map(esc).join(';') + '\n';
+
+  list.forEach((ev) => {
+    const mod = ev.modality === 'escrita' ? 'escrita' : 'oral';
+    const off = getOfficialGrade(ev.totalGrade || 0);
+    const snap = (ev.rubricSnapshot && Array.isArray(ev.rubricSnapshot.criteria) && ev.rubricSnapshot) || active.rubrics[mod];
+    const maxLvl = (snap.levelLabels && snap.levelLabels.length) || 5;
+    const critDetail = snap.criteria
+      .map((c) => `${c.name} (${c.weight}%): ${ev.scores && ev.scores[c.id] ? `${ev.scores[c.id]}/${maxLvl}` : '-'}`)
+      .join(' | ');
+
+    const row = [
+      new Date(ev.date).toLocaleDateString('es-ES'),
+      ev.courseName || active.name,
+      ev.cycle || active.cycle,
+      MODALITY_META[mod].label,
+      ev.studentName,
+      ev.taskTitle,
+      ev.adaptationType || 'Estándar',
+      (ev.totalGrade || 0).toFixed(2).replace('.', ','),
+      `${off.code} - ${off.label}`,
+      critDetail,
+      ev.teacherComment || ''
+    ];
+    csv += row.map(esc).join(';') + '\n';
+  });
+
+  const tag = exportAllCourses ? 'Toda_Primaria' : active.name.replace(/\s+/g, '_');
+  downloadBlob(new Blob([new Uint8Array([0xef, 0xbb, 0xbf]), csv], { type: 'text/csv;charset=utf-8;' }), `Evaluaciones_Expresion_${tag}.csv`);
+  showToast(`Excel descargado (${exportAllCourses ? 'todos los cursos' : active.name}).`);
+}
+
+function exportBackupJson() {
+  const payload = {
+    app: 'SuiteDocente · Expresión Oral y Escrita',
+    slug: SLUG,
+    exportedAt: new Date().toISOString(),
+    ...buildDataPayload(),
+    config: sanitizeConfigForSync(state.config)
+  };
+  const dateTag = new Date().toISOString().slice(0, 10);
+  downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), `expresion_backup_${dateTag}.json`);
+  showToast('Backup JSON descargado (sin claves privadas).');
+}
+
+// ============================================================================
+// RENDERIZADO GLOBAL Y EVENTOS
+// ============================================================================
+function renderAll() {
+  renderNavAndHeader();
+  if (ui.activeView === 'evaluate') renderEvaluateView();
+  else if (ui.activeView === 'students') renderStudentsView();
+  else if (ui.activeView === 'analytics') renderAnalyticsView();
+  else if (ui.activeView === 'designer') renderDesignerView();
+}
+
+function switchEvalModality(mod) {
+  if (mod === ui.evalModality && !ui.editingSnapshotActive) return;
+  ui.evalModality = mod;
+  clearEvaluationForm();
+  renderAll();
+}
+
+function switchDesignerModality(mod) {
+  if (mod === ui.designerModality) return;
+  clearTimeout(designerSaveTimer);
+  const active = getActiveCourse();
+  const idx = state.courses.findIndex((c) => c.id === active.id);
+  if (idx !== -1 && ui.activeRubric && !ui.editingSnapshotActive) {
+    state.courses[idx].rubrics[ui.designerModality] = deepClone({ ...ui.activeRubric, modality: ui.designerModality });
+  }
+  ui.designerModality = mod;
+  ui.editingSnapshotActive = false;
+  ui.activeRubric = deepClone(getActiveCourse().rubrics[mod]);
+  ui.pendingAiRubric = null;
+  renderAll();
+}
+
+function bindEvents() {
+  $('btn-open-sidebar').addEventListener('click', () => openMobileSidebar(true));
+  $('btn-close-sidebar').addEventListener('click', () => openMobileSidebar(false));
+  $('mobile-sidebar-overlay').addEventListener('click', () => openMobileSidebar(false));
+
+  // Navegación entre vistas
+  document.querySelectorAll('.nav-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-view');
+      if (ui.activeView === 'designer' && target !== 'designer' && ui.activeRubric) {
+        const active = getActiveCourse();
+        const idx = state.courses.findIndex((c) => c.id === active.id);
+        if (idx !== -1) {
+          state.courses[idx].rubrics[ui.designerModality] = deepClone({ ...ui.activeRubric, modality: ui.designerModality });
+          saveState({ touchUpdatedAt: true, syncCloud: true });
+        }
+      }
+      ui.activeView = target;
+      ui.pendingAiRubric = null;
+      if (target === 'designer') {
+        ui.designerModality = ui.evalModality;
+        ui.editingSnapshotActive = false;
+        ui.activeRubric = deepClone(getActiveCourse().rubrics[ui.designerModality]);
+      } else if (target === 'evaluate' && !ui.editingSnapshotActive) {
+        ui.activeRubric = deepClone(getActiveCourse().rubrics[ui.evalModality]);
+      }
+      openMobileSidebar(false);
+      renderAll();
+    });
+  });
+
+  // Pestañas Oral / Escrita en Evaluar y Diseñador
+  document.querySelectorAll('.eval-modality-tab').forEach((btn) => {
+    btn.addEventListener('click', () => switchEvalModality(btn.getAttribute('data-eval-modality')));
+  });
+  document.querySelectorAll('.designer-modality-tab').forEach((btn) => {
+    btn.addEventListener('click', () => switchDesignerModality(btn.getAttribute('data-designer-modality')));
+  });
+
+  // Filtros Todas / Oral / Escrita
+  document.querySelectorAll('.students-filter-btn').forEach((btn) => {
+    btn.addEventListener('click', () => { ui.studentsFilter = btn.getAttribute('data-students-filter'); renderStudentsView(); });
+  });
+  document.querySelectorAll('.analytics-filter-btn').forEach((btn) => {
+    btn.addEventListener('click', () => { ui.analyticsFilter = btn.getAttribute('data-analytics-filter'); renderAnalyticsView(); });
+  });
+  document.querySelectorAll('.evo-filter-btn').forEach((btn) => {
+    btn.addEventListener('click', () => { ui.evoFilter = btn.getAttribute('data-evo-filter'); renderEvolutionContent(); });
+  });
+
+  // Cursos
+  $('courses-list').addEventListener('click', (e) => {
+    const delBtn = e.target.closest('[data-delete-course]');
+    if (delBtn) {
+      e.stopPropagation();
+      const id = delBtn.getAttribute('data-delete-course');
+      const target = state.courses.find((c) => c.id === id);
+      if (!target) return;
+      ui.courseToDelete = target;
+      $('delete-course-msg').innerHTML = `¿Seguro que quieres eliminar <b>${escapeHtml(target.name)}</b> (${escapeHtml(target.cycle)}) y sus rúbricas Oral/Escrita?`;
+      const count = getCourseEvaluations(id).length;
+      const wrap = $('delete-course-evals-wrap');
+      wrap.classList.toggle('hidden', count === 0);
+      wrap.classList.toggle('flex', count > 0);
+      $('delete-course-evals-check').checked = true;
+      $('delete-course-evals-label').innerHTML = `Eliminar también las <b>${count} evaluaciones</b> de este curso.`;
+      openModal('modal-delete-course');
+      return;
+    }
+    const row = e.target.closest('[data-select-course]');
+    if (row) selectCourse(row.getAttribute('data-select-course'));
+  });
+
+  const openAddCourse = () => {
+    ui.newCourseGrade = '1º EP';
+    ui.newCourseSource = 'cycle_default';
+    $('new-course-group').value = '';
+    renderAddCourseModal();
+    openModal('modal-add-course');
+  };
+  $('btn-add-course-top').addEventListener('click', openAddCourse);
+  $('btn-add-course-bottom').addEventListener('click', openAddCourse);
+  $('new-course-cycles-grid').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pick-grade]');
+    if (!btn) return;
+    ui.newCourseGrade = btn.getAttribute('data-pick-grade');
+    renderAddCourseModal();
+  });
+  $('new-course-group').addEventListener('input', renderAddCourseModal);
+  $('btn-course-src-cycle').addEventListener('click', () => { ui.newCourseSource = 'cycle_default'; renderAddCourseModal(); });
+  $('btn-course-src-clone').addEventListener('click', () => { ui.newCourseSource = 'clone_current'; renderAddCourseModal(); });
+  $('btn-confirm-create-course').addEventListener('click', () => {
+    const grade = ui.newCourseGrade;
+    const cycle = getCycleForGrade(grade);
+    const suffix = ($('new-course-group').value || '').trim();
+    const displayName = suffix ? `${grade} · ${suffix}` : grade;
+    const rubrics = ui.newCourseSource === 'clone_current'
+      ? {
+          oral: { ...deepClone(getActiveCourse().rubrics.oral), title: `Expresión Oral · ${displayName}`, subtitle: `Decreto 61/2022 · ${cycle} (${grade})` },
+          escrita: { ...deepClone(getActiveCourse().rubrics.escrita), title: `Expresión Escrita · ${displayName}`, subtitle: `Decreto 61/2022 · ${cycle} (${grade})` }
+        }
+      : buildCourseRubrics(grade, displayName);
+
+    const newCourse = { id: `course_${Date.now()}`, name: displayName, grade, cycle, rubrics, createdAt: Date.now() };
+    state.courses.push(newCourse);
+    state.activeCourseId = newCourse.id;
+    ui.previousRubrics = { oral: null, escrita: null };
+    clearEvaluationForm();
+    const mod = ui.activeView === 'designer' ? ui.designerModality : ui.evalModality;
+    ui.activeRubric = deepClone(newCourse.rubrics[mod]);
+    saveState({ touchUpdatedAt: true, syncCloud: true });
+    closeModal('modal-add-course');
+    openMobileSidebar(false);
+    renderAll();
+    showToast(`Curso "${displayName}" (${cycle}) creado.`);
+  });
+
+  $('btn-confirm-delete-course').addEventListener('click', () => {
+    if (!ui.courseToDelete || state.courses.length <= 1) {
+      closeModal('modal-delete-course');
+      showToast('Debe existir al menos un curso activo.', 'error');
+      return;
+    }
+    const targetId = ui.courseToDelete.id;
+    if ($('delete-course-evals-check').checked) {
+      state.evaluations = state.evaluations.filter((ev) => (ev.courseId || state.courses[0].id) !== targetId);
+    }
+    const name = ui.courseToDelete.name;
+    state.courses = state.courses.filter((c) => c.id !== targetId);
+    if (state.activeCourseId === targetId) {
+      state.activeCourseId = state.courses[0].id;
+      clearEvaluationForm();
+      const mod = ui.activeView === 'designer' ? ui.designerModality : ui.evalModality;
+      ui.activeRubric = deepClone(state.courses[0].rubrics[mod]);
+    }
+    ui.courseToDelete = null;
+    saveState({ touchUpdatedAt: true, syncCloud: true });
+    closeModal('modal-delete-course');
+    renderAll();
+    showToast(`Curso "${name}" eliminado.`);
+  });
+
+  // Tema claro/oscuro
+  $('btn-toggle-dark').addEventListener('click', () => {
+    state.config.darkMode = !state.config.darkMode;
+    applyTheme();
+    saveState({ touchUpdatedAt: false, syncCloud: false });
+    if (cloudSync.isConnected()) cloudSync.schedulePush();
+    renderAll();
+    renderActiveCharts();
+  });
+
+  // Deshacer rúbrica
+  const doUndo = () => {
+    const mod = getCurrentAiModality();
+    if (!ui.previousRubrics[mod]) return;
+    const prev = ui.previousRubrics[mod];
+    ui.previousRubrics[mod] = null;
+    persistRubricToCourse(mod, prev, { pushUndo: false });
+    renderAll();
+    renderAiDrawer();
+    showToast(`Cambio de rúbrica (${MODALITY_META[mod].short}) deshecho.`);
+  };
+  $('btn-undo-rubric').addEventListener('click', doUndo);
+  $('ai-footer-undo').addEventListener('click', doUndo);
+
+  // Vista Evaluar
+  $('btn-eval-weight-warning').addEventListener('click', autoBalanceWeights);
+  $('btn-eval-ai-feedback').addEventListener('click', () => openAiDrawer('grade_student'));
+  $('btn-eval-edit-criteria').addEventListener('click', () => {
+    ui.designerModality = ui.evalModality;
+    ui.editingSnapshotActive = false;
+    ui.activeRubric = deepClone(getActiveCourse().rubrics[ui.designerModality]);
+    ui.activeView = 'designer';
+    renderAll();
+  });
+  $('eval-student-name').addEventListener('input', updateFloatingScoreBar);
+  $('eval-task-title').addEventListener('input', updateFloatingScoreBar);
+  $('eval-teacher-comment').addEventListener('input', updateFloatingScoreBar);
+  $('evaluate-criteria-list').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-score-crit]');
+    if (!btn) return;
+    ui.scores[btn.getAttribute('data-score-crit')] = Number(btn.getAttribute('data-score-level'));
+    renderEvaluateView();
+  });
+  $('btn-eval-clear').addEventListener('click', () => { clearEvaluationForm(); renderEvaluateView(); });
+  $('btn-export-word-current').addEventListener('click', exportCurrentToWord);
+  $('btn-save-evaluation').addEventListener('click', saveEvaluation);
+
+  // Vista Alumnado
+  $('students-search').addEventListener('input', (e) => { ui.searchTerm = e.target.value; renderStudentsView(); });
+  $('btn-export-csv-course').addEventListener('click', () => exportToCSV(false));
+  $('btn-export-csv-all').addEventListener('click', () => exportToCSV(true));
+  $('btn-export-json').addEventListener('click', exportBackupJson);
+  $('input-import-json').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'));
+        if (!parsed || (!Array.isArray(parsed.courses) && !Array.isArray(parsed.evaluations))) {
+          throw new Error('Formato de backup JSON no válido.');
+        }
+        const norm = normalizeLoadedState(parsed);
+        state.courses = norm.courses;
+        state.activeCourseId = norm.activeCourseId;
+        state.evaluations = norm.evaluations;
+        state.templates = norm.templates;
+        state.studentReports = norm.studentReports;
+        if (parsed.config && typeof parsed.config.darkMode === 'boolean') {
+          state.config.darkMode = parsed.config.darkMode;
+          applyTheme();
+        }
+        clearEvaluationForm();
+        saveState({ touchUpdatedAt: true, syncCloud: false });
+        renderAll();
+        if (cloudSync.isConnected()) {
+          await cloudSync.pushNow();
+          showToast('Backup JSON restaurado y sincronizado en la nube.');
+        } else {
+          showToast('Backup JSON restaurado correctamente.');
+        }
+      } catch (err) {
+        showToast(`Error al importar JSON: ${err.message}`, 'error');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+  $('students-list').addEventListener('click', (e) => {
+    if (e.target.closest('[data-go-evaluate]')) { ui.activeView = 'evaluate'; renderAll(); return; }
+    const evoBtn = e.target.closest('[data-open-evo]');
+    if (evoBtn) { openEvolutionModal(evoBtn.getAttribute('data-open-evo')); return; }
+    const wordBtn = e.target.closest('[data-word-eval]');
+    if (wordBtn) { exportEvaluationToWord(wordBtn.getAttribute('data-word-eval')); return; }
+    const editBtn = e.target.closest('[data-edit-eval]');
+    if (editBtn) { editEvaluation(editBtn.getAttribute('data-edit-eval')); return; }
+    const delBtn = e.target.closest('[data-delete-eval]');
+    if (delBtn) {
+      const ev = state.evaluations.find((x) => x.id === delBtn.getAttribute('data-delete-eval'));
+      if (!ev) return;
+      ui.itemToDelete = ev;
+      $('delete-eval-msg').innerHTML = `¿Seguro que quieres borrar la evaluación de <b>${escapeHtml(ev.studentName)}</b> para "${escapeHtml(ev.taskTitle)}"?`;
+      openModal('modal-delete-eval');
+    }
+  });
+  $('btn-confirm-delete-eval').addEventListener('click', () => {
+    if (!ui.itemToDelete) return;
+    const id = ui.itemToDelete.id;
+    state.evaluations = state.evaluations.filter((e) => e.id !== id);
+    if (ui.editingId === id) clearEvaluationForm();
+    ui.itemToDelete = null;
+    saveState({ touchUpdatedAt: true, syncCloud: true });
+    closeModal('modal-delete-eval');
+    renderAll();
+    showToast('Evaluación eliminada.');
+  });
+
+  // Modal Evolución
+  $('btn-close-evo').addEventListener('click', () => { ui.compareStudent = null; closeModal('modal-evolution'); });
+  $('btn-evo-word').addEventListener('click', exportEvolutionReportToWord);
+  $('btn-evo-ai').addEventListener('click', generateEvolutionAnalysis);
+  $('btn-evo-save-comment').addEventListener('click', () => {
+    if (!ui.compareStudent) return;
+    saveStudentEvolutionComment(ui.compareStudent, ($('evo-comment-input').value || '').trim());
+    showToast('Comentario evolutivo guardado.');
+  });
+
+  // Diseñador manual (sin perder foco al escribir)
+  $('designer-title-input').addEventListener('input', (e) => { ui.activeRubric.title = e.target.value; scheduleDesignerSave(); });
+  $('designer-subtitle-input').addEventListener('input', (e) => { ui.activeRubric.subtitle = e.target.value; scheduleDesignerSave(); });
+  $('designer-level-labels').addEventListener('input', (e) => {
+    const idxStr = e.target.getAttribute('data-level-label-idx');
+    if (idxStr === null) return;
+    const idx = Number(idxStr);
+    ui.activeRubric.levelLabels[idx] = e.target.value;
+    document.querySelectorAll(`[data-des-lbl="${idx}"]`).forEach((span) => {
+      span.textContent = `N${idx + 1} · ${e.target.value || `Nivel ${idx + 1}`}`;
+    });
+    scheduleDesignerSave();
+  });
+  $('designer-criteria-list').addEventListener('input', (e) => {
+    const critId = e.target.getAttribute('data-crit-id');
+    const field = e.target.getAttribute('data-crit-field');
+    if (critId && field) {
+      const crit = ui.activeRubric.criteria.find((c) => c.id === critId);
+      if (crit) {
+        crit[field] = field === 'weight' ? Number(e.target.value) : e.target.value;
+        if (field === 'weight') updateDesignerWeightUI();
+        scheduleDesignerSave();
+      }
+      return;
+    }
+    const descCritId = e.target.getAttribute('data-crit-desc');
+    const lIdxStr = e.target.getAttribute('data-level-idx');
+    if (descCritId && lIdxStr !== null) {
+      const crit = ui.activeRubric.criteria.find((c) => c.id === descCritId);
+      if (crit) { crit.levels[Number(lIdxStr)] = e.target.value; scheduleDesignerSave(); }
+    }
+  });
+  $('designer-criteria-list').addEventListener('click', (e) => {
+    const remBtn = e.target.closest('[data-remove-crit]');
+    if (!remBtn) return;
+    if (ui.activeRubric.criteria.length <= 1) { showToast('La rúbrica debe tener al menos un criterio.', 'error'); return; }
+    const next = deepClone(ui.activeRubric);
+    next.criteria = next.criteria.filter((c) => c.id !== remBtn.getAttribute('data-remove-crit'));
+    persistRubricToCourse(ui.designerModality, next);
+    renderAll();
+  });
+  $('btn-designer-add-crit').addEventListener('click', () => {
+    const next = deepClone(ui.activeRubric);
+    next.criteria.push({
+      id: `crit_${Date.now()}`,
+      name: 'Nuevo Criterio',
+      weight: 10,
+      curriculumRef: `Decreto 61/2022 · ${getActiveCourse().cycle}`,
+      levels: next.levelLabels.map((lbl, idx) => `Descriptor para nivel ${idx + 1} (${lbl}).`)
+    });
+    persistRubricToCourse(ui.designerModality, next);
+    renderAll();
+    showToast('Criterio añadido. Ajusta los pesos al 100%.');
+  });
+  $('btn-designer-add-level').addEventListener('click', () => {
+    if (ui.activeRubric.levelLabels.length >= 7) { showToast('Máximo 7 indicadores de logro.', 'error'); return; }
+    const next = deepClone(ui.activeRubric);
+    const n = next.levelLabels.length + 1;
+    next.levelLabels.push(`Nivel ${n}`);
+    next.criteria.forEach((c) => c.levels.push(`Indicador de logro nivel ${n}.`));
+    persistRubricToCourse(ui.designerModality, next);
+    renderAll();
+  });
+  $('btn-designer-remove-level').addEventListener('click', () => {
+    if (ui.activeRubric.levelLabels.length <= 3) { showToast('Mínimo 3 indicadores de logro.', 'error'); return; }
+    const next = deepClone(ui.activeRubric);
+    const newLen = next.levelLabels.length - 1;
+    next.levelLabels = next.levelLabels.slice(0, newLen);
+    next.criteria.forEach((c) => { c.levels = c.levels.slice(0, newLen); });
+    persistRubricToCourse(ui.designerModality, next);
+    renderAll();
+  });
+  $('btn-designer-balance').addEventListener('click', autoBalanceWeights);
+  $('btn-designer-reset-base').addEventListener('click', () => {
+    const active = getActiveCourse();
+    const mod = ui.designerModality;
+    const official = buildRubric(active.grade, mod, active.name);
+    persistRubricToCourse(mod, official);
+    renderAll();
+    showToast(`Rúbrica restablecida al modelo oficial de ${active.cycle} (${MODALITY_META[mod].short}).`);
+  });
+  $('btn-designer-save-return').addEventListener('click', () => {
+    const mod = ui.designerModality;
+    persistRubricToCourse(mod, ui.activeRubric, { pushUndo: false });
+    ui.evalModality = mod;
+    ui.editingSnapshotActive = false;
+    ui.activeRubric = deepClone(getActiveCourse().rubrics[mod]);
+    ui.activeView = 'evaluate';
+    renderAll();
+    showToast('Rúbrica guardada.');
+  });
+
+  // Plantillas separadas por modalidad
+  $('btn-save-template').addEventListener('click', () => {
+    const mod = ui.designerModality;
+    const name = ($('designer-template-name').value || '').trim() || ui.activeRubric.title || 'Plantilla sin título';
+    const active = getActiveCourse();
+    state.templates.unshift({
+      id: `tpl_${Date.now()}`,
+      name,
+      modality: mod,
+      grade: active.grade,
+      cycle: active.cycle,
+      rubric: deepClone({ ...ui.activeRubric, modality: mod }),
+      updatedAt: Date.now()
+    });
+    $('designer-template-name').value = '';
+    saveState({ touchUpdatedAt: true, syncCloud: true });
+    renderNavAndHeader();
+    renderTemplatesList();
+    showToast(`Plantilla "${name}" guardada en ${MODALITY_META[mod].short}.`);
+  });
+  $('designer-templates-list').addEventListener('click', (e) => {
+    const loadBtn = e.target.closest('[data-load-tpl]');
+    if (loadBtn) {
+      const tpl = state.templates.find((t) => t.id === loadBtn.getAttribute('data-load-tpl'));
+      if (!tpl) return;
+      persistRubricToCourse(ui.designerModality, tpl.rubric);
+      renderAll();
+      showToast(`Plantilla "${tpl.name}" cargada.`);
+      return;
+    }
+    const delBtn = e.target.closest('[data-delete-tpl]');
+    if (delBtn) {
+      const id = delBtn.getAttribute('data-delete-tpl');
+      state.templates = state.templates.filter((t) => t.id !== id);
+      saveState({ touchUpdatedAt: true, syncCloud: true });
+      renderNavAndHeader();
+      renderTemplatesList();
+      showToast('Plantilla eliminada.');
+    }
+  });
+
+  // Copiloto IA Drawer + Vista previa/confirmación
+  $('btn-open-ai-drawer').addEventListener('click', () => openAiDrawer());
+  $('btn-close-ai-drawer').addEventListener('click', closeAiDrawer);
+  $('ai-drawer-backdrop').addEventListener('click', closeAiDrawer);
+  $('ai-mode-modify').addEventListener('click', () => { ui.aiMode = 'modify_rubric'; $('ai-error-box').classList.add('hidden'); renderAiDrawer(); });
+  $('ai-mode-grade').addEventListener('click', () => { ui.aiMode = 'grade_student'; $('ai-error-box').classList.add('hidden'); renderAiDrawer(); });
+  $('ai-footer-config').addEventListener('click', () => { syncAiSettingsFields(); openModal('modal-ai-settings'); });
+  $('btn-ai-upload').addEventListener('click', () => $('ai-file-input').click());
+  $('ai-file-input').addEventListener('change', async (e) => {
+    for (const file of Array.from(e.target.files || [])) {
+      if (file.size > 12 * 1024 * 1024) { showToast(`"${file.name}" supera el límite de 12 MB.`, 'error'); continue; }
+      try { ui.attachedFiles.push(await readFileForGemini(file)); } catch (err) { showToast(err.message, 'error'); }
+    }
+    e.target.value = '';
+    renderAiDrawer();
+    renderNavAndHeader();
+  });
+  $('ai-files-list').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-remove-file]');
+    if (!btn) return;
+    ui.attachedFiles = ui.attachedFiles.filter((f) => f.id !== btn.getAttribute('data-remove-file'));
+    renderAiDrawer();
+    renderNavAndHeader();
+  });
+  $('ai-quick-chips').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-ai-chip]');
+    if (!btn) return;
+    const mod = getCurrentAiModality();
+    const val = btn.getAttribute('data-ai-chip');
+    if (val === 'feedback_default') {
+      $('ai-prompt-input').value = `Analiza la evidencia adjunta (${MODALITY_META[mod].label}, ${getActiveCourse().grade}), sugiere los niveles por criterio y redacta un feedback formativo constructivo.`;
+    } else {
+      const chip = (AI_QUICK_PROMPTS[mod] || [])[Number(val)];
+      if (chip) $('ai-prompt-input').value = chip.text;
+    }
+  });
+  $('btn-ai-run').addEventListener('click', runAiAssistant);
+  $('btn-ai-cancel').addEventListener('click', () => { if (ui.aiAbortController) ui.aiAbortController.abort(); });
+  $('btn-ai-discard-preview').addEventListener('click', () => { ui.pendingAiRubric = null; renderAiDrawer(); });
+  $('btn-ai-apply-preview').addEventListener('click', () => {
+    if (!ui.pendingAiRubric) return;
+    const { modality, rubric } = ui.pendingAiRubric;
+    ui.pendingAiRubric = null;
+    ui.editingSnapshotActive = false;
+    persistRubricToCourse(modality, rubric);
+    if (ui.activeView === 'evaluate' && ui.evalModality === modality) {
+      const valid = {};
+      rubric.criteria.forEach((c) => { if (ui.scores[c.id]) valid[c.id] = Math.min(ui.scores[c.id], rubric.levelLabels.length); });
+      ui.scores = valid;
+    }
+    $('ai-prompt-input').value = '';
+    renderAll();
+    renderAiDrawer();
+    showToast(`Rúbrica de ${MODALITY_META[modality].label} actualizada.`);
+  });
+
+  // Modal AI Settings
+  $('btn-open-ai-settings').addEventListener('click', () => { syncAiSettingsFields(); openModal('modal-ai-settings'); });
+  $('btn-toggle-key-vis').addEventListener('click', () => {
+    ui.showKeyText = !ui.showKeyText;
+    $('cfg-api-key').type = ui.showKeyText ? 'text' : 'password';
+    $('btn-toggle-key-vis').textContent = ui.showKeyText ? 'Ocultar' : 'Ver';
+  });
+  $('cfg-api-key').addEventListener('input', (e) => {
+    const val = e.target.value.trim();
+    state.privateAi.apiKey = val;
+    if (val) {
+      userExplicitlyClearedAiKey = false;
+      lastRemotePrivateAi = { apiKey: val, model: state.privateAi.model || DEFAULT_AI_MODEL };
+    } else {
+      userExplicitlyClearedAiKey = true;
+      lastRemotePrivateAi = null;
+    }
+    syncAiSettingsFields();
+    updateSidebarApiButton();
+    savePrivateAi({ syncCloud: true });
+  });
+  $('btn-clear-api-key').addEventListener('click', () => {
+    state.privateAi.apiKey = '';
+    userExplicitlyClearedAiKey = true;
+    lastRemotePrivateAi = null;
+    $('cfg-api-key').value = '';
+    syncAiSettingsFields();
+    updateSidebarApiButton();
+    savePrivateAi({ syncCloud: false });
+    if (cloudSync.isConnected()) cloudSync.pushNow();
+    showToast('API Key eliminada.', 'info');
+  });
+  $('cfg-gemini-model').addEventListener('change', (e) => {
+    state.privateAi.model = e.target.value.trim() || DEFAULT_AI_MODEL;
+    if (state.privateAi.apiKey) lastRemotePrivateAi = { apiKey: state.privateAi.apiKey, model: state.privateAi.model };
+    savePrivateAi({ syncCloud: true });
+    showToast(`Modelo Gemini seleccionado: ${state.privateAi.model}`, 'info');
+  });
+  $('btn-detect-models').addEventListener('click', detectAvailableGeminiModels);
+  $('cfg-sync-ai-key').addEventListener('change', (e) => {
+    state.config.syncAiKey = Boolean(e.target.checked);
+    saveState({ touchUpdatedAt: false, syncCloud: false });
+    if (cloudSync.isConnected()) cloudSync.pushNow();
+  });
+  $('btn-save-ai-settings').addEventListener('click', () => {
+    state.privateAi.apiKey = ($('cfg-api-key').value || '').trim();
+    state.privateAi.model = ($('cfg-gemini-model').value || '').trim() || DEFAULT_AI_MODEL;
+    savePrivateAi({ syncCloud: true });
+    updateSidebarApiButton();
+    closeModal('modal-ai-settings');
+    showToast('Configuración de Google AI Studio guardada.');
+  });
+
+  // Modal Cloud / Firebase
+  $('btn-sync-status').addEventListener('click', () => { renderCloudModal(); openModal('modal-cloud'); });
+  $('btn-save-firebase-config').addEventListener('click', () => {
+    const raw = ($('firebase-config-input').value || '').trim();
+    if (!raw) { showToast('Pega un JSON firebaseConfig válido.', 'error'); return; }
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed.apiKey || !parsed.authDomain || !parsed.projectId) {
+        throw new Error('Faltan campos obligatorios (apiKey, authDomain, projectId).');
+      }
+      state.config.firebaseConfig = parsed;
+      saveState({ touchUpdatedAt: false, syncCloud: false });
+      showToast('Configuración Firebase guardada. Recarga la página para aplicarla.', 'info');
+    } catch (err) {
+      showToast(`JSON inválido: ${err.message}`, 'error');
+    }
+  });
+  $('btn-reset-firebase-config').addEventListener('click', () => {
+    state.config.firebaseConfig = null;
+    saveState({ touchUpdatedAt: false, syncCloud: false });
+    renderCloudModal();
+    showToast('Se usará la configuración integrada.', 'info');
+  });
+
+  // Cierre genérico de modales
+  document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+    btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
+  });
+  ['modal-evolution', 'modal-ai-settings', 'modal-cloud', 'modal-add-course', 'modal-delete-course', 'modal-delete-eval'].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener('click', (e) => {
+      if (e.target === el) {
+        if (id === 'modal-evolution') ui.compareStudent = null;
+        closeModal(id);
+      }
+    });
+  });
+}
+
+// ============================================================================
+// SERVICE WORKER (AISLADO POR SLUG 'expresion')
+// ============================================================================
+function registerPWAUpdater() {
+  if (!('serviceWorker' in navigator) || window.location.protocol === 'file:') return;
+  let hadController = Boolean(navigator.serviceWorker.controller);
+  let refreshing = false;
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) { hadController = true; return; }
+    if (refreshing) return;
+    refreshing = true;
+    window.location.reload();
+  });
+
+  const registerSW = () => {
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        });
+      })
+      .catch(() => {});
+  };
+
+  if (document.readyState === 'complete') registerSW();
+  else window.addEventListener('load', registerSW);
+}
+
+// ============================================================================
+// BOOTSTRAP (compatible con document.readyState === 'complete')
+// ============================================================================
+function init() {
+  loadInitialData();
+  applyTheme();
+  bindEvents();
+  renderAll();
+  syncAiSettingsFields();
+
+  window.addEventListener('load', renderActiveCharts);
+
+  if (cloudSync.getEffectiveConfig()) {
+    cloudSync.ensureInitialized().catch(() => setSyncStatus('local', 'Modo local aislado'));
+  }
+
+  registerPWAUpdater();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}

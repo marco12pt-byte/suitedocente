@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Rúbrica Studio Expresión Oral y Escrita">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="44" fill="url(#bg)"/>
+  <!-- Microphone (Expresión Oral) -->
+  <rect x="44" y="42" width="38" height="64" rx="19" fill="#ffffff" fill-opacity="0.97"/>
+  <path d="M36 90c0 17 12.1 29 27 29s27-12 27-29" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+  <line x1="63" y1="119" x2="63" y2="142" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+  <line x1="48" y1="142" x2="78" y2="142" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+  <!-- Sheet + lines (Expresión Escrita) -->
+  <rect x="104" y="46" width="52" height="82" rx="11" fill="#ffffff" fill-opacity="0.94"/>
+  <rect x="114" y="64" width="32" height="6" rx="3" fill="#0d9488" fill-opacity="0.65"/>
+  <rect x="114" y="80" width="26" height="6" rx="3" fill="#94a3b8" fill-opacity="0.7"/>
+  <rect x="114" y="96" width="30" height="6" rx="3" fill="#94a3b8" fill-opacity="0.7"/>
+  <rect x="114" y="112" width="18" height="6" rx="3" fill="#94a3b8" fill-opacity="0.55"/>
+  <!-- AI Sparkle badge -->
+  <circle cx="144" cy="138" r="24" fill="#064e3b"/>
+  <path d="M144 123l3.6 10.4L158 137l-10.4 3.6L144 151l-3.6-10.4L130 137l10.4-3.6z" fill="url(#spark)"/>
+</svg>

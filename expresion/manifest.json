@@ -1,0 +1,21 @@
+{
+  "name": "Rúbrica Studio · Expresión Oral y Escrita EP",
+  "short_name": "Expresión",
+  "description": "Rúbricas interactivas de Expresión Oral y Expresión Escrita para 1º a 6º de Educación Primaria (Decreto 61/2022, Comunidad de Madrid) con evolución, analítica y Copiloto IA.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f8fb",
+  "theme_color": "#0d9488",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "Report Studio · Informes de Español",
+  "short_name": "Reports",
+  "description": "Generador de informes de Español con Spanish Tracker, auditoría QA y analítica de clase.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f4f2ec",
+  "theme_color": "#3b532a",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

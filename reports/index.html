@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Report Studio · Informes de Español</title>
+  <meta name="theme-color" content="#3b532a" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Fraunces (Editorial Serif) + Plus Jakarta Sans (Humanist Sans) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'system-ui', '-apple-system', 'sans-serif'],
+            display: ['Fraunces', 'Georgia', 'serif']
+          },
+          colors: {
+            paper: {
+              50: '#faf9f6',
+              100: '#f4f2ec',
+              200: '#e8e5dc',
+              300: '#d7d3c7'
+            },
+            gs: {
+              50: '#f4f7f1',
+              100: '#e5eee0',
+              200: '#cadbc0',
+              300: '#acc49d',
+              500: '#5e8145',
+              600: '#4a6835',
+              700: '#3b532a',
+              800: '#2f4322',
+              900: '#24341a'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="bg-paper-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- ==================== TOP NAVIGATION BAR ==================== -->
+  <header class="bg-white border-b border-paper-200 sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand + Mobile Toggle -->
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="btn-toggle-sidebar" type="button" class="lg:hidden p-2 rounded-lg border border-paper-200 text-slate-600 hover:bg-paper-100 transition cursor-pointer" aria-label="Abrir lista de alumnos">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+
+        <!-- Report Studio Emblem -->
+        <div class="w-9 h-9 rounded-xl bg-gs-50 border border-gs-200 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <ellipse cx="20" cy="30" rx="14" ry="7" fill="#5e8145" fill-opacity="0.88"/>
+            <ellipse cx="19" cy="20" rx="12" ry="6.5" fill="#92bc55" fill-opacity="0.85"/>
+            <ellipse cx="20" cy="11" rx="9" ry="5.5" fill="#e0d63b" fill-opacity="0.92"/>
+          </svg>
+        </div>
+
+        <div class="min-w-0">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 id="app-title" class="font-display text-base sm:text-lg font-semibold text-slate-900 truncate">Report Studio</h1>
+            <span id="course-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-gs-50 text-gs-800 border border-gs-200 truncate">Year 2 A · Spanish</span>
+          </div>
+          <div class="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+            <button id="btn-sync-status" type="button" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-paper-50 hover:bg-paper-200 border border-paper-200 font-medium text-slate-700 transition cursor-pointer" title="Configurar modo local o sincronización en Firebase">
+              <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+              <span id="sync-text">Modo local aislado</span>
+            </button>
+            <span class="text-slate-300">·</span>
+            <span id="header-progress-text" class="font-medium text-slate-600 tabular-nums">0 / 0 listos</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Primary Action Buttons -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btn-batch-generate" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-gs-700 hover:bg-gs-800 text-white text-xs sm:text-sm font-semibold shadow-xs transition active:scale-[0.98] disabled:opacity-50 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          <span id="batch-btn-text">Regenerar lote</span>
+        </button>
+
+        <button id="btn-open-export" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-paper-100 border border-paper-300 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer">
+          <svg class="w-4 h-4 text-gs-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg>
+          <span class="hidden sm:inline">Copiar / Exportar</span>
+          <span class="sm:hidden">Exportar</span>
+        </button>
+
+        <button id="btn-open-instructions" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-paper-50 hover:bg-paper-200 border border-paper-300 text-slate-800 text-xs sm:text-sm font-semibold transition cursor-pointer" title="Editar y guardar tus propias instrucciones de redacción">
+          <svg class="w-4 h-4 text-amber-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          <span class="hidden sm:inline">Instrucciones</span>
+        </button>
+
+        <button id="btn-open-settings" type="button" class="inline-flex items-center gap-1.5 p-2 sm:px-3 sm:py-2 rounded-lg bg-white hover:bg-paper-100 border border-paper-300 text-slate-700 text-xs sm:text-sm font-medium transition cursor-pointer" title="Ajustes de redacción">
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span class="hidden md:inline">Ajustes</span>
+        </button>
+
+        <button id="btn-toggle-dark" type="button" class="inline-flex items-center gap-1.5 p-2 sm:px-2.5 sm:py-2 rounded-lg bg-white hover:bg-paper-100 border border-paper-300 text-slate-700 text-xs sm:text-sm font-medium transition cursor-pointer" title="Cambiar entre modo claro y modo oscuro" aria-label="Cambiar tema claro u oscuro">
+          <svg id="dark-icon-moon" class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          <svg id="dark-icon-sun" class="w-4 h-4 text-amber-400 hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- COURSE SELECTOR BAR (Scalable dropdown for unlimited classes) -->
+    <div class="border-t border-paper-200 bg-paper-50">
+      <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2 flex-wrap min-w-0">
+          <div class="inline-flex items-center gap-2 min-w-0">
+            <label for="course-select" class="text-[11px] font-bold uppercase tracking-wider text-slate-500 hidden sm:inline">Clase</label>
+            <select id="course-select" class="rounded-lg border border-paper-300 bg-white px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-gs-500/30 focus:border-gs-500 cursor-pointer max-w-[230px] sm:max-w-[300px]">
+              <!-- Populated dynamically with all classes -->
+            </select>
+          </div>
+          <button id="btn-add-course-tab" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-gs-50 border border-paper-300 hover:border-gs-300 text-xs font-semibold text-slate-700 transition cursor-pointer shrink-0" title="Crear otra clase (ej. Year 2 C, Year 6 B...)">
+            + Nueva clase
+          </button>
+          <button id="btn-delete-course-tab" type="button" class="inline-flex items-center justify-center p-1.5 rounded-lg bg-white hover:bg-rose-50 border border-paper-300 hover:border-rose-200 text-slate-400 hover:text-rose-600 transition cursor-pointer shrink-0" title="Eliminar la clase seleccionada" aria-label="Eliminar la clase seleccionada">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0 flex-wrap">
+          <button id="btn-open-analytics" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-gs-50 border border-paper-300 hover:border-gs-300 text-xs font-semibold text-slate-700 transition cursor-pointer" title="Ver gráfico comparativo de toda la clase y destrezas del grupo">
+            <svg class="w-3.5 h-3.5 text-gs-700" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+            <span>Gráficos de clase</span>
+          </button>
+          <button id="btn-toggle-tutor-mode" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white hover:bg-paper-100 border border-paper-300 text-xs font-semibold text-slate-700 transition cursor-pointer" title="Activa o desactiva el recuadro extra de Comentario de Tutor y hábitos para este curso">
+            <svg class="w-3.5 h-3.5 opacity-80" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/></svg>
+            <span id="tutor-mode-btn-label">Modo Tutor: OFF</span>
+          </button>
+          <button id="btn-open-qa-summary" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 text-xs font-semibold transition cursor-pointer tabular-nums" title="Ver auditoría de calidad (QA) de toda la clase">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+            <span id="qa-header-summary">QA: 0 / 0 OK</span>
+          </button>
+          <div id="course-mode-hint" class="hidden xl:flex items-center gap-2 text-xs text-slate-500 shrink-0 pl-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-gs-500"></span>
+            <span id="course-mode-text">Especialista de Español · Informe unificado + QA</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Non-blocking Batch Generation Progress Banner -->
+    <div id="batch-banner" class="hidden bg-gs-50 border-t border-gs-200 px-4 py-2">
+      <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 flex-1 min-w-[220px]">
+          <svg class="w-4 h-4 text-gs-600 animate-spin shrink-0" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+          </svg>
+          <div class="flex-1">
+            <div class="flex justify-between text-xs font-semibold text-gs-900 mb-1">
+              <span id="batch-status-label">Generando informes...</span>
+              <span id="batch-counter-label">0 / 0</span>
+            </div>
+            <div class="w-full bg-gs-200 rounded-full h-1.5 overflow-hidden">
+              <div id="batch-progress-bar" class="bg-gs-600 h-1.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+        <button id="btn-cancel-batch" type="button" class="px-3 py-1 rounded-lg bg-white border border-gs-300 text-xs font-semibold text-gs-800 hover:bg-gs-100 cursor-pointer">
+          Detener lote
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <div class="max-w-[1600px] w-full mx-auto flex-1 flex relative">
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/40 z-30 hidden lg:hidden"></div>
+
+    <!-- LEFT SIDEBAR: CLASS ROSTER -->
+    <aside id="roster-sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-80 max-w-[88vw] bg-white border-r border-paper-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 lg:h-[calc(100vh-110px)] lg:sticky lg:top-[110px]">
+      <!-- Roster Header & Search -->
+      <div class="p-3.5 border-b border-paper-200 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate min-w-0">
+            <span id="roster-course-label">Year 2 A · Español</span> (<span id="roster-count" class="tabular-nums">0</span>)
+          </h2>
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="btn-bulk-add" type="button" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-paper-100 hover:bg-paper-200 text-slate-700 text-xs font-semibold transition cursor-pointer" title="Pegar nombres o filas del Spanish Tracker">
+              Tracker / Lista
+            </button>
+            <button id="btn-add-student" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gs-50 hover:bg-gs-100 text-gs-800 border border-gs-200 text-xs font-semibold transition cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              Añadir
+            </button>
+          </div>
+        </div>
+
+        <!-- Compact Visual Class Attainment Bar (click to open full Class Analytics) -->
+        <div id="class-band-chart" class="rounded-xl bg-paper-50 hover:bg-gs-50/60 border border-paper-200 hover:border-gs-300 p-2.5 space-y-1.5 transition cursor-pointer" title="Haz clic para abrir los gráficos comparativos de toda la clase">
+          <!-- Populated dynamically with class averages & attainment band distribution -->
+        </div>
+
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input id="roster-search" type="text" placeholder="Buscar alumno..." class="w-full pl-9 pr-3 py-1.5 text-sm rounded-lg border border-paper-300 bg-paper-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-gs-500/30 focus:border-gs-500" />
+        </div>
+
+        <!-- Filter Chips -->
+        <div id="filter-chips" class="flex flex-wrap items-center gap-1.5 text-xs">
+          <button type="button" data-filter="all" class="filter-chip px-2.5 py-1 rounded-md font-semibold bg-slate-900 text-white shrink-0 cursor-pointer">Todos</button>
+          <button type="button" data-filter="Pending" class="filter-chip px-2.5 py-1 rounded-md font-medium bg-paper-100 text-slate-600 hover:bg-paper-200 shrink-0 cursor-pointer">Pendientes</button>
+          <button type="button" data-filter="Draft AI" class="filter-chip px-2.5 py-1 rounded-md font-medium bg-paper-100 text-slate-600 hover:bg-paper-200 shrink-0 cursor-pointer">Borrador</button>
+          <button type="button" data-filter="Reviewed" class="filter-chip px-2.5 py-1 rounded-md font-medium bg-paper-100 text-slate-600 hover:bg-paper-200 shrink-0 cursor-pointer">Revisados</button>
+          <button type="button" data-filter="Individualized" class="filter-chip px-2.5 py-1 rounded-md font-medium bg-paper-100 text-slate-600 hover:bg-paper-200 shrink-0 cursor-pointer">Individual.</button>
+        </div>
+      </div>
+
+      <!-- Student List -->
+      <div id="roster-list" class="flex-1 overflow-y-auto p-2.5 space-y-1.5">
+        <!-- Populated dynamically -->
+      </div>
+    </aside>
+
+    <!-- RIGHT WORKSPACE: STUDENT EDITOR -->
+    <main class="flex-1 min-w-0 p-3 sm:p-5 lg:p-7">
+      <!-- Empty State -->
+      <div id="empty-state" class="hidden max-w-lg mx-auto text-center py-12 bg-white rounded-2xl border border-paper-200 editorial-card p-8">
+        <div class="w-14 h-14 rounded-2xl bg-gs-50 border border-gs-200 text-gs-700 flex items-center justify-center mx-auto mb-4">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        </div>
+        <h2 class="font-display text-xl font-semibold text-slate-900">Sin alumnos en esta clase todavía</h2>
+        <p class="text-sm text-slate-500 mt-1.5 leading-relaxed">Pulsa <strong>Ctrl+V</strong> para pegar la captura del <em>Spanish Tracker</em> de toda la clase, sube una imagen o pega la lista directamente.</p>
+        <div class="mt-5 flex items-center justify-center gap-2.5 flex-wrap">
+          <label class="px-4 py-2 rounded-lg bg-gs-700 hover:bg-gs-800 text-white text-sm font-semibold cursor-pointer transition">
+            Subir captura(s) / PDF
+            <input id="input-empty-file" type="file" accept="image/*,application/pdf" multiple class="hidden" />
+          </label>
+          <button id="btn-empty-bulk" type="button" class="px-4 py-2 rounded-lg bg-white border border-paper-300 hover:bg-paper-100 text-slate-700 text-sm font-semibold cursor-pointer transition">Pegar filas / lista</button>
+          <button id="btn-empty-add" type="button" class="px-4 py-2 rounded-lg bg-white border border-paper-300 hover:bg-paper-100 text-slate-700 text-sm font-semibold cursor-pointer transition">+ Añadir uno</button>
+        </div>
+      </div>
+
+      <!-- Floating Class-Screenshot Preview when empty-state is active -->
+      <div id="empty-attached-wrap" class="hidden max-w-2xl mx-auto mt-4"></div>
+
+      <div id="editor-container" class="max-w-4xl mx-auto space-y-5">
+
+        <!-- 1. STUDENT PROFILE CARD -->
+        <section class="bg-white rounded-2xl border border-paper-200 editorial-card p-4 sm:p-5">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <!-- Name + Quick Meta -->
+            <div class="flex-1 min-w-[220px] space-y-3">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <input id="field-name" type="text" class="font-display text-2xl sm:text-[26px] font-semibold text-slate-900 bg-transparent border-b-2 border-transparent hover:border-paper-300 focus:border-gs-500 focus:outline-none px-1 -ml-1 w-48 sm:w-64 transition" placeholder="Nombre del alumno" />
+                <select id="field-status" class="text-xs font-semibold rounded-md px-2.5 py-1 border focus:outline-none cursor-pointer">
+                  <option value="Pending">Pendiente</option>
+                  <option value="Draft AI">Borrador</option>
+                  <option value="Reviewed">Revisado</option>
+                </select>
+              </div>
+
+              <!-- Pronouns, Profile, Attendance / Language -->
+              <div class="flex flex-wrap items-center gap-2.5 text-xs">
+                <div class="inline-flex items-center bg-paper-100 p-0.5 rounded-lg border border-paper-200" role="group" aria-label="Pronombres / Género">
+                  <button type="button" data-pronoun="He/him" class="pronoun-btn px-2.5 py-1 rounded-md font-medium transition cursor-pointer">Él (He/him)</button>
+                  <button type="button" data-pronoun="She/her" class="pronoun-btn px-2.5 py-1 rounded-md font-medium transition cursor-pointer">Ella (She/her)</button>
+                  <button type="button" data-pronoun="They/them" class="pronoun-btn px-2.5 py-1 rounded-md font-medium transition cursor-pointer">Neutro</button>
+                </div>
+
+                <select id="field-profile" class="px-2.5 py-1.5 rounded-lg border border-paper-300 bg-white font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-gs-500/30 cursor-pointer">
+                  <option value="Standard">Perfil: Standard</option>
+                  <option value="Individualized">Perfil: Individualized</option>
+                  <option value="ILP / SEN">Perfil: ILP / SEN</option>
+                </select>
+
+                <!-- Attendance (visible when Tutor mode is ON) -->
+                <div id="attendance-group" class="flex items-center gap-2 bg-paper-50 px-2.5 py-1 rounded-lg border border-paper-200">
+                  <label class="text-slate-500 font-medium">Absent:
+                    <input id="field-absent" type="number" min="0" max="99" class="w-11 ml-1 text-center font-semibold text-slate-800 bg-white border border-paper-300 rounded-md py-0.5 tabular-nums" />
+                  </label>
+                  <span class="text-slate-300">|</span>
+                  <label class="text-slate-500 font-medium">Late:
+                    <input id="field-late" type="number" min="0" max="99" class="w-11 ml-1 text-center font-semibold text-slate-800 bg-white border border-paper-300 rounded-md py-0.5 tabular-nums" />
+                  </label>
+                </div>
+
+                <!-- Clean Output Language Toggle (No ES / GB prefixes or flags) -->
+                <div id="spanish-lang-toggle" class="hidden inline-flex items-center bg-paper-100 p-0.5 rounded-lg border border-paper-200" role="group" aria-label="Idioma del informe">
+                  <button type="button" data-sp-lang="Español (España)" class="sp-lang-btn px-3 py-1 rounded-md font-semibold transition cursor-pointer">Español</button>
+                  <button type="button" data-sp-lang="British English (UK)" class="sp-lang-btn px-3 py-1 rounded-md font-semibold transition cursor-pointer">English</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Generate Single + Delete -->
+            <div class="flex items-center gap-2 shrink-0">
+              <button id="btn-generate-single" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-gs-700 hover:bg-gs-800 text-white text-sm font-semibold shadow-xs transition active:scale-[0.98] disabled:opacity-50 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                <span id="single-gen-text">Generar informe</span>
+              </button>
+              <button id="btn-delete-student" type="button" class="p-2.5 rounded-lg border border-paper-300 text-slate-400 hover:text-rose-600 hover:border-rose-200 hover:bg-rose-50 transition cursor-pointer" title="Eliminar alumno">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- ==================== MULTIMODAL TABLE CAPTURE / PDF / PASTE ==================== -->
+          <div id="table-dropzone" class="mt-4 rounded-xl border border-dashed border-gs-300 bg-gs-50/40 p-3.5 transition">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-start gap-3 min-w-[220px] flex-1">
+                <div class="w-9 h-9 rounded-lg bg-white border border-gs-200 flex items-center justify-center text-gs-700 shrink-0">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                </div>
+                <div class="min-w-0">
+                  <h3 id="dropzone-title" class="text-xs sm:text-sm font-semibold text-slate-800">Importar capturas o PDFs del Spanish Tracker</h3>
+                  <p id="dropzone-subtitle" class="text-xs text-slate-500 mt-0.5">Pega con <kbd class="px-1.5 py-0.5 rounded bg-white border border-paper-300 font-mono text-[10px]">Ctrl+V</kbd>, arrastra o sube varios archivos (Lengua y Sociales) a la vez.</p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <!-- Scope Toggle: Whole Class vs Current Student -->
+                <div id="upload-scope-toggle" class="inline-flex items-center bg-white p-0.5 rounded-lg border border-paper-300 text-xs">
+                  <button type="button" data-scope="class" class="scope-btn px-2.5 py-1.5 rounded-md font-semibold bg-gs-700 text-white transition cursor-pointer">Toda la clase</button>
+                  <button type="button" data-scope="student" class="scope-btn px-2.5 py-1.5 rounded-md font-semibold text-slate-600 hover:bg-paper-100 transition cursor-pointer">Solo este alumno</button>
+                </div>
+
+                <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-gs-50 border border-gs-300 text-gs-800 text-xs font-semibold cursor-pointer transition">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                  <span>Subir archivo(s)</span>
+                  <input id="input-table-file" type="file" accept="image/*,application/pdf" multiple class="hidden" />
+                </label>
+
+                <button id="btn-toggle-paste-table" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-paper-100 border border-paper-300 text-slate-700 text-xs font-semibold cursor-pointer transition">
+                  Pegar tabla texto
+                </button>
+              </div>
+            </div>
+
+            <!-- Attached Files Queue Bar -->
+            <div id="attached-file-bar" class="hidden mt-3 pt-3 border-t border-gs-200/80 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs">
+                  <span id="attached-file-name" class="font-bold text-slate-800">0 archivos adjuntos</span>
+                  <span id="attached-file-hint" class="text-slate-500 ml-1.5">(Pulsa la etiqueta <strong>Auto / Lengua / Sociales</strong> de cada miniatura si necesitas forzar la materia)</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button id="btn-extract-only" type="button" class="px-3 py-1.5 rounded-lg bg-white hover:bg-paper-100 border border-paper-300 text-slate-800 text-xs font-semibold cursor-pointer transition">Solo actualizar notas</button>
+                  <button id="btn-analyze-and-generate" type="button" class="px-3.5 py-1.5 rounded-lg bg-gs-700 hover:bg-gs-800 text-white text-xs font-semibold cursor-pointer transition">Actualizar clase y generar</button>
+                  <button id="btn-remove-file" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 border border-paper-300 hover:border-rose-200 text-slate-500 hover:text-rose-600 text-xs font-semibold cursor-pointer transition">Vaciar</button>
+                </div>
+              </div>
+
+              <div id="attached-files-list" class="flex flex-wrap gap-2"></div>
+
+              <div id="class-import-options" class="flex items-center gap-2 text-xs text-slate-600">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input id="chk-replace-roster" type="checkbox" class="rounded border-slate-300 text-gs-600 focus:ring-gs-500" />
+                  <span>Reemplazar la lista completa de alumnos de esta clase (déjalo desmarcado para fusionar y actualizar notas sin perder nada)</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Collapsible Raw Table Paste -->
+            <div id="raw-table-panel" class="hidden mt-3 pt-3 border-t border-gs-200/80 space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="field-raw-table" class="text-xs font-semibold text-slate-700">Tabla de notas copiada desde Google Docs / Sheets (solo para este alumno):</label>
+                <button id="btn-clear-raw-table" type="button" class="text-xs font-semibold text-rose-600 hover:underline cursor-pointer">Limpiar</button>
+              </div>
+              <textarea id="field-raw-table" rows="3" placeholder="Pega aquí las filas copiadas de la tabla del boletín del alumno..." class="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-gs-500/30"></textarea>
+            </div>
+
+            <!-- Extracted Summary Box -->
+            <div id="extracted-summary-box" class="hidden mt-3 pt-3 border-t border-gs-200/80 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="field-table-summary" class="text-xs font-bold text-gs-800">Resumen extraído de la tabla del alumno:</label>
+                <button id="btn-clear-extracted" type="button" class="text-xs font-semibold text-rose-600 hover:underline cursor-pointer">Borrar resumen</button>
+              </div>
+              <textarea id="field-table-summary" rows="2" class="w-full rounded-xl border border-gs-200 bg-white p-2.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-gs-500/30"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2A. TUTOR HABITS PANEL (VISIBLE WHEN MODO TUTOR IS ON) -->
+        <section id="panel-y7-habits" class="hidden bg-white rounded-2xl border border-indigo-200 editorial-card p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-display text-base font-semibold text-indigo-950">Descriptores oficiales de Tutoría</h3>
+              <p class="text-xs text-slate-500">Se integran automáticamente en el recuadro <em>Tutor Comment</em> junto a la asistencia.</p>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 cursor-pointer">
+              <input id="toggle-autogen" type="checkbox" class="rounded border-slate-300 text-gs-600 focus:ring-gs-500" />
+              <span>Auto-regenerar al cambiar un nivel</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label for="sel-attitude" class="block text-xs font-semibold text-slate-600 mb-1">Attitude to Learning</label>
+              <select id="sel-attitude" data-habit="attitude" class="habit-select w-full text-sm font-semibold rounded-lg border px-2.5 py-2">
+                <option value="Excellent">Excellent</option>
+                <option value="Good">Good</option>
+                <option value="Expected">Expected</option>
+                <option value="Working Towards">Working Towards</option>
+                <option value="Needs improvement">Needs improvement</option>
+                <option value="Cause for concern">Cause for concern</option>
+              </select>
+            </div>
+            <div>
+              <label for="sel-language" class="block text-xs font-semibold text-slate-600 mb-1">Willingness to Speak Language</label>
+              <select id="sel-language" data-habit="languageWillingness" class="habit-select w-full text-sm font-semibold rounded-lg border px-2.5 py-2">
+                <option value="Excellent">Excellent</option>
+                <option value="Good">Good</option>
+                <option value="Expected">Expected</option>
+                <option value="Working Towards">Working Towards</option>
+                <option value="Needs improvement">Needs improvement</option>
+                <option value="Cause for concern">Cause for concern</option>
+              </select>
+            </div>
+            <div>
+              <label for="sel-organisation" class="block text-xs font-semibold text-slate-600 mb-1">Organisation for Learning</label>
+              <select id="sel-organisation" data-habit="organisation" class="habit-select w-full text-sm font-semibold rounded-lg border px-2.5 py-2">
+                <option value="Excellent">Excellent</option>
+                <option value="Good">Good</option>
+                <option value="Expected">Expected</option>
+                <option value="Working Towards">Working Towards</option>
+                <option value="Needs improvement">Needs improvement</option>
+                <option value="Cause for concern">Cause for concern</option>
+              </select>
+            </div>
+            <div>
+              <label for="sel-independent" class="block text-xs font-semibold text-slate-600 mb-1">Independent Learning</label>
+              <select id="sel-independent" data-habit="independent" class="habit-select w-full text-sm font-semibold rounded-lg border px-2.5 py-2">
+                <option value="Excellent">Excellent</option>
+                <option value="Good">Good</option>
+                <option value="Expected">Expected</option>
+                <option value="Working Towards">Working Towards</option>
+                <option value="Needs improvement">Needs improvement</option>
+                <option value="Cause for concern">Cause for concern</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2B. SPANISH TRACKER GRADES PANEL (LENGUA + SOCIALES + VISUAL PROFILE) -->
+        <section id="panel-spanish-only" class="bg-white rounded-2xl border border-paper-200 editorial-card p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h3 class="font-display text-base font-semibold text-slate-900">Perfil de notas · Spanish Tracker</h3>
+              <span id="sp-course-tag" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-paper-100 text-slate-700 border border-paper-200">Year 2 A · Español</span>
+              <span id="sp-total-pill" class="text-xs font-bold px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums">Lengua: 0%</span>
+              <span id="sp-soc-pill" class="text-xs font-bold px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 tabular-nums">Sociales: 0%</span>
+            </div>
+            <button id="btn-open-tracker-paste" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-paper-100 hover:bg-paper-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
+              Pegar filas del Tracker
+            </button>
+          </div>
+
+          <!-- STUDENT VISUAL ANALYTICS (SVG Gauges + Skill Breakdown Bars) -->
+          <div id="student-visual-profile" class="grid grid-cols-1 md:grid-cols-12 gap-3.5 rounded-xl bg-paper-50 border border-paper-200 p-3.5">
+            <!-- Populated dynamically with SVG gauges & horizontal skill bars -->
+          </div>
+
+          <!-- LENGUA ROW -->
+          <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/30 p-3 space-y-2.5">
+            <div class="text-xs font-bold text-emerald-900 uppercase tracking-wide">Spanish (Lengua) — Notas base sobre 10</div>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              <!-- Assessments 40% -->
+              <div class="bg-white rounded-xl border border-slate-200 p-2.5 space-y-2">
+                <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                  <span>Assessments (40%)</span>
+                  <span id="sp-ass-avg" class="text-emerald-700">0 / 40</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="min-w-0">
+                    <label for="tr-ass1" class="block text-[11px] text-slate-500 truncate mb-1">Ass. 1 (/10)</label>
+                    <input id="tr-ass1" data-tr="ass1" type="number" step="0.25" min="0" max="10" class="tr-input w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white px-2 py-1.5 text-sm font-bold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-gs-500/30" />
+                  </div>
+                  <div class="min-w-0">
+                    <label for="tr-ass2" class="block text-[11px] text-slate-500 truncate mb-1">Ass. 2 (/10)</label>
+                    <input id="tr-ass2" data-tr="ass2" type="number" step="0.25" min="0" max="10" class="tr-input w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white px-2 py-1.5 text-sm font-bold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-gs-500/30" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Class Work 30% -->
+              <div class="bg-white rounded-xl border border-slate-200 p-2.5 space-y-2">
+                <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                  <span>Class Work (30%)</span>
+                  <span id="sp-cw-avg" class="text-sky-700">0 / 30</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <div class="min-w-0">
+                    <label for="tr-trabajo" id="lbl-tr-trabajo" class="block text-[11px] text-slate-500 truncate mb-1">Trabajo/Aut.</label>
+                    <input id="tr-trabajo" data-tr="trabajo" type="number" step="0.25" min="0" max="10" class="tr-input w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white px-1.5 py-1.5 text-sm font-bold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-gs-500/30" />
+                  </div>
+                  <div class="min-w-0">
+                    <label for="tr-participar" class="block text-[11px] text-slate-500 truncate mb-1">Participar</label>
+                    <input id="tr-participar" data-tr="participar" type="number" step="0.25" min="0" max="10" class="tr-input w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white px-1.5 py-1.5 text-sm font-bold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-gs-500/30" />
+                  </div>
+                  <div class="min-w-0">
+                    <label for="tr-cuaderno" class="block text-[11px] text-slate-500 truncate mb-1">Cuaderno</label>
+                    <input id="tr-cuaderno" data-tr="cuaderno" type="number" step="0.25" min="0" max="10" class="tr-input w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white px-1.5 py-1.5 text-sm font-bold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-gs-500/30" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Knowledge 30% -->
+              <div class="bg-white rounded-xl border border-slate-200 p-2.5 space-y-2">
+                <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                  <span>Knowledge (30%)</span>
+                  <span id="sp-kn-avg" class="text-rose-700">0 / 30</span>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <div class="min-w-0">
+                    <label for="tr-lectura" class="block text-[11px] text-slate-500 truncate mb-1">Lectura</label>
+                    <input id="tr-lectura" data-tr="lectura" type="number" step="0.25" min="0" max="10" class="tr-input w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white px-1.5 py-1.5 text-sm font-bold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-gs-500/30" />
+                  </div>
+                  <div class="min-w-0">
+                    <label for="tr-escritura" class="block text-[11px] text-slate-500 truncate mb-1">Escritura</label>
+                    <input id="tr-escritura" data-tr="escritura" type="number" step="0.25" min="0" max="10" class="tr-input w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white px-1.5 py-1.5 text-sm font-bold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-gs-500/30" />
+                  </div>
+                  <div class="min-w-0">
+                    <label for="tr-comprension" class="block text-[11px] text-slate-500 truncate mb-1">Comprensión</label>
+                    <input id="tr-comprension" data-tr="comprension" type="number" step="0.25" min="0" max="10" class="tr-input w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white px-1.5 py-1.5 text-sm font-bold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-gs-500/30" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SOCIALES ROW -->
+          <div class="rounded-xl border border-indigo-200/80 bg-indigo-50/30 p-3 space-y-2.5">
+            <div class="text-xs font-bold text-indigo-900 uppercase tracking-wide">Spanish (Sociales) — Notas base sobre 10 (se integran en el informe único)</div>
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              <!-- Assessments 40% -->
+              <div class="bg-white rounded-xl border border-slate-200 p-2.5 space-y-2">
+                <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                  <span>Assessments (40%)</span>
+                  <span id="sp-soc-ass-avg" class="text-emerald-700">0 / 40</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="min-w-0">
+                    <label for="soc-ass1" class="block text-[11px] text-slate-500 truncate mb-1">Ass. 1 (/10)</label>
+                    <input id="soc-ass1" data-soc="ass1" type="number" step="0.25" min="0" max="10" class="soc-input w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white px-2 py-1.5 text-sm font-bold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                  </div>
+                  <div class="min-w-0">
+                    <label for="soc-ass2" class="block text-[11px] text-slate-500 truncate mb-1">Ass. 2 (/10)</label>
+                    <input id="soc-ass2" data-soc="ass2" type="number" step="0.25" min="0" max="10" class="soc-input w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white px-2 py-1.5 text-sm font-bold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Class Work 40% -->
+              <div class="bg-white rounded-xl border border-slate-200 p-2.5 space-y-2">
+                <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                  <span>Class Work (40%)</span>
+                  <span id="sp-soc-cw-avg" class="text-sky-700">0 / 40</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="min-w-0">
+                    <label for="soc-comp" class="block text-[11px] text-slate-500 truncate mb-1">Comportam. (/10)</label>
+                    <input id="soc-comp" data-soc="comportamiento" type="number" step="0.25" min="0" max="10" class="soc-input w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white px-2 py-1.5 text-sm font-bold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                  </div>
+                  <div class="min-w-0">
+                    <label for="soc-cuad" class="block text-[11px] text-slate-500 truncate mb-1">Cuaderno (/10)</label>
+                    <input id="soc-cuad" data-soc="cuaderno" type="number" step="0.25" min="0" max="10" class="soc-input w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white px-2 py-1.5 text-sm font-bold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Knowledge 20% -->
+              <div class="bg-white rounded-xl border border-slate-200 p-2.5 space-y-2">
+                <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
+                  <span>Knowledge (20%)</span>
+                  <span id="sp-soc-kn-avg" class="text-rose-700">0 / 20</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="min-w-0">
+                    <label for="soc-ent" class="block text-[11px] text-slate-500 truncate mb-1">Entender / Exp.</label>
+                    <input id="soc-ent" data-soc="entender" type="number" step="0.25" min="0" max="10" class="soc-input w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white px-2 py-1.5 text-sm font-bold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                  </div>
+                  <div class="min-w-0">
+                    <label for="soc-part" class="block text-[11px] text-slate-500 truncate mb-1">Participar</label>
+                    <input id="soc-part" data-soc="participar" type="number" step="0.25" min="0" max="10" class="soc-input w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white px-2 py-1.5 text-sm font-bold text-slate-800 text-center focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Curriculum Chips -->
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-semibold text-slate-500">Contenidos trabajados del curso (clic para añadir al perfil del alumno):</div>
+            <div id="spanish-curriculum-chips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </section>
+
+        <!-- 3. PERSONALISED EVIDENCE & ILP NOTES CARD -->
+        <section class="bg-white rounded-2xl border border-paper-200 editorial-card p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <h3 class="font-display text-base font-semibold text-slate-900">Evidencias personales y apoyos ILP</h3>
+              <span id="notes-indicator" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-900">Con evidencia personal</span>
+            </div>
+            <span class="text-xs text-slate-500">Añade un detalle observable de aula y pulsa <strong>Regenerar</strong> para personalizar el texto.</span>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-note="Se beneficia de instrucciones paso a paso y confirmación inicial para arrancar con seguridad." class="ilp-chip text-[11px] px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-medium cursor-pointer transition">+ Apoyo pautas paso a paso</button>
+            <button type="button" data-note="Entiende más de lo que expresa en voz alta; gana confianza trabajando primero en pareja antes de hablar en gran grupo." class="ilp-chip text-[11px] px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-medium cursor-pointer transition">+ Tímido/a al hablar</button>
+            <button type="button" data-note="Muestra gran iniciativa y disfruta cuando se le proponen retos de ampliación o escritura creativa." class="ilp-chip text-[11px] px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-medium cursor-pointer transition">+ Enriquecimiento / Reto</button>
+            <button type="button" data-note="Necesita recordatorios calmados para gestionar la frustración ante errores y pedir ayuda a tiempo." class="ilp-chip text-[11px] px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-medium cursor-pointer transition">+ Gestión de frustración</button>
+            <button type="button" data-note="Español como lengua adicional (EAL): está consolidando vocabulario de aula y estructuras básicas con apoyos visuales." class="ilp-chip text-[11px] px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-medium cursor-pointer transition">+ Español lengua adicional</button>
+            <button type="button" data-note="A veces se distrae con facilidad; responde bien a recordatorios breves y rutinas visuales claras." class="ilp-chip text-[11px] px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-medium cursor-pointer transition">+ Atención y foco</button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label for="field-attainment" class="block text-xs font-semibold text-slate-600 mb-1">Evidencias curriculares / actividades concretas</label>
+              <textarea id="field-attainment" rows="2" placeholder="Ej.: Lectura expresiva en historias cortas, redacción de descripciones, uso de conectores..." class="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white p-2.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-gs-500/30 resize-y"></textarea>
+            </div>
+            <div>
+              <label for="field-notes" class="block text-xs font-semibold text-slate-600 mb-1">Observaciones individuales, socioemocional o ILP (ES o EN)</label>
+              <textarea id="field-notes" rows="2" placeholder="Ej.: Muy respetuoso con compañeros, necesita apoyo para arrancar tareas escritas sin bloquearse..." class="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white p-2.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-gs-500/30 resize-y"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. QA AUDIT STRIP & REPORT BOXES -->
+        <section class="space-y-4">
+          <!-- QA Audit Strip -->
+          <div class="bg-white rounded-2xl border border-paper-200 editorial-card p-3.5 sm:p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-bold uppercase tracking-wide text-slate-600">Auditoría QA</span>
+                <span id="qa-attainment-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-md border bg-paper-100 text-slate-600 border-paper-200">Banda tracker: —</span>
+                <span id="qa-overall-pill" class="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">QA OK</span>
+              </div>
+
+              <!-- Navigation & Quick Actions -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button id="btn-prev-student" type="button" class="px-2.5 py-1.5 rounded-lg border border-paper-300 bg-white hover:bg-paper-100 text-slate-700 text-xs font-semibold cursor-pointer transition">← Anterior</button>
+                <button id="btn-copy-all-three" type="button" class="px-3 py-1.5 rounded-lg border border-gs-300 bg-gs-50 hover:bg-gs-100 text-gs-800 text-xs font-semibold cursor-pointer transition">Copiar todo</button>
+                <button id="btn-mark-reviewed-next" type="button" class="px-3 py-1.5 rounded-lg bg-gs-700 hover:bg-gs-800 text-white text-xs font-semibold cursor-pointer transition">Revisado y siguiente →</button>
+              </div>
+            </div>
+            <div id="qa-checks-list" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+          </div>
+
+          <!-- BOX 0: TUTOR OVERALL COMMENT (ONLY WHEN MODO TUTOR IS ON) -->
+          <div id="box0-tutor-wrapper" class="hidden bg-white rounded-2xl border border-indigo-300 editorial-card overflow-hidden">
+            <div class="bg-indigo-100/90 border-b border-indigo-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-display text-sm font-semibold text-indigo-950">Tutor Comment (Overall Progress &amp; Personal Development)</span>
+                <span id="wc-tutor-overall" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white/80 text-indigo-900 tabular-nums">0 palabras</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-copy="tutorOverallComment" class="copy-box-btn px-3 py-1 rounded-md bg-white hover:bg-indigo-50 text-indigo-900 border border-indigo-300 text-xs font-semibold cursor-pointer transition">Copiar para Docs</button>
+                <button type="button" data-clear="tutorOverallComment" class="clear-box-btn px-2.5 py-1 rounded-md bg-white/70 hover:bg-rose-50 text-slate-600 hover:text-rose-700 text-xs font-medium cursor-pointer transition">Borrar</button>
+              </div>
+            </div>
+            <textarea id="box-tutor-overall" rows="5" placeholder="Comentario general del tutor..." class="w-full p-4 sm:p-5 text-[14.5px] leading-[1.68] text-slate-800 bg-white focus:outline-none focus:bg-indigo-50/10 resize-y"></textarea>
+          </div>
+
+          <!-- BOX 1: SPANISH COMMENT -->
+          <div class="bg-white rounded-2xl border border-gs-300 editorial-card overflow-hidden">
+            <div class="report-box-header border-b border-gs-300 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span id="box1-title" class="font-display text-[15px] font-semibold text-slate-900">Spanish Comment</span>
+                <span id="wc-tutor" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white/80 text-slate-800 tabular-nums">0 palabras</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-copy="tutorComment" class="copy-box-btn px-3 py-1 rounded-md bg-white hover:bg-gs-50 text-slate-800 border border-gs-300 text-xs font-semibold cursor-pointer transition">Copiar para Docs</button>
+                <button type="button" data-clear="tutorComment" class="clear-box-btn px-2.5 py-1 rounded-md bg-white/70 hover:bg-rose-50 text-slate-600 hover:text-rose-700 text-xs font-medium cursor-pointer transition">Borrar</button>
+              </div>
+            </div>
+            <textarea id="box-tutor" rows="7" placeholder="Aquí aparecerá el informe de Spanish redactado con el estilo seleccionado..." class="w-full p-4 sm:p-5 text-[14.5px] leading-[1.68] text-slate-800 bg-white focus:outline-none focus:bg-gs-50/20 resize-y"></textarea>
+          </div>
+
+          <!-- BOX 2: NEXT STEPS -->
+          <div class="bg-white rounded-2xl border border-gs-300 editorial-card overflow-hidden">
+            <div class="report-box-header border-b border-gs-300 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span id="box2-title" class="font-display text-[15px] font-semibold text-slate-900">Next Steps</span>
+                <span id="wc-next" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white/80 text-slate-800 tabular-nums">0 palabras</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <select id="sel-bullet-copy-mode" class="text-[11px] font-semibold rounded-md border border-gs-300 bg-white px-2 py-1 text-slate-700 cursor-pointer focus:outline-none" title="Formato al pegar en Google Docs">
+                  <option value="html_list">Viñetas reales (Docs)</option>
+                  <option value="plain_lines">Líneas sin viñeta</option>
+                  <option value="text_bullets">Punto + salto de línea</option>
+                </select>
+                <button type="button" data-copy="nextSteps" class="copy-box-btn px-3 py-1 rounded-md bg-white hover:bg-gs-50 text-slate-800 border border-gs-300 text-xs font-semibold cursor-pointer transition">Copiar para Docs</button>
+                <button type="button" data-clear="nextSteps" class="clear-box-btn px-2.5 py-1 rounded-md bg-white/70 hover:bg-rose-50 text-slate-600 hover:text-rose-700 text-xs font-medium cursor-pointer transition">Borrar</button>
+              </div>
+            </div>
+            <textarea id="box-next" rows="5" placeholder="Objetivos curriculares y socioemocionales separados por líneas..." class="w-full p-4 sm:p-5 text-[14.5px] leading-[1.68] text-slate-800 bg-white focus:outline-none focus:bg-gs-50/20 resize-y"></textarea>
+          </div>
+
+          <!-- BOX 3: STUDENT GOALS AND COMMENTS -->
+          <div id="box3-wrapper" class="bg-white rounded-2xl border border-gs-300 editorial-card overflow-hidden">
+            <div class="report-box-header border-b border-gs-300 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="font-display text-[15px] font-semibold text-slate-900">Student Goals and Comments</span>
+                <span id="wc-goals" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white/80 text-slate-800 tabular-nums">0 palabras</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-copy="studentGoals" class="copy-box-btn px-3 py-1 rounded-md bg-white hover:bg-gs-50 text-slate-800 border border-gs-300 text-xs font-semibold cursor-pointer transition">Copiar para Docs</button>
+                <button type="button" data-clear="studentGoals" class="clear-box-btn px-2.5 py-1 rounded-md bg-white/70 hover:bg-rose-50 text-slate-600 hover:text-rose-700 text-xs font-medium cursor-pointer transition">Borrar</button>
+              </div>
+            </div>
+            <textarea id="box-goals" rows="4" placeholder="Metas breves en 1.ª persona para el recuadro del alumno..." class="w-full p-4 sm:p-5 text-[14.5px] leading-[1.68] text-slate-800 bg-white focus:outline-none focus:bg-gs-50/20 resize-y"></textarea>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Settings & Custom AI Instructions Modal -->
+  <div id="modal-settings" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-paper-200 flex items-center justify-between">
+        <div>
+          <h3 class="font-display text-lg font-semibold text-slate-900">Instrucciones y Ajustes de Redacción</h3>
+          <p class="text-xs text-slate-500">Todo se guarda automáticamente en tu navegador y se aplica a todas las clases.</p>
+        </div>
+        <button data-close-modal="modal-settings" type="button" class="text-slate-400 hover:text-slate-600 p-1.5 cursor-pointer">✕</button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-5 space-y-4">
+        <!-- Custom Editable AI Instructions -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="cfg-custom-instructions" class="block text-xs font-bold uppercase text-amber-800">Tus instrucciones personalizadas</label>
+            <button id="btn-reset-instructions" type="button" class="text-xs font-semibold text-slate-500 hover:text-gs-700 hover:underline cursor-pointer">Restaurar reglas base</button>
+          </div>
+          <textarea id="cfg-custom-instructions" rows="7" class="w-full rounded-xl border border-amber-200 bg-amber-50/40 focus:bg-white p-3 text-xs leading-relaxed text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-400/40"></textarea>
+        </div>
+
+        <!-- School Context (Local / Private Cloud only) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="cfg-school-name" class="block text-xs font-bold uppercase text-slate-500 mb-1">Nombre del centro (solo privado)</label>
+            <input id="cfg-school-name" type="text" placeholder="Ej.: Mi Centro Educativo" class="w-full rounded-lg border border-paper-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gs-500/30" />
+          </div>
+          <div>
+            <label for="cfg-school-location" class="block text-xs font-bold uppercase text-slate-500 mb-1">Ciudad / país (opcional)</label>
+            <input id="cfg-school-location" type="text" placeholder="Ej.: Madrid" class="w-full rounded-lg border border-paper-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gs-500/30" />
+          </div>
+        </div>
+
+        <!-- Private Gemini API Key & Model -->
+        <div class="p-3 rounded-xl bg-paper-50 border border-paper-200 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="cfg-api-key" class="text-xs font-bold uppercase text-slate-600">Clave API de Gemini (privada)</label>
+            <div class="flex items-center gap-2">
+              <span id="api-key-status" class="text-[11px] font-semibold text-amber-700">Sin clave</span>
+              <button id="btn-clear-api-key" type="button" class="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer">Limpiar</button>
+            </div>
+          </div>
+          <input id="cfg-api-key" type="password" placeholder="AIza... (se guarda en privado y nunca se exporta en el JSON)" class="w-full rounded-lg border border-paper-300 bg-white px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-gs-500/30" />
+          <div>
+            <label for="cfg-gemini-model" class="block text-[11px] font-semibold text-slate-600 mb-1">Modelo de Gemini</label>
+            <input id="cfg-gemini-model" type="text" list="gemini-model-options" placeholder="gemini-2.5-flash" class="w-full rounded-lg border border-paper-300 bg-white px-3 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-gs-500/30" />
+            <datalist id="gemini-model-options">
+              <option value="gemini-2.5-flash"></option>
+              <option value="gemini-2.5-pro"></option>
+              <option value="gemini-2.0-flash"></option>
+            </datalist>
+          </div>
+          <label class="flex items-start gap-2 pt-1 text-[11px] text-slate-600 cursor-pointer">
+            <input id="cfg-sync-ai-key" type="checkbox" class="mt-0.5 rounded border-slate-300 text-gs-600 focus:ring-gs-500" checked />
+            <span>Sincronizar esta API Key en mi Firebase privado (<code>_privateAi</code>; nunca se incluye en el documento general ni en el Backup JSON).</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="cfg-spanish-lang" class="block text-xs font-bold uppercase text-slate-500 mb-1">Idioma de los informes</label>
+            <select id="cfg-spanish-lang" class="w-full rounded-lg border border-paper-300 px-3 py-2 text-sm font-medium text-slate-800">
+              <option value="British English (UK)">English</option>
+              <option value="Español (España)">Español</option>
+            </select>
+          </div>
+          <div>
+            <label for="cfg-term" class="block text-xs font-bold uppercase text-slate-500 mb-1">Trimestre (interno)</label>
+            <select id="cfg-term" class="w-full rounded-lg border border-paper-300 px-3 py-2 text-sm">
+              <option value="Term 1">Term 1</option>
+              <option value="Term 2">Term 2</option>
+              <option value="Term 3">Term 3</option>
+            </select>
+          </div>
+          <div>
+            <label for="cfg-bullet-copy-mode" class="block text-xs font-bold uppercase text-slate-500 mb-1">Copiado de viñetas</label>
+            <select id="cfg-bullet-copy-mode" class="w-full rounded-lg border border-paper-300 px-3 py-2 text-sm">
+              <option value="html_list">Viñetas reales (Docs)</option>
+              <option value="plain_lines">Líneas sin viñeta</option>
+              <option value="text_bullets">Punto + salto de línea</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="cfg-coordinator-style" class="block text-xs font-bold uppercase text-slate-500 mb-1">Estilo de referencia (Coordinación)</label>
+          <select id="cfg-coordinator-style" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-800">
+            <option value="auto">Automático por etapa (Y2 cálido y cercano / Y6–Y7 concreto y basado en evidencias)</option>
+            <option value="primary_warm">Estilo Coordinación Primaria (Y2: cálido, 2 párrafos + cierre cercano al alumno)</option>
+            <option value="upper_evidence">Estilo Coordinación Upper Primary / KS3 (Y6–Y7: claro, sobrio, 2 párrafos "can-do")</option>
+          </select>
+        </div>
+        <div>
+          <label for="cfg-y7-structure" class="block text-xs font-bold uppercase text-slate-500 mb-1">Estructura en Modo Tutor</label>
+          <select id="cfg-y7-structure" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
+            <option value="leadership_sections">Por secciones con negrita por área</option>
+            <option value="continuous">Párrafo continuo clásico (sin encabezados)</option>
+          </select>
+        </div>
+        <div>
+          <label for="cfg-length" class="block text-xs font-bold uppercase text-slate-500 mb-1">Extensión por sección / informe</label>
+          <select id="cfg-length" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
+            <option value="Concise">Breve y directa</option>
+            <option value="Standard">Estándar (equilibrada, como el modelo de Y2)</option>
+            <option value="Detailed">Detallada y extensa</option>
+          </select>
+        </div>
+        <div>
+          <label for="cfg-tone" class="block text-xs font-bold uppercase text-slate-500 mb-1">Tono del informe</label>
+          <select id="cfg-tone" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
+            <option value="Warm, caring, observant &amp; professional (school coordinator style)">Cálido, cercano y profesional (estilo coordinación)</option>
+            <option value="Direct, structured & constructive">Directo, estructurado y constructivo</option>
+            <option value="Formal & academic">Formal y académico</option>
+          </select>
+        </div>
+        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+          <input id="cfg-include-goals" type="checkbox" class="mt-0.5 rounded border-slate-300 text-gs-600 focus:ring-gs-500" checked />
+          <span class="text-xs text-slate-700 leading-relaxed">
+            <strong>Rellenar "Student Reflection / Goals" en todos los cursos:</strong> muestra el recuadro del alumno y genera un borrador coherente en 1.ª persona en todas las pestañas.
+          </span>
+        </label>
+        <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+          <input id="cfg-next-heading" type="checkbox" class="mt-0.5 rounded border-slate-300 text-gs-600 focus:ring-gs-500" checked />
+          <span class="text-xs text-slate-700 leading-relaxed">
+            <strong>Encabezado de asignatura en Next Steps (<code>Spanish:</code>):</strong> separa los objetivos bajo su título de asignatura.
+          </span>
+        </label>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+        <button id="btn-reset-defaults" type="button" class="text-xs font-semibold text-rose-600 hover:underline cursor-pointer">Restaurar cursos base</button>
+        <button data-close-modal="modal-settings" type="button" class="px-4 py-2 rounded-xl bg-gs-600 hover:bg-gs-700 text-white text-sm font-semibold cursor-pointer">Guardar y cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export & Quick Copy Hub Modal -->
+  <div id="modal-export" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-paper-200 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 id="export-modal-title" class="font-display text-lg font-semibold text-slate-900">Centro de Copiado, Exportación y Auditoría QA</h3>
+          <p class="text-xs text-slate-500">Exporta o copia <strong>toda la clase a la vez</strong>, imprime vista de revisión o copia alumno por alumno.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-copy-whole-class" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer">Copiar toda la clase</button>
+          <button id="btn-export-word" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gs-700 hover:bg-gs-800 text-white text-xs font-semibold cursor-pointer">Word (.doc)</button>
+          <button id="btn-print-class" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-paper-300 hover:bg-paper-100 text-slate-700 text-xs font-semibold cursor-pointer">PDF / Imprimir</button>
+          <button id="btn-export-csv" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-paper-300 hover:bg-paper-100 text-slate-700 text-xs font-semibold cursor-pointer">CSV</button>
+          <button id="btn-export-json" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-paper-300 hover:bg-paper-100 text-slate-700 text-xs font-semibold cursor-pointer">Backup JSON</button>
+          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-paper-300 hover:bg-paper-100 text-slate-700 text-xs font-semibold cursor-pointer">
+            Importar JSON
+            <input id="input-import-json" type="file" accept=".json" class="hidden" />
+          </label>
+          <button data-close-modal="modal-export" type="button" class="text-slate-400 hover:text-slate-600 p-1.5 ml-1 cursor-pointer">✕</button>
+        </div>
+      </div>
+      <div id="export-qa-summary" class="px-5 py-3 bg-paper-50 border-b border-paper-200 text-xs space-y-2"></div>
+      <div id="export-preview-list" class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-paper-100">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Class Comparative Analytics Modal -->
+  <div id="modal-analytics" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-paper-200">
+      <div class="px-5 py-4 border-b border-paper-200 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 id="analytics-modal-title" class="font-display text-lg font-semibold text-slate-900">Gráficos y Analítica de Clase</h3>
+          <p class="text-xs text-slate-500">Comparativa Lengua vs Sociales, destrezas del grupo y detección rápida de contrastes. Haz clic en cualquier alumno para abrir su ficha.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="analytics-sort" class="rounded-lg border border-paper-300 bg-paper-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer">
+            <option value="order">Orden de lista</option>
+            <option value="lengua_desc">Mayor a menor · Lengua</option>
+            <option value="sociales_desc">Mayor a menor · Sociales</option>
+            <option value="gap_desc">Mayor contraste L / S</option>
+          </select>
+          <button data-close-modal="modal-analytics" type="button" class="text-slate-400 hover:text-slate-600 p-1.5 cursor-pointer">✕</button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 bg-paper-100">
+        <!-- Top KPI Row -->
+        <div id="analytics-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+        <!-- Middle Grid: Scatter Plot + Class Skill Profile -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-paper-200 p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="font-display text-sm font-semibold text-slate-900">Mapa Lengua vs Sociales</h4>
+                <p class="text-[11px] text-slate-500">Puntos cerca de la diagonal indican rendimiento equilibrado; lejos, contraste entre asignaturas.</p>
+              </div>
+              <div class="flex items-center gap-2 text-[10px] text-slate-500">
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-purple-600"></span>Mastery</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-600"></span>Secure</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-gs-600"></span>Expected</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-600"></span>Working T.</span>
+              </div>
+            </div>
+            <div id="analytics-scatter" class="w-full overflow-x-auto"></div>
+          </div>
+
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-paper-200 p-4 space-y-3 flex flex-col justify-between">
+            <div>
+              <h4 class="font-display text-sm font-semibold text-slate-900">Perfil medio por destreza</h4>
+              <p class="text-[11px] text-slate-500 mt-0.5">Promedio de la clase (/10) para identificar qué reforzar en grupo.</p>
+            </div>
+            <div id="analytics-skills" class="space-y-2.5 my-auto"></div>
+            <div id="analytics-insight" class="rounded-xl bg-paper-50 border border-paper-200 p-2.5 text-[11px] text-slate-600 leading-relaxed"></div>
+          </div>
+        </div>
+
+        <!-- Bottom: Full Class Comparative Bars -->
+        <div class="bg-white rounded-2xl border border-paper-200 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="font-display text-sm font-semibold text-slate-900">Comparativa individual de toda la clase</h4>
+              <p class="text-[11px] text-slate-500">Líneas guía en 50% (Expected), 70% (Secure) y 85% (Mastery).</p>
+            </div>
+            <div class="flex items-center gap-3 text-[11px] font-semibold">
+              <span class="inline-flex items-center gap-1.5 text-emerald-800"><span class="w-2.5 h-2 rounded-xs bg-gs-600 inline-block"></span>Lengua</span>
+              <span class="inline-flex items-center gap-1.5 text-indigo-800"><span class="w-2.5 h-2 rounded-xs bg-indigo-500 inline-block"></span>Sociales</span>
+            </div>
+          </div>
+          <div id="analytics-bars" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cloud Sync & Local Storage Modal -->
+  <div id="modal-cloud" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden border border-paper-200">
+      <div class="px-5 py-4 border-b border-paper-200 flex items-center justify-between">
+        <div>
+          <h3 class="font-display text-lg font-semibold text-slate-900">Almacenamiento local y Firebase</h3>
+          <p class="text-xs text-slate-500">Colección aislada <code>reports_app/{userId}</code> · Respaldo local inmediato.</p>
+        </div>
+        <button data-close-modal="modal-cloud" type="button" class="text-slate-400 hover:text-slate-600 p-1.5 cursor-pointer">✕</button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-5 space-y-4">
+        <div id="cloud-status-banner" class="p-3 rounded-xl border border-gs-200 bg-gs-50 text-xs text-gs-900 leading-relaxed"></div>
+        <div class="p-3 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-900 leading-relaxed">
+          <strong>Privacidad RGPD (LO 3/2018):</strong> utiliza la nube personal solo con nombres de pila o códigos pseudonimizados, y reserva los datos completos para la plataforma oficial del centro. La clave API de Gemini se sincroniza aparte únicamente en <code>_privateAi</code>.
+        </div>
+        <div id="cloud-auth-controls" class="flex flex-wrap gap-2"></div>
+        <details id="firebase-config-details" class="pt-1">
+          <summary class="cursor-pointer text-xs font-bold text-slate-700 hover:text-gs-700">Configuración de proyecto Firebase personalizada (solo titular)</summary>
+          <div class="mt-2 space-y-2">
+            <label for="firebase-config-input" class="block text-[11px] font-semibold text-slate-600">Pega tu objeto JSON de <code>firebaseConfig</code> (o déjalo vacío para usar <code>shared/firebase.js</code>):</label>
+            <textarea id="firebase-config-input" rows="5" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full rounded-xl border border-paper-300 bg-paper-50 focus:bg-white p-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-gs-500/30"></textarea>
+            <p class="text-[11px] text-slate-500">Guardado localmente en <code>reports_config</code>. Si no inicias sesión, la app funciona 100 % en modo local aislado.</p>
+            <div class="flex flex-wrap gap-2">
+              <button id="btn-save-firebase-config" type="button" class="px-3 py-1.5 rounded-lg bg-gs-700 hover:bg-gs-800 text-white text-xs font-semibold cursor-pointer">Guardar config Firebase</button>
+              <button id="btn-clear-firebase-config" type="button" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold cursor-pointer">Quitar config</button>
+            </div>
+          </div>
+        </details>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button data-close-modal="modal-cloud" type="button" class="px-4 py-1.5 rounded-lg border border-paper-300 bg-white hover:bg-paper-100 text-xs font-semibold text-slate-700 cursor-pointer">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Single Student Modal -->
+  <div id="modal-add-student" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900">Añadir alumno (<span id="add-modal-course">Y7</span>)</h3>
+        <button data-close-modal="modal-add-student" type="button" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">✕</button>
+      </div>
+      <form id="form-add-student" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Nombre del alumno</label>
+          <input id="new-student-name" type="text" required placeholder="Ej.: Alumno/a de ejemplo" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gs-500/30 focus:border-gs-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Pronombres</label>
+            <select id="new-student-pronouns" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
+              <option value="She/her">Ella (She/her)</option>
+              <option value="He/him">Él (He/him)</option>
+              <option value="They/them">Neutro</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Perfil</label>
+            <select id="new-student-profile" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
+              <option value="Standard">Standard</option>
+              <option value="Individualized">Individualized</option>
+              <option value="ILP / SEN">ILP / SEN</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button data-close-modal="modal-add-student" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-gs-600 hover:bg-gs-700 text-white text-xs font-semibold cursor-pointer">Añadir alumno</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add New Spanish Course Tab Modal -->
+  <div id="modal-add-course" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900">Añadir nueva pestaña de curso</h3>
+        <button data-close-modal="modal-add-course" type="button" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">✕</button>
+      </div>
+      <form id="form-add-course" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Nombre del grupo</label>
+          <input id="new-course-name" type="text" required placeholder="Ej.: Year 2 B, Year 6 B, Year 5..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gs-500/30 focus:border-gs-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Etapa / Nivel curricular</label>
+          <select id="new-course-stage" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
+            <option value="Y2">Primer ciclo Primaria (Y2–Y3)</option>
+            <option value="Y6" selected>Segundo/Tercer ciclo Primaria (Y4–Y6)</option>
+            <option value="Y7">KS3 Secundaria (Y7–Y9)</option>
+          </select>
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+          <input id="new-course-tutor-mode" type="checkbox" class="rounded border-slate-300 text-gs-600 focus:ring-gs-500" />
+          <span>Activar también <strong>Modo Tutor</strong> (Comentario de Tutor + hábitos + asistencia)</span>
+        </label>
+        <div class="flex justify-end gap-2 pt-1">
+          <button data-close-modal="modal-add-course" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-gs-600 hover:bg-gs-700 text-white text-xs font-semibold cursor-pointer">Crear pestaña</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bulk Add Students / Paste Spanish Tracker Modal -->
+  <div id="modal-bulk-add" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900">Importar lista o filas del Spanish Tracker (<span id="bulk-modal-course">Y2</span>)</h3>
+        <button data-close-modal="modal-bulk-add" type="button" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">✕</button>
+      </div>
+      <form id="form-bulk-add" class="p-5 space-y-3">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          <strong>Opción 1 (recomendada):</strong> selecciona las filas de alumnos directamente en tu Google Sheet <em>Spanish Tracker</em> (<strong>Lengua</strong> o <strong>Sociales</strong>, desde el nº o nombre hasta la columna Total), pulsa <code>Ctrl+C</code> y pégalas aquí. Se cargan todos los nombres y notas al instante sin usar IA.<br/>
+          <strong>Opción 2:</strong> pega solo nombres (uno por línea, con <code>, ella</code> o <code>, el</code> opcional).
+        </p>
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <label for="bulk-tracker-type" class="font-semibold text-slate-600">Tipo de tabla pegada:</label>
+          <select id="bulk-tracker-type" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none">
+            <option value="auto">Auto-detectar (Lengua o Sociales)</option>
+            <option value="lengua">Spanish (Lengua)</option>
+            <option value="sociales">Spanish (Sociales)</option>
+          </select>
+        </div>
+        <textarea id="bulk-names-input" rows="8" placeholder="Pega aquí las filas copiadas de Google Sheets (Lengua o Sociales) o una lista de nombres..." class="w-full rounded-xl border border-slate-200 p-3 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-gs-500/30 focus:border-gs-500"></textarea>
+        <div class="flex justify-end gap-2 pt-1">
+          <button data-close-modal="modal-bulk-add" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-gs-600 hover:bg-gs-700 text-white text-xs font-semibold cursor-pointer">Importar alumnos y notas</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="modal-confirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <h3 id="confirm-title" class="font-bold text-slate-900 text-base">Confirmar acción</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 leading-relaxed"></p>
+      <div class="flex justify-end gap-2">
+        <button id="confirm-cancel" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Cancelar</button>
+        <button id="confirm-ok" type="button" class="px-4 py-2 rounded-xl bg-gs-600 hover:bg-gs-700 text-white text-xs font-semibold cursor-pointer">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== APPLICATION MODULE ==================== -->
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

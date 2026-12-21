@@ -90,13 +90,14 @@
       </div>
       <div class="obs-bar">
         <div class="obs-top-row">
-          <label class="obs-title" for="studentObs">Observaciones formativas y feedback para el cuaderno (autoguardado inmediato)</label>
+          <label class="obs-title" for="studentObs">Observaciones formativas y feedback para el cuaderno <span class="no-print">(autoguardado inmediato)</span></label>
           <label class="adapt-toggle" title="Marca esta casilla si se aplican medidas de acceso o adaptación según los arts. 14–16 del Decreto 61/2022. En la copia impresa aparece una nota neutra sin etiquetas ni diagnósticos.">
             <input type="checkbox" id="studentAdaptCheck">
             <span>Medidas de acceso / adaptación (Arts. 14–16)</span>
           </label>
         </div>
         <textarea id="studentObs" placeholder="Ej.: Buena secuencia Fecha → OA y claridad en las respuestas. Próximo objetivo: revisar mayúsculas tras punto y aprovechar mejor las páginas..."></textarea>
+        <div class="print-only-obs" id="printObs" aria-hidden="true"></div>
       </div>
       <div class="print-only-footer" id="printFooter"></div>
     </section>

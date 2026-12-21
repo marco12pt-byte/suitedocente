@@ -952,6 +952,7 @@ function renderStudentControls() {
     cntEl.textContent = `0 / ${course.criteria.length} criterios`;
     obsEl.value = '';
     obsEl.disabled = true;
+    syncPrintObs('');
     adaptChk.checked = false;
     adaptChk.disabled = true;
     adaptBadge.classList.remove('visible');
@@ -964,9 +965,21 @@ function renderStudentControls() {
     cntEl.textContent = `${res.answered} / ${res.total} criterios`;
     obsEl.disabled = false;
     if (obsEl.value !== activeSt.obs) obsEl.value = activeSt.obs || '';
+    syncPrintObs(activeSt.obs || '');
     adaptChk.disabled = false;
     adaptChk.checked = Boolean(activeSt.adaptedAccess);
     adaptBadge.classList.toggle('visible', Boolean(activeSt.adaptedAccess));
+  }
+}
+
+function syncPrintObs(text) {
+  const el = document.getElementById('printObs');
+  if (!el) return;
+  const cleaned = String(text || '').trim();
+  if (cleaned) {
+    el.innerHTML = `<div class="print-obs-text">${escapeHtml(cleaned)}</div>`;
+  } else {
+    el.innerHTML = '<div class="print-obs-lines"><div class="print-obs-line"></div><div class="print-obs-line"></div></div>';
   }
 }
 
@@ -1005,14 +1018,28 @@ function renderRubricTable() {
   const revDate = activeSt && activeSt.updatedAt
     ? formatShortDate(activeSt.updatedAt)
     : new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const gradeText = res.score !== null
+    ? `${res.score.toFixed(2).replace('.', ',')} / 10 — ${band.label}`
+    : 'Sin evaluar';
   const adaptLine = activeSt && activeSt.adaptedAccess
-    ? ' · Evaluación aplicada con medidas de atención a la diversidad y acceso (Arts. 14–16, Decreto 61/2022).'
+    ? '<p class="print-header-adapt">Evaluación aplicada con medidas de atención a la diversidad y acceso (Arts. 14–16, Decreto 61/2022).</p>'
     : '';
 
+  table.classList.toggle('rubric-unevaluated', res.score === null);
+  syncPrintObs(activeSt ? activeSt.obs || '' : '');
+
   document.getElementById('printHeader').innerHTML = `
-    <h2>Rúbrica de Evaluación del Cuaderno · ${escapeHtml(course.name)}</h2>
-    <p><strong>Marco normativo:</strong> Decreto 61/2022, de 13 de julio (BOCM n.º 169), Comunidad de Madrid · Área: ${escapeHtml(subjLabel)} · Escala: ${lvlCount} niveles</p>
-    <p>${activeSt ? `<strong>Alumnado:</strong> ${escapeHtml(activeSt.name)} · <strong>Fecha de revisión:</strong> ${revDate} · <strong>Valoración de cuaderno:</strong> ${res.score !== null ? `${res.score.toFixed(2).replace('.', ',')} / 10 — ${band.label}` : 'Sin evaluar'}${adaptLine}` : `<strong>Fecha:</strong> ${revDate}`}</p>
+    <div class="print-header-left">
+      <h2>Rúbrica de Evaluación del Cuaderno</h2>
+      <p class="print-header-course"><strong>${escapeHtml(course.name)}</strong> · ${escapeHtml(subjLabel)} · Escala de ${lvlCount} niveles</p>
+      <p class="print-header-norm">Marco normativo: Decreto 61/2022, de 13 de julio (BOCM n.º 169), Comunidad de Madrid</p>
+      ${adaptLine}
+    </div>
+    <div class="print-header-box">
+      <div><span class="print-meta-label">Alumnado:</span> <span>${activeSt ? escapeHtml(activeSt.name) : '—'}</span></div>
+      <div><span class="print-meta-label">Fecha:</span> <span>${revDate}</span></div>
+      <div class="print-meta-grade"><span class="print-meta-label">Valoración:</span> <strong>${escapeHtml(gradeText)}</strong></div>
+    </div>
   `;
   document.getElementById('printFooter').innerHTML = `
     Instrumento de evaluación continua, objetiva y formativa del bloque de cuaderno (Arts. 19.1, 19.4 y 19.8 del Decreto 61/2022). Forma parte del conjunto de instrumentos variados del área y no constituye por sí solo la calificación global. Documento individual de uso educativo y confidencial para la familia (Arts. 20.5 y 26; LO 3/2018).
@@ -1038,7 +1065,7 @@ function renderRubricTable() {
       const td = document.createElement('td');
       const colorCls = selectedLvl === lvl ? ` ${getLevelColorClass(lvl, lvlCount)}` : '';
       td.className = 'level-cell' + (!activeSt ? ' disabled' : '') + colorCls;
-      td.innerHTML = `<span class="level-print-tag">✓ SELECCIONADO</span><span class="level-check" aria-hidden="true">✓</span><div>${escapeHtml(crit.levels[lvl - 1] || '')}</div>`;
+      td.innerHTML = `<span class="level-print-tag" aria-hidden="true">✓</span><span class="level-print-unmarked" aria-hidden="true">☐</span><span class="level-check" aria-hidden="true">✓</span><div class="level-desc">${escapeHtml(crit.levels[lvl - 1] || '')}</div>`;
       td.addEventListener('click', () => {
         if (!activeSt) {
           showToast('Añade o selecciona primero un alumno para evaluar.', 'warn');
@@ -1950,11 +1977,19 @@ function printRubric(cleanTemplateMode = false) {
   }).join(' · ');
 
   if (cleanTemplateMode) {
+    const subjLabel = getCourseSubject(course) === 'sociales' ? 'Ciencias Sociales' : 'Lengua Castellana y Literatura';
     document.body.classList.add('print-clean-template');
     document.getElementById('printHeader').innerHTML = `
-      <h2>Plantilla Limpia de Rúbrica · ${escapeHtml(course.name)}</h2>
-      <p><strong>Marco normativo:</strong> Decreto 61/2022, de 13 de julio (BOCM n.º 169), Comunidad de Madrid</p>
-      <p><strong>Escala:</strong> ${scaleTxt}</p>
+      <div class="print-header-left">
+        <h2>Plantilla Limpia de Rúbrica</h2>
+        <p class="print-header-course"><strong>${escapeHtml(course.name)}</strong> · ${escapeHtml(subjLabel)} · Escala de ${lvlCount} niveles</p>
+        <p class="print-header-norm">Marco normativo: Decreto 61/2022, de 13 de julio (BOCM n.º 169), Comunidad de Madrid · ${escapeHtml(scaleTxt)}</p>
+      </div>
+      <div class="print-header-box">
+        <div><span class="print-meta-label">Alumnado:</span> <span class="print-meta-blank"></span></div>
+        <div><span class="print-meta-label">Fecha:</span> <span class="print-meta-blank"></span></div>
+        <div class="print-meta-grade"><span class="print-meta-label">Valoración:</span> <span class="print-meta-blank"></span></div>
+      </div>
     `;
   } else {
     document.body.classList.remove('print-clean-template');
@@ -2456,6 +2491,7 @@ function bindEvents() {
     const st = course.students.find(s => s.id === activeStudentId);
     if (!st) return;
     st.obs = e.target.value;
+    syncPrintObs(st.obs);
     st.updatedAt = new Date().toISOString();
     persistState();
   });

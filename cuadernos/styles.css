@@ -210,7 +210,7 @@ table.rubric-table.levels-5 { min-width: 980px; }
   display: none; position: absolute; top: 5px; right: 6px;
   font-size: 0.74rem; font-weight: 800;
 }
-.level-print-tag { display: none; }
+.level-print-tag, .level-print-unmarked { display: none; }
 .level-cell[class*="selected-"] .level-check { display: inline; }
 
 .obs-bar {
@@ -362,7 +362,7 @@ table.results-table { width: 100%; border-collapse: collapse; font-size: 0.8rem;
 @keyframes fadeInUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
 /* Print-only blocks (hidden on screen) */
-.print-only-header, .print-only-footer { display: none; }
+.print-only-header, .print-only-footer, .print-only-obs { display: none; }
 
 @media (max-width: 1024px) {
   .charts-grid { grid-template-columns: 1fr; }
@@ -374,49 +374,272 @@ table.results-table { width: 100%; border-collapse: collapse; font-size: 0.8rem;
   .student-select { max-width: none; width: 100%; }
 }
 
-/* High-Contrast B&W A4 Print / PDF (Family & Institutional Compliance) */
+/* High-Contrast B&W A4 Print / PDF (Official Individual Rubric Sheet) */
 @media print {
-  @page { size: A4 landscape; margin: 10mm; }
-  body { background: #fff !important; color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .topbar, .tabs-bar, .student-strip, .export-strip, .charts-grid, .results-card, .modal-backdrop, .toast-container, .no-print, .adapt-toggle { display: none !important; }
-  .container { max-width: none; padding: 0; gap: 6px; }
-  .card { border: none; box-shadow: none; }
-  .card-header { display: none; }
-  .table-wrap { max-height: none; overflow: visible; }
+  @page { size: A4 landscape; margin: 9mm 11mm; }
+  html, body {
+    width: 100%;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .topbar, .tabs-bar, .student-strip, .export-strip, .charts-grid, .results-card, .modal-backdrop, .toast-container, .no-print, .adapt-toggle, .card-header, .level-check, .obs-bar textarea {
+    display: none !important;
+  }
+  .container { display: block; width: 100%; max-width: 100%; padding: 0; margin: 0; box-sizing: border-box; }
+  .card {
+    width: 100%;
+    max-width: 100%;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  .table-wrap { width: 100%; max-height: none; overflow: visible !important; }
+
+  /* Two-zone official header (~85% scale for 100% browser print fit) */
   .print-only-header {
-    display: block; margin-bottom: 8px; border-bottom: 2px solid #000; padding-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: stretch;
+    gap: 8pt;
+    margin-bottom: 4.5pt;
+    padding-bottom: 4pt;
+    border-bottom: 1.2pt solid #000;
+    box-sizing: border-box;
+    width: 100%;
   }
-  .print-only-header h2 { margin: 0; font-size: 13pt; color: #000; }
-  .print-only-header p { margin: 3px 0 0; font-size: 8.5pt; color: #000; }
-  .print-only-footer {
-    display: block; margin-top: 8px; padding-top: 5px; border-top: 1px solid #000;
-    font-size: 7.5pt; color: #000; line-height: 1.35;
+  .print-header-left { flex: 1; min-width: 0; }
+  .print-only-header h2 {
+    margin: 0;
+    font-size: 10.5pt;
+    line-height: 1.15;
+    font-weight: 800;
+    color: #000;
   }
-  table.rubric-table, table.rubric-table.levels-5 { min-width: 0; width: 100%; font-size: 7.8pt; border: 1.5px solid #000; }
+  .print-header-course { margin: 1.5pt 0 0; font-size: 7.4pt; line-height: 1.2; color: #000; }
+  .print-header-norm { margin: 1pt 0 0; font-size: 6.5pt; line-height: 1.2; color: #333; }
+  .print-header-adapt { margin: 1.5pt 0 0; font-size: 6.4pt; line-height: 1.2; font-style: italic; color: #222; }
+  .print-header-box {
+    flex: 0 0 auto;
+    min-width: 170pt;
+    max-width: 225pt;
+    border: 0.9pt solid #000;
+    padding: 3pt 6pt;
+    font-size: 6.8pt;
+    line-height: 1.25;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1pt;
+    background: #fff !important;
+    box-sizing: border-box;
+  }
+  .print-header-box > div { display: flex; align-items: baseline; gap: 3pt; }
+  .print-meta-label { font-weight: 700; color: #000; }
+  .print-meta-grade {
+    margin-top: 1pt;
+    padding-top: 1.5pt;
+    border-top: 0.5pt solid #888;
+    font-size: 7.1pt;
+  }
+  .print-meta-blank {
+    flex: 1;
+    min-width: 75pt;
+    border-bottom: 0.6pt solid #666;
+    height: 8pt;
+  }
+
+  /* Rubric table */
+  table.rubric-table, table.rubric-table.levels-5 {
+    table-layout: fixed;
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 0 !important;
+    border: 1pt solid #000;
+  }
+  .rubric-table thead th.col-crit { width: 21%; }
+  .rubric-table thead th.col-lvl { width: 19.75%; }
+  .rubric-table.levels-5 thead th.col-crit { width: 21%; }
+  .rubric-table.levels-5 thead th.col-lvl { width: 15.8%; }
   .rubric-table thead th {
-    position: static; background: #e5e7eb !important; color: #000 !important;
-    border: 1px solid #000 !important; padding: 6px 6px;
+    position: static;
+    background: #ececec !important;
+    color: #000 !important;
+    border: 0.6pt solid #555 !important;
+    border-bottom: 1pt solid #000 !important;
+    padding: 3.5pt 4pt;
+    font-size: 7pt;
+    font-weight: 700;
+    line-height: 1.15;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .lvl-pts {
+    display: block;
+    font-size: 6.2pt;
+    font-weight: 600;
+    color: #222 !important;
+    opacity: 1;
+    margin-top: 0.5pt;
+  }
+  .rubric-table tbody tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
   .rubric-table tbody td {
-    border: 1px solid #000 !important; color: #000 !important; background: #fff !important;
-    page-break-inside: avoid; padding: 5px 6px;
-  }
-  .pill-ce, .pill-wt { background: #fff !important; color: #000 !important; border: 1px solid #000 !important; }
-  .level-cell[class*="selected-"] {
-    background: #e5e7eb !important;
+    border: 0.6pt solid #555 !important;
     color: #000 !important;
-    font-weight: 700 !important;
-    box-shadow: inset 0 0 0 2.5px #000 !important;
+    background: #fff !important;
+    padding: 3.5pt 4.5pt;
+    font-size: 7pt;
+    line-height: 1.2;
+    vertical-align: top;
   }
-  .level-check { display: none !important; }
+  .rubric-table.levels-5 tbody td {
+    padding: 3pt 3.8pt;
+    font-size: 6.5pt;
+    line-height: 1.18;
+  }
+  .crit-cell { background: #fafafa !important; }
+  .crit-title {
+    font-weight: 700;
+    color: #000 !important;
+    font-size: 7pt;
+    line-height: 1.18;
+    margin-bottom: 2pt;
+  }
+  .crit-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.5pt 4pt;
+    margin-top: 1.5pt;
+  }
+  .pill-ce {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    color: #333 !important;
+    font-size: 6.1pt;
+    font-weight: 600;
+    border-radius: 0;
+  }
+  .pill-wt {
+    background: #ececec !important;
+    border: 0.5pt solid #555 !important;
+    padding: 0.5pt 3pt;
+    color: #000 !important;
+    font-size: 6pt;
+    font-weight: 700;
+    border-radius: 2pt;
+  }
+
+  /* Selected level & blank checkbox */
+  .level-cell { position: relative; }
+  .level-cell[class*="selected-"] {
+    background: #e2e2e2 !important;
+    color: #000 !important;
+    font-weight: 600 !important;
+    box-shadow: inset 0 0 0 1.5pt #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
   .level-cell[class*="selected-"] .level-print-tag {
-    display: inline-block; margin-bottom: 3px; padding: 1px 4px;
-    border: 1px solid #000; background: #000; color: #fff; font-size: 6.8pt; font-weight: 800;
+    display: inline-block;
+    position: absolute;
+    top: 2.5pt;
+    right: 3pt;
+    width: 10pt;
+    height: 10pt;
+    line-height: 9pt;
+    text-align: center;
+    border: 0.8pt solid #000;
+    background: #fff !important;
+    color: #000 !important;
+    font-size: 7.5pt;
+    font-weight: 900;
   }
-  .obs-bar { border: 1px solid #000; background: #fff; margin-top: 6px; padding: 6px 8px; }
-  .obs-bar label.obs-title { color: #000; font-size: 8pt; }
-  .obs-bar textarea { border: none; min-height: 30px; padding: 2px 0; color: #000; font-size: 8.2pt; resize: none; }
-  body.print-clean-template .level-cell { background: #fff !important; box-shadow: none !important; color: #000 !important; font-weight: 400 !important; }
+  .level-cell[class*="selected-"] .level-desc { padding-right: 13pt; }
+  table.rubric-unevaluated .level-print-unmarked,
+  body.print-clean-template .level-print-unmarked {
+    display: inline-block;
+    position: absolute;
+    top: 2.5pt;
+    right: 3pt;
+    font-size: 8pt;
+    line-height: 1;
+    color: #444 !important;
+  }
+  table.rubric-unevaluated .level-desc,
+  body.print-clean-template .level-desc { padding-right: 12pt; }
+
+  body.print-clean-template .level-cell {
+    background: #fff !important;
+    box-shadow: none !important;
+    color: #000 !important;
+    font-weight: 400 !important;
+  }
   body.print-clean-template .level-print-tag,
   body.print-clean-template .obs-bar { display: none !important; }
+
+  /* Observations box (never clipped, never placeholder) */
+  .obs-bar {
+    border: 0.8pt solid #000;
+    background: #fff !important;
+    margin-top: 4.5pt;
+    padding: 3.5pt 6pt;
+    gap: 2pt;
+    box-sizing: border-box;
+    width: 100%;
+  }
+  .obs-top-row { break-after: avoid; page-break-after: avoid; }
+  .obs-bar label.obs-title {
+    color: #000 !important;
+    font-size: 6.9pt;
+    font-weight: 700;
+  }
+  .print-only-obs {
+    display: block !important;
+    color: #000 !important;
+    font-size: 7pt;
+    line-height: 1.24;
+  }
+  .print-obs-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+  .print-obs-lines {
+    display: flex;
+    flex-direction: column;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .print-obs-line {
+    height: 13pt;
+    border-bottom: 0.6pt solid #666;
+  }
+
+  /* Legal footer in normal document flow (safe side padding) */
+  .print-only-footer {
+    display: block !important;
+    position: static !important;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 4.5pt 0 0;
+    padding: 3pt 4pt 0;
+    border-top: 0.5pt solid #888;
+    font-size: 6.2pt;
+    line-height: 1.25;
+    color: #333 !important;
+    text-align: center;
+    overflow-wrap: break-word;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }

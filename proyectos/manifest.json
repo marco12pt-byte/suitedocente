@@ -1,0 +1,21 @@
+{
+  "name": "Proyectos Studio · Sociales y Trabajo Cooperativo EP",
+  "short_name": "Proyectos",
+  "description": "Evaluación de Ciencias Sociales, proyectos y trabajo cooperativo para 1º a 6º de Educación Primaria (Decreto 61/2022, Comunidad de Madrid) con doble nota, dianas imprimibles y Copiloto IA.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f8fb",
+  "theme_color": "#0284c7",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

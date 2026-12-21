@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Proyectos Studio Sociales y Trabajo Cooperativo">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0369a1"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="44" fill="url(#bg)"/>
+  <!-- Globe / Sociales motif -->
+  <circle cx="88" cy="84" r="46" fill="#ffffff" fill-opacity="0.96"/>
+  <ellipse cx="88" cy="84" rx="22" ry="44" fill="none" stroke="#0284c7" stroke-width="4" stroke-opacity="0.65"/>
+  <line x1="44" y1="84" x2="132" y2="84" stroke="#0284c7" stroke-width="4" stroke-opacity="0.65"/>
+  <path d="M52 63c11 6 23 9 36 9s25-3 36-9" fill="none" stroke="#0284c7" stroke-width="3.5" stroke-opacity="0.5"/>
+  <path d="M52 105c11-6 23-9 36-9s25 3 36 9" fill="none" stroke="#0284c7" stroke-width="3.5" stroke-opacity="0.5"/>
+  <!-- Cooperative team nodes badge -->
+  <rect x="30" y="122" width="76" height="40" rx="20" fill="#075985" stroke="#ffffff" stroke-width="3"/>
+  <line x1="49" y1="145" x2="68" y2="136" stroke="#bae6fd" stroke-width="3" stroke-linecap="round"/>
+  <line x1="68" y1="136" x2="87" y2="145" stroke="#bae6fd" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="49" cy="145" r="7" fill="#38bdf8" stroke="#ffffff" stroke-width="2"/>
+  <circle cx="68" cy="136" r="8" fill="#fde68a" stroke="#ffffff" stroke-width="2"/>
+  <circle cx="87" cy="145" r="7" fill="#34d399" stroke="#ffffff" stroke-width="2"/>
+  <!-- AI Sparkle badge -->
+  <circle cx="144" cy="138" r="24" fill="#0c4a6e" stroke="#ffffff" stroke-width="3"/>
+  <path d="M144 123l3.6 10.4L158 137l-10.4 3.6L144 151l-3.6-10.4L130 137l10.4-3.6z" fill="url(#spark)"/>
+</svg>

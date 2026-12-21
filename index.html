@@ -103,7 +103,11 @@
     }
 
     .grid > .card:nth-last-child(2):nth-child(3n + 1),
-    .grid > .card:nth-last-child(1):nth-child(3n + 2) {
+    .grid > .card:nth-last-child(1):nth-child(3n + 2),
+    .grid > .card:nth-last-child(4):nth-child(3n + 1),
+    .grid > .card:nth-last-child(3):nth-child(3n + 2),
+    .grid > .card:nth-last-child(2):nth-child(3n + 3),
+    .grid > .card:nth-last-child(1):nth-child(3n + 1) {
       grid-column: span 3;
     }
 
@@ -266,7 +270,11 @@
 
       .grid > .card,
       .grid > .card:nth-last-child(2):nth-child(3n + 1),
-      .grid > .card:nth-last-child(1):nth-child(3n + 2) {
+      .grid > .card:nth-last-child(1):nth-child(3n + 2),
+      .grid > .card:nth-last-child(4):nth-child(3n + 1),
+      .grid > .card:nth-last-child(3):nth-child(3n + 2),
+      .grid > .card:nth-last-child(2):nth-child(3n + 3),
+      .grid > .card:nth-last-child(1):nth-child(3n + 1) {
         grid-column: auto;
       }
 
@@ -287,6 +295,10 @@
       .grid > .card,
       .grid > .card:nth-last-child(2):nth-child(3n + 1),
       .grid > .card:nth-last-child(1):nth-child(3n + 2),
+      .grid > .card:nth-last-child(4):nth-child(3n + 1),
+      .grid > .card:nth-last-child(3):nth-child(3n + 2),
+      .grid > .card:nth-last-child(2):nth-child(3n + 3),
+      .grid > .card:nth-last-child(1):nth-child(3n + 1),
       .grid > .card:last-child:nth-child(odd) {
         grid-column: auto;
       }
@@ -428,6 +440,26 @@
             <span class="chip">Apunte &lt;5 s</span>
             <span class="chip">Bloque ILP / Reports</span>
             <span class="chip">Tutorías A4</span>
+          </div>
+          <span class="card-action">Abrir aplicación <span aria-hidden="true">&rarr;</span></span>
+        </a>
+
+        <a class="card" href="./proyectos/">
+          <div class="card-top">
+            <div class="icon-box" style="background:#f0f9ff; border-color:#bae6fd;">
+              <img src="./proyectos/icon.svg" alt="Icono de Proyectos y Sociales" width="52" height="52">
+            </div>
+            <span class="badge badge-active">Activa</span>
+          </div>
+          <h2>Proyectos y Sociales</h2>
+          <p>
+            Evaluación de Ciencias Sociales, proyectos y trabajo cooperativo (1º–6º EP, Decreto 61/2022) con doble nota, dianas A4 B/N, resumen para Reports y Copiloto IA.
+          </p>
+          <div class="card-meta" aria-label="Características principales">
+            <span class="chip">1º–6º EP</span>
+            <span class="chip">Doble nota</span>
+            <span class="chip">Sociales / Reports</span>
+            <span class="chip">Copiloto IA</span>
           </div>
           <span class="card-action">Abrir aplicación <span aria-hidden="true">&rarr;</span></span>
         </a>

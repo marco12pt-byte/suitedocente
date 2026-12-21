@@ -1,0 +1,280 @@
+/* =====================================================================
+   Proyectos Studio · Sociales y Trabajo Cooperativo EP (SuiteDocente)
+   Estilos complementarios a Tailwind CDN (claro / oscuro / impresión A4)
+   ===================================================================== */
+
+:root {
+  --bg-page: #f6f8fb;
+  --text-main: #0f172a;
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-thumb-hover: #94a3b8;
+  --accent: #0284c7;
+}
+
+html.dark {
+  color-scheme: dark;
+  --bg-page: #09090b;
+  --text-main: #f4f4f5;
+  --scrollbar-thumb: #3f3f46;
+  --scrollbar-thumb-hover: #52525b;
+}
+
+html,
+body {
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Scrollbars discretos */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+/* Grid adaptable para niveles de rúbrica (4 o 5 niveles) */
+.criteria-levels-grid {
+  display: grid;
+  gap: 0.625rem;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+/* Botones táctiles de nivel */
+.level-btn {
+  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.level-btn:active {
+  transform: scale(0.99);
+}
+
+/* Animaciones */
+@keyframes slideInRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+.drawer-panel {
+  animation: slideInRight 0.2s ease-out;
+}
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.toast-enter {
+  animation: fadeInUp 0.18s ease-out;
+}
+
+/* Contenedores Chart.js */
+.chart-box {
+  position: relative;
+  width: 100%;
+  height: 17.5rem;
+}
+
+.chart-box-sm {
+  position: relative;
+  width: 100%;
+  height: 16rem;
+}
+
+/* Details sin flecha por defecto */
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details > summary {
+  list-style: none;
+}
+
+/* Range slider ponderación */
+input[type="range"].weight-slider {
+  accent-color: var(--accent);
+}
+
+/* Foco accesible */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid rgba(2, 132, 199, 0.55);
+  outline-offset: 1px;
+}
+
+/* Vista previa hojas cooperativas A4 B/N */
+.coop-preview-page {
+  background: #ffffff;
+  color: #000000;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 16px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+}
+
+.coop-sheet {
+  background: #ffffff;
+  color: #000000;
+  border: 1.5px solid #111111;
+  padding: 14px;
+  font-family: Calibri, system-ui, -apple-system, Arial, sans-serif;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.coop-sheet-half {
+  background: #ffffff;
+  color: #000000;
+  border: 1.25px solid #111111;
+  padding: 10px 12px;
+  font-family: Calibri, system-ui, -apple-system, Arial, sans-serif;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.coop-cut-divider {
+  border-top: 1.5px dashed #444444;
+  margin: 12px 0;
+  position: relative;
+  text-align: center;
+  line-height: 0;
+}
+
+.coop-cut-divider span {
+  background: #ffffff;
+  padding: 0 8px;
+  font-size: 10px;
+  color: #333333;
+  font-weight: 700;
+}
+
+.coop-diana-svg {
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+.coop-diana-svg-sm {
+  width: 100%;
+  max-width: 185px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+.coop-checklist-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.coop-checklist-table th,
+.coop-checklist-table td {
+  border: 1px solid #111111;
+  padding: 4px 6px;
+  vertical-align: middle;
+}
+
+.coop-checklist-table th {
+  background: #efefef;
+  font-weight: 800;
+  text-align: center;
+}
+
+.coop-check-box {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid #111111;
+  background: #ffffff;
+  vertical-align: middle;
+}
+
+.coop-line {
+  border-bottom: 1px solid #555555;
+  height: 16px;
+}
+
+/* Impresión A4 B/N alto contraste */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  #sidebar,
+  #mobile-sidebar-overlay,
+  #topbar,
+  #floating-eval-bar,
+  #toast-container,
+  #ai-drawer,
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+
+  section,
+  .print-card,
+  .coop-preview-page,
+  .coop-sheet,
+  .coop-sheet-half {
+    box-shadow: none !important;
+    border-color: #000000 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .coop-preview-page {
+    border: none !important;
+    padding: 0 !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .coop-preview-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

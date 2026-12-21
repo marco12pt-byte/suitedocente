@@ -1,5 +1,6 @@
 
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
+import { openCutoutModal } from '../shared/recortables.js';
 
 // =====================================================================
 // 1. CONSTANTES DE AISLAMIENTO, ESQUEMA, ESCALAS Y CONFIGURACIÓN FIREBASE
@@ -1802,6 +1803,65 @@ function buildDocsHtml(course) {
     </body></html>`;
 }
 
+function shortenCriterionLabel(title) {
+  const cleaned = String(title || '')
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return 'Criterio';
+  return cleaned.length > 36 ? `${cleaned.slice(0, 35).trim()}…` : cleaned;
+}
+
+function openCuadernosCutouts() {
+  const course = getActiveCourse();
+  if (!course || !course.students.length) {
+    showToast('No hay alumnado en este curso para generar recortables.', 'warn');
+    return;
+  }
+  const lvlCount = getCourseLevelCount(course);
+  const subjLabel = getCourseSubject(course) === 'sociales' ? 'Ciencias Sociales' : 'Lengua Castellana y Literatura';
+
+  const mapped = course.students.map(st => {
+    const res = computeStudentScore(st, course.criteria, lvlCount);
+    const band = getQualitativeBand(res.score);
+    const criteriaItems = course.criteria.map(c => {
+      const raw = st.scores[c.id];
+      if (!raw) return null;
+      return {
+        name: shortenCriterionLabel(c.title),
+        level: Math.min(raw, lvlCount),
+        maxLevel: lvlCount
+      };
+    }).filter(Boolean);
+    return {
+      id: st.id,
+      studentName: st.name,
+      taskTitle: subjLabel,
+      modalityLabel: '',
+      modalityKey: '',
+      dateStr: formatShortDate(st.updatedAt),
+      timestamp: st.updatedAt ? Date.parse(st.updatedAt) : 0,
+      scoreText: res.score !== null ? `${res.score.toFixed(2).replace('.', ',')}/10` : '',
+      gradeCode: res.score !== null ? band.short : '',
+      gradeLabel: res.score !== null ? band.label : 'Sin evaluar',
+      comment: st.obs || '',
+      criteriaItems,
+      hasScore: res.answered > 0
+    };
+  });
+
+  const withData = mapped.filter(it => it.hasScore || String(it.comment || '').trim());
+  openCutoutModal({
+    appTitle: 'Rúbricas de Cuadernos',
+    courseName: course.name,
+    subtitle: `${subjLabel} · Decreto 61/2022 (Comunidad de Madrid) · Escala de ${lvlCount} niveles`,
+    filePrefix: 'recortables_cuadernos',
+    supportsTaskFilter: false,
+    supportsModality: false,
+    items: withData.length ? withData : mapped
+  });
+}
+
 function exportDoc() {
   const course = getActiveCourse();
   const html = buildDocsHtml(course);
@@ -2557,6 +2617,7 @@ function bindEvents() {
   document.getElementById('btnExportXLSX').addEventListener('click', exportXLSX);
   document.getElementById('btnExportDoc').addEventListener('click', exportDoc);
   document.getElementById('btnCopyDocs').addEventListener('click', copyForDocs);
+  document.getElementById('btnExportCutouts').addEventListener('click', openCuadernosCutouts);
 
   document.getElementById('btnExportJSON').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });

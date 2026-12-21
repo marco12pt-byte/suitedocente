@@ -1,4 +1,5 @@
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
+import { openCutoutModal } from '../shared/recortables.js';
 
 // ============================================================================
 // CONSTANTES DE AISLAMIENTO POR SLUG ('expresion')
@@ -1756,7 +1757,9 @@ function renderStudentsView() {
 
   const csvBtn = $('btn-export-csv-course');
   const csvLbl = $('btn-export-csv-label');
+  const cutoutsBtn = $('btn-export-cutouts');
   if (csvBtn) csvBtn.disabled = totalInCourse === 0;
+  if (cutoutsBtn) cutoutsBtn.disabled = totalInCourse === 0;
   if (csvLbl) csvLbl.textContent = `Exportar Excel (${activeCourse.name})`;
 
   const csvAllBtn = $('btn-export-csv-all');
@@ -3618,6 +3621,53 @@ function bindEvents() {
 
   // Vista Alumnado
   $('students-search').addEventListener('input', (e) => { ui.searchTerm = e.target.value; renderStudentsView(); });
+  function openExpresionCutouts() {
+    const activeCourse = getActiveCourse();
+    const list = getCourseEvaluations(state.activeCourseId, 'all');
+    if (!list.length) {
+      showToast('No hay evaluaciones en este curso para generar recortables.', 'info');
+      return;
+    }
+    const items = list.map((ev) => {
+      const mod = ev.modality === 'escrita' ? 'escrita' : 'oral';
+      const off = getOfficialGrade(ev.totalGrade || 0);
+      const snap = (ev.rubricSnapshot && Array.isArray(ev.rubricSnapshot.criteria) && ev.rubricSnapshot) || activeCourse.rubrics[mod];
+      const maxLvl = (snap.levelLabels && snap.levelLabels.length) || 5;
+      const criteriaItems = snap.criteria
+        .map((c) => {
+          const val = ev.scores && ev.scores[c.id];
+          return val ? { name: c.name, level: val, maxLevel: maxLvl } : null;
+        })
+        .filter(Boolean);
+      return {
+        id: ev.id,
+        studentName: ev.studentName,
+        taskTitle: ev.taskTitle || '',
+        modalityLabel: MODALITY_META[mod].short,
+        modalityKey: mod,
+        dateStr: new Date(ev.date).toLocaleDateString('es-ES'),
+        timestamp: ev.date || 0,
+        scoreText: `${(ev.totalGrade || 0).toFixed(2).replace('.', ',')}/10`,
+        gradeCode: off.code,
+        gradeLabel: off.label,
+        comment: ev.teacherComment || '',
+        criteriaItems,
+        hasScore: true
+      };
+    });
+    openCutoutModal({
+      appTitle: 'Expresión Oral y Escrita',
+      courseName: activeCourse.name,
+      subtitle: `${activeCourse.cycle} · Decreto 61/2022 (Comunidad de Madrid)`,
+      filePrefix: 'recortables_expresion',
+      supportsTaskFilter: true,
+      supportsModality: true,
+      initialModality: ui.studentsFilter,
+      items
+    });
+  }
+
+  $('btn-export-cutouts').addEventListener('click', openExpresionCutouts);
   $('btn-export-csv-course').addEventListener('click', () => exportToCSV(false));
   $('btn-export-csv-all').addEventListener('click', () => exportToCSV(true));
   $('btn-export-json').addEventListener('click', exportBackupJson);

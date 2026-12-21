@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'expresion-';
-const CACHE_NAME = 'expresion-v1';
+const CACHE_NAME = 'expresion-v4';
 
 const ASSETS = [
   './',
@@ -8,7 +8,8 @@ const ASSETS = [
   './app.js',
   './manifest.json',
   './icon.svg',
-  '../shared/firebase.js'
+  '../shared/firebase.js',
+  '../shared/recortables.js'
 ];
 
 self.addEventListener('install', (event) => {

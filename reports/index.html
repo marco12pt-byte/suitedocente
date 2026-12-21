@@ -768,13 +768,18 @@
           </div>
           <input id="cfg-api-key" type="password" placeholder="AIza... (se guarda en privado y nunca se exporta en el JSON)" class="w-full rounded-lg border border-paper-300 bg-white px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-gs-500/30" />
           <div>
-            <label for="cfg-gemini-model" class="block text-[11px] font-semibold text-slate-600 mb-1">Modelo de Gemini</label>
-            <input id="cfg-gemini-model" type="text" list="gemini-model-options" placeholder="gemini-2.5-flash" class="w-full rounded-lg border border-paper-300 bg-white px-3 py-1.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-gs-500/30" />
-            <datalist id="gemini-model-options">
-              <option value="gemini-2.5-flash"></option>
-              <option value="gemini-2.5-pro"></option>
-              <option value="gemini-2.0-flash"></option>
-            </datalist>
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <label for="cfg-gemini-model" class="block text-[11px] font-semibold text-slate-600">Modelo Gemini</label>
+              <button id="btn-detect-models" type="button" class="text-[11px] font-semibold text-gs-700 hover:underline cursor-pointer">Detectar disponibles</button>
+            </div>
+            <select id="cfg-gemini-model" class="w-full rounded-lg border border-paper-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-gs-500/30 cursor-pointer">
+              <option value="gemini-3.8-flash">Gemini 3.8 Flash (Recomendado · Gratis)</option>
+              <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Más rápido · Gratis)</option>
+              <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
+              <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+              <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+            </select>
+            <p id="gemini-model-hint" class="text-[11px] text-slate-500 mt-1">Si tarda demasiado o alcanzas el límite por minuto, cambia a Flash-Lite.</p>
           </div>
           <label class="flex items-start gap-2 pt-1 text-[11px] text-slate-600 cursor-pointer">
             <input id="cfg-sync-ai-key" type="checkbox" class="mt-0.5 rounded border-slate-300 text-gs-600 focus:ring-gs-500" checked />

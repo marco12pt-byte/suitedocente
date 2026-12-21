@@ -444,9 +444,11 @@ const DEFAULT_CONFIG = {
   firebaseConfig: null
 };
 
+const DEFAULT_AI_MODEL = 'gemini-3.8-flash';
+
 const DEFAULT_PRIVATE_AI = {
   apiKey: '',
-  model: 'gemini-2.5-flash'
+  model: DEFAULT_AI_MODEL
 };
 
 const state = {
@@ -648,7 +650,7 @@ const cloudSync = createFirebaseSync({
   onRemotePrivateAi: function (remotePrivateAi) {
     if (remotePrivateAi && remotePrivateAi.apiKey) {
       const remoteKey = String(remotePrivateAi.apiKey).trim();
-      const remoteModel = (remotePrivateAi.model ? String(remotePrivateAi.model).trim() : '') || 'gemini-2.5-flash';
+      const remoteModel = (remotePrivateAi.model ? String(remotePrivateAi.model).trim() : '') || DEFAULT_AI_MODEL;
       if (remoteKey) {
         lastRemotePrivateAi = { apiKey: remoteKey, model: remoteModel };
         if (state.config && state.config.syncAiKey !== false) {
@@ -670,14 +672,14 @@ const cloudSync = createFirebaseSync({
     if (localKey) {
       return {
         apiKey: localKey,
-        model: (state.privateAi.model ? String(state.privateAi.model).trim() : '') || 'gemini-2.5-flash'
+        model: (state.privateAi.model ? String(state.privateAi.model).trim() : '') || DEFAULT_AI_MODEL
       };
     }
     // En un dispositivo nuevo sin clave local, conservar la clave remota existente
     if (!userExplicitlyClearedAiKey && lastRemotePrivateAi && lastRemotePrivateAi.apiKey) {
       return {
         apiKey: lastRemotePrivateAi.apiKey,
-        model: lastRemotePrivateAi.model || 'gemini-2.5-flash'
+        model: lastRemotePrivateAi.model || DEFAULT_AI_MODEL
       };
     }
     return null;
@@ -767,7 +769,7 @@ function savePrivateAi(opts) {
   try {
     window.localStorage.setItem(STORAGE_KEY_PRIVATE_AI, JSON.stringify({
       apiKey: (state.privateAi && state.privateAi.apiKey ? String(state.privateAi.apiKey).trim() : ''),
-      model: (state.privateAi && state.privateAi.model ? String(state.privateAi.model).trim() : '') || 'gemini-2.5-flash'
+      model: (state.privateAi && state.privateAi.model ? String(state.privateAi.model).trim() : '') || DEFAULT_AI_MODEL
     }));
   } catch (_) {}
   if (syncCloud && cloudSync.isConnected() && !cloudSync.isApplyingRemote()) {
@@ -780,7 +782,7 @@ function loadPrivateAi() {
   if (saved && typeof saved === 'object') {
     state.privateAi = {
       apiKey: saved.apiKey ? String(saved.apiKey).trim() : '',
-      model: (saved.model ? String(saved.model).trim() : '') || 'gemini-2.5-flash'
+      model: (saved.model ? String(saved.model).trim() : '') || DEFAULT_AI_MODEL
     };
   } else {
     state.privateAi = Object.assign({}, DEFAULT_PRIVATE_AI);
@@ -1010,15 +1012,137 @@ function normalizeBullets(raw) {
 // =======================================================================
 // 5. GEMINI API ENGINE (TEXT + MULTIMODAL VISION / PDF)
 // =======================================================================
+function ensureModelOption(modelId, label) {
+  if (!dom.cfgGeminiModel || !modelId) return;
+  const exists = Array.prototype.some.call(dom.cfgGeminiModel.options, function (opt) {
+    return opt.value === modelId;
+  });
+  if (!exists) {
+    const opt = document.createElement('option');
+    opt.value = modelId;
+    opt.textContent = label || modelId;
+    dom.cfgGeminiModel.appendChild(opt);
+  }
+}
+
+async function detectAvailableGeminiModels() {
+  const apiKey = (state.privateAi && state.privateAi.apiKey ? String(state.privateAi.apiKey).trim() : '');
+  if (!apiKey) {
+    showToast('Pega primero tu clave API de Gemini para detectar los modelos disponibles.', 'info');
+    return;
+  }
+
+  const btn = dom.btnDetectModels;
+  const hint = dom.geminiModelHint;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Detectando...';
+  }
+  if (hint) {
+    hint.textContent = 'Consultando los modelos habilitados para tu clave API...';
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(function () { controller.abort(); }, 15000);
+
+  try {
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey);
+    const res = await fetch(url, { method: 'GET', signal: controller.signal });
+    clearTimeout(timer);
+
+    const data = await res.json().catch(function () { return {}; });
+    if (!res.ok) {
+      const apiMsg = (data && data.error && data.error.message) ? data.error.message : ('HTTP ' + res.status);
+      throw new Error(apiMsg);
+    }
+
+    const models = (Array.isArray(data.models) ? data.models : [])
+      .filter(function (m) {
+        const name = String(m && m.name ? m.name : '');
+        const methods = Array.isArray(m && m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+        return /gemini/i.test(name) && methods.indexOf('generateContent') !== -1;
+      })
+      .map(function (m) {
+        const id = String(m.name || '').replace(/^models\//, '').trim();
+        const display = String(m.displayName || id).trim();
+        return { id: id, display: display };
+      })
+      .filter(function (m) { return Boolean(m.id); });
+
+    if (!models.length) {
+      throw new Error('Google no devolvió modelos Gemini compatibles con generateContent para esta clave.');
+    }
+
+    models.sort(function (a, b) {
+      const rank = function (id) {
+        if (id === 'gemini-3.8-flash') return 0;
+        if (id === 'gemini-3.5-flash-lite') return 1;
+        if (id === 'gemini-4-hydrogen') return 2;
+        if (/flash/i.test(id)) return 3;
+        if (/pro/i.test(id)) return 4;
+        return 5;
+      };
+      const ra = rank(a.id);
+      const rb = rank(b.id);
+      if (ra !== rb) return ra - rb;
+      return a.id.localeCompare(b.id);
+    });
+
+    if (dom.cfgGeminiModel) {
+      const prevValue = (state.privateAi && state.privateAi.model ? String(state.privateAi.model).trim() : '') || dom.cfgGeminiModel.value || DEFAULT_AI_MODEL;
+      const oldGroup = document.getElementById('detected-models-group');
+      if (oldGroup && oldGroup.parentNode) oldGroup.parentNode.removeChild(oldGroup);
+
+      const group = document.createElement('optgroup');
+      group.id = 'detected-models-group';
+      group.label = 'Disponibles en tu API Key';
+      models.forEach(function (m) {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.display === m.id ? m.id : (m.display + ' (' + m.id + ')');
+        group.appendChild(opt);
+      });
+      dom.cfgGeminiModel.appendChild(group);
+
+      const hasPrev = models.some(function (m) { return m.id === prevValue; });
+      const chosen = hasPrev ? prevValue : models[0].id;
+      dom.cfgGeminiModel.value = chosen;
+      if (chosen !== prevValue) {
+        state.privateAi.model = chosen;
+        if (state.privateAi.apiKey) {
+          lastRemotePrivateAi = { apiKey: state.privateAi.apiKey, model: chosen };
+        }
+        savePrivateAi({ syncCloud: true });
+      }
+    }
+
+    if (hint) {
+      hint.textContent = models.length + ' modelo(s) detectado(s) para tu clave API.';
+    }
+    showToast(models.length + ' modelo(s) Gemini disponibles detectados.', 'success');
+  } catch (err) {
+    clearTimeout(timer);
+    const msg = err && err.name === 'AbortError'
+      ? 'Tiempo de espera agotado (15s) al consultar modelos.'
+      : (err && err.message ? err.message : 'No se pudieron consultar los modelos.');
+    if (hint) {
+      hint.textContent = 'No se pudo detectar la lista: ' + msg;
+    }
+    showToast('Error al detectar modelos: ' + msg, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Detectar disponibles';
+    }
+  }
+}
+
 async function callGemini(systemPrompt, userParts, responseSchema, opts) {
   const apiKey = (state.privateAi && state.privateAi.apiKey ? String(state.privateAi.apiKey).trim() : '');
   if (!apiKey) {
     throw new Error('Falta tu clave API de Gemini. Añádela en Ajustes (se guarda en privado y nunca se exporta en el JSON).');
   }
-  const selectedModel = (state.privateAi && state.privateAi.model ? String(state.privateAi.model).trim() : '') || 'gemini-2.5-flash';
-  const modelsToTry = selectedModel === 'gemini-2.5-flash'
-    ? ['gemini-2.5-flash']
-    : [selectedModel, 'gemini-2.5-flash'];
+  const model = (state.privateAi && state.privateAi.model ? String(state.privateAi.model).trim() : '') || DEFAULT_AI_MODEL;
   const temperature = opts && typeof opts.temperature === 'number' ? opts.temperature : 0.45;
   const timeoutMs = opts && opts.timeoutMs ? opts.timeoutMs : 55000;
   const maxRetries = opts && typeof opts.maxRetries === 'number' ? opts.maxRetries : 2;
@@ -1036,56 +1160,65 @@ async function callGemini(systemPrompt, userParts, responseSchema, opts) {
   }
 
   let lastError = null;
-  for (let m = 0; m < modelsToTry.length; m++) {
-    const model = modelsToTry[m];
-    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
 
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      const controller = new AbortController();
-      const timer = setTimeout(function () { controller.abort(); }, timeoutMs);
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-          signal: controller.signal
-        });
-        clearTimeout(timer);
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(function () { controller.abort(); }, timeoutMs);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
 
-        if (!res.ok) {
-          const errText = await res.text().catch(function () { return ''; });
-          if ((res.status === 429 || res.status === 503) && attempt < maxRetries) {
-            await new Promise(function (r) { setTimeout(r, 1500 * Math.pow(2, attempt)); });
-            continue;
-          }
-          lastError = new Error('HTTP ' + res.status + ' (' + model + '): ' + errText.slice(0, 180));
-          if (res.status === 404 || res.status === 400 || res.status === 403) break;
+      if (!res.ok) {
+        const errData = await res.json().catch(function () { return {}; });
+        const apiMsg = (errData && errData.error && errData.error.message) ? errData.error.message : ('HTTP ' + res.status);
+        if ((res.status === 429 || res.status === 503) && attempt < maxRetries) {
+          await new Promise(function (r) { setTimeout(r, 1500 * Math.pow(2, attempt)); });
           continue;
         }
-
-        const data = await res.json();
-        const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
-        if (!parts || !parts.length) {
-          throw new Error('Respuesta vacía de Gemini.');
+        if (res.status === 400 || res.status === 401 || res.status === 403) {
+          lastError = new Error('Clave no válida o sin permiso: ' + apiMsg);
+          break;
         }
-        const rawText = parts
-          .filter(function (p) { return !p.thought && typeof p.text === 'string'; })
-          .map(function (p) { return p.text; })
-          .join('')
-          .trim();
-        const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-        return JSON.parse(cleaned);
-      } catch (err) {
-        clearTimeout(timer);
-        lastError = err && err.name === 'AbortError'
-          ? new Error('Tiempo de espera agotado (' + Math.round(timeoutMs / 1000) + 's). Prueba de nuevo o revisa tu clave API en Ajustes.')
-          : err;
-        if (attempt < maxRetries && err && err.name !== 'AbortError') {
-          await new Promise(function (r) { setTimeout(r, 1000 * (attempt + 1)); });
-          continue;
+        if (res.status === 429) {
+          lastError = new Error('Límite temporal de peticiones alcanzado con ' + model + '. Espera unos segundos o cambia a Gemini 3.5 Flash-Lite en Ajustes.');
+          break;
         }
-        break;
+        if (res.status === 404) {
+          lastError = new Error('El modelo "' + model + '" no está disponible para esta clave. Pulsa "Detectar disponibles" o elige otro modelo en Ajustes.');
+          break;
+        }
+        lastError = new Error('HTTP ' + res.status + ' (' + model + '): ' + apiMsg.slice(0, 180));
+        continue;
       }
+
+      const data = await res.json();
+      const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+      if (!parts || !parts.length) {
+        throw new Error('Respuesta vacía de Gemini.');
+      }
+      const rawText = parts
+        .filter(function (p) { return !p.thought && typeof p.text === 'string'; })
+        .map(function (p) { return p.text; })
+        .join('')
+        .trim();
+      const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+      return JSON.parse(cleaned);
+    } catch (err) {
+      clearTimeout(timer);
+      lastError = err && err.name === 'AbortError'
+        ? new Error('Tiempo de espera agotado (' + Math.round(timeoutMs / 1000) + 's). Prueba de nuevo o revisa tu clave API en Ajustes.')
+        : err;
+      if (attempt < maxRetries && err && err.name !== 'AbortError') {
+        await new Promise(function (r) { setTimeout(r, 1000 * (attempt + 1)); });
+        continue;
+      }
+      break;
     }
   }
 
@@ -2722,7 +2855,11 @@ function syncSettingsModalFields() {
   if (dom.cfgSchoolName) dom.cfgSchoolName.value = cfg.schoolName || '';
   if (dom.cfgSchoolLocation) dom.cfgSchoolLocation.value = cfg.schoolLocation || '';
   if (dom.cfgApiKey) dom.cfgApiKey.value = priv.apiKey || '';
-  if (dom.cfgGeminiModel) dom.cfgGeminiModel.value = priv.model || 'gemini-2.5-flash';
+  if (dom.cfgGeminiModel) {
+    const targetModel = priv.model || DEFAULT_AI_MODEL;
+    ensureModelOption(targetModel);
+    dom.cfgGeminiModel.value = targetModel;
+  }
   if (dom.cfgSyncAiKey) dom.cfgSyncAiKey.checked = cfg.syncAiKey !== false;
   if (dom.apiKeyStatus) {
     dom.apiKeyStatus.textContent = priv.apiKey ? 'Clave privada activa' : 'Sin clave';
@@ -3269,6 +3406,8 @@ function bindDomRefs() {
     cfgApiKey: 'cfg-api-key',
     btnClearApiKey: 'btn-clear-api-key',
     cfgGeminiModel: 'cfg-gemini-model',
+    btnDetectModels: 'btn-detect-models',
+    geminiModelHint: 'gemini-model-hint',
     cfgSyncAiKey: 'cfg-sync-ai-key',
     apiKeyStatus: 'api-key-status',
     cfgSpanishLang: 'cfg-spanish-lang',
@@ -4115,7 +4254,7 @@ function bindEvents() {
       state.privateAi.apiKey = val;
       if (val) {
         userExplicitlyClearedAiKey = false;
-        lastRemotePrivateAi = { apiKey: val, model: state.privateAi.model || 'gemini-2.5-flash' };
+        lastRemotePrivateAi = { apiKey: val, model: state.privateAi.model || DEFAULT_AI_MODEL };
       } else {
         userExplicitlyClearedAiKey = true;
         lastRemotePrivateAi = null;
@@ -4143,13 +4282,17 @@ function bindEvents() {
     });
   }
   if (dom.cfgGeminiModel) {
-    dom.cfgGeminiModel.addEventListener('input', function () {
-      state.privateAi.model = dom.cfgGeminiModel.value.trim() || 'gemini-2.5-flash';
+    dom.cfgGeminiModel.addEventListener('change', function () {
+      state.privateAi.model = dom.cfgGeminiModel.value.trim() || DEFAULT_AI_MODEL;
       if (state.privateAi.apiKey) {
         lastRemotePrivateAi = { apiKey: state.privateAi.apiKey, model: state.privateAi.model };
       }
       savePrivateAi({ syncCloud: true });
+      showToast('Modelo Gemini seleccionado: ' + state.privateAi.model, 'info');
     });
+  }
+  if (dom.btnDetectModels) {
+    dom.btnDetectModels.addEventListener('click', detectAvailableGeminiModels);
   }
   if (dom.cfgSyncAiKey) {
     dom.cfgSyncAiKey.addEventListener('change', function () {

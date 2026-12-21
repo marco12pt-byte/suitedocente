@@ -39,7 +39,7 @@
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
-      max-width: 960px;
+      max-width: 1080px;
       margin: 0 auto;
       padding: 32px 20px 28px;
     }
@@ -94,7 +94,7 @@
 
     .grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 18px;
     }
 
@@ -250,7 +250,13 @@
       color: var(--muted);
     }
 
-    @media (max-width: 720px) {
+    @media (max-width: 960px) {
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 680px) {
       .page {
         padding: 20px 14px 24px;
       }
@@ -316,6 +322,26 @@
             <span class="chip">Auditoría QA</span>
             <span class="chip">Analítica</span>
             <span class="chip">Asistente IA</span>
+          </div>
+          <span class="card-action">Abrir aplicación <span aria-hidden="true">&rarr;</span></span>
+        </a>
+
+        <a class="card" href="./dictados/">
+          <div class="card-top">
+            <div class="icon-box" style="background:#eef2ff; border-color:#c7d2fe;">
+              <img src="./dictados/icon.svg" alt="Icono de Dictados" width="52" height="52">
+            </div>
+            <span class="badge badge-active">Activa</span>
+          </div>
+          <h2>Dictados</h2>
+          <p>
+            Rúbrica Studio para evaluar dictados de 1º a 6º de Educación Primaria (Decreto 61/2022) con seguimiento evolutivo, analítica de aula y Copiloto IA.
+          </p>
+          <div class="card-meta" aria-label="Características principales">
+            <span class="chip">1º–6º EP</span>
+            <span class="chip">Decreto 61/2022</span>
+            <span class="chip">Evolución y Radar</span>
+            <span class="chip">Copiloto IA</span>
           </div>
           <span class="card-action">Abrir aplicación <span aria-hidden="true">&rarr;</span></span>
         </a>

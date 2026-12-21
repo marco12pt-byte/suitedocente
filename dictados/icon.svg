@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Rúbrica Studio Dictados">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="44" fill="url(#bg)"/>
+  <!-- Sheet -->
+  <rect x="40" y="34" width="102" height="126" rx="16" fill="#ffffff" fill-opacity="0.97"/>
+  <!-- Top accent bar -->
+  <rect x="58" y="54" width="46" height="8" rx="4" fill="#c7d2fe"/>
+  <!-- Lines -->
+  <rect x="76" y="76" width="50" height="7" rx="3.5" fill="#94a3b8" fill-opacity="0.65"/>
+  <rect x="76" y="100" width="42" height="7" rx="3.5" fill="#94a3b8" fill-opacity="0.65"/>
+  <rect x="76" y="124" width="48" height="7" rx="3.5" fill="#94a3b8" fill-opacity="0.65"/>
+  <!-- Rubric check dots -->
+  <circle cx="62" cy="79.5" r="7" fill="#10b981"/>
+  <path d="M58.8 79.6l2.1 2.2 4.4-4.5" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="62" cy="103.5" r="7" fill="#3b82f6"/>
+  <path d="M58.8 103.6l2.1 2.2 4.4-4.5" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="62" cy="127.5" r="7" fill="#f59e0b"/>
+  <circle cx="62" cy="127.5" r="2.6" fill="#ffffff"/>
+  <!-- AI / Studio sparkle badge -->
+  <circle cx="144" cy="136" r="24" fill="#1e1b4b"/>
+  <path d="M144 121l3.6 10.4L158 135l-10.4 3.6L144 149l-3.6-10.4L130 135l10.4-3.6z" fill="url(#spark)"/>
+</svg>

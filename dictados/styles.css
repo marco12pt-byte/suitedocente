@@ -1,0 +1,158 @@
+/* =====================================================================
+   Rúbrica Studio · Dictados EP (SuiteDocente)
+   Estilos complementarios a Tailwind CDN (claro / oscuro / impresión)
+   ===================================================================== */
+
+:root {
+  --bg-page: #f6f8fb;
+  --text-main: #0f172a;
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-thumb-hover: #94a3b8;
+}
+
+html.dark {
+  color-scheme: dark;
+  --bg-page: #09090b;
+  --text-main: #f4f4f5;
+  --scrollbar-thumb: #3f3f46;
+  --scrollbar-thumb-hover: #52525b;
+}
+
+html,
+body {
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Scrollbars discretos */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+/* Grid adaptable para los indicadores de logro en Evaluar Dictado */
+.criteria-levels-grid {
+  display: grid;
+  gap: 0.625rem;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+}
+
+/* Transiciones suaves para tarjetas y botones táctiles */
+.level-btn {
+  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.level-btn:active {
+  transform: scale(0.99);
+}
+
+/* Animación de entrada para toast y drawer */
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.drawer-panel {
+  animation: slideInRight 0.2s ease-out;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.toast-enter {
+  animation: fadeInUp 0.18s ease-out;
+}
+
+/* Contenedores de gráficos Chart.js */
+.chart-box {
+  position: relative;
+  width: 100%;
+  height: 16rem;
+}
+
+.chart-box-sm {
+  position: relative;
+  width: 100%;
+  height: 15rem;
+}
+
+/* Ajustes para details del modal Firebase */
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details > summary {
+  list-style: none;
+}
+
+/* Estado de foco accesible */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid rgba(99, 102, 241, 0.55);
+  outline-offset: 1px;
+}
+
+/* Limpieza en impresión */
+@media print {
+  #sidebar,
+  #mobile-sidebar-overlay,
+  #topbar,
+  #floating-score-bar,
+  #toast-container,
+  #ai-drawer,
+  .no-print {
+    display: none !important;
+  }
+
+  body,
+  html {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  section,
+  .print-card {
+    box-shadow: none !important;
+    border-color: #94a3b8 !important;
+    break-inside: avoid;
+  }
+}

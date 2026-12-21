@@ -1,0 +1,21 @@
+{
+  "name": "Rúbrica Studio · Dictados EP",
+  "short_name": "Dictados",
+  "description": "Rúbricas interactivas de dictados para 1º a 6º de Educación Primaria (Decreto 61/2022, Comunidad de Madrid) con evolución, analítica de aula y Copiloto IA.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f8fb",
+  "theme_color": "#4f46e5",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

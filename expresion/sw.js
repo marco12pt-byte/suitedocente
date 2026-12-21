@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'expresion-';
-const CACHE_NAME = 'expresion-v4';
+const CACHE_NAME = 'expresion-v5';
 
 const ASSETS = [
   './',

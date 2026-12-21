@@ -62,6 +62,7 @@ NORMATIVA: Decreto 61/2022 (BOCM Núm. 169, 18/07/2022) - Comunidad de Madrid.
 COMPETENCIAS ESPECÍFICAS Y CRITERIOS DE EVALUACIÓN:
 - CE 2 (2.1): Comprender el sentido de textos orales sencillos, reconociendo ideas principales y mensajes explícitos.
 - CE 5 (5.1): Producir textos escritos sencillos y coherentes en distintos soportes, desde las diferentes etapas del proceso evolutivo de la escritura, ajustándose a modelos dados y movilizando, de manera acompañada, estrategias elementales de planificación, textualización y revisión.
+- CE 9 (9.1): Formular conclusiones elementales sobre el funcionamiento de la lengua (concordancia y correspondencias fonema-grafía) en un proceso acompañado.
 - CE 9 (9.2): Revisar y mejorar los textos propios, de manera acompañada, a partir de la reflexión metalingüística usando terminología básica.
 CONTENIDOS PRESCRIPTIVOS (BLOQUES B Y D - 1º CICLO):
 - Producción escrita (Bloque B): Ortografía natural y convenciones del código escrito en copias, dictados o textos autónomos (linealidad y direccionalidad de la escritura, uso de mayúsculas y signos de puntuación básicos). Cuidado en la presentación de las producciones. Estrategias elementales de revisión y autocorrección.
@@ -75,7 +76,8 @@ NORMATIVA: Decreto 61/2022 (BOCM Núm. 169, 18/07/2022) - Comunidad de Madrid.
 COMPETENCIAS ESPECÍFICAS Y CRITERIOS DE EVALUACIÓN:
 - CE 2 (2.1): Comprender el sentido de textos orales y multimodales sencillos, reconociendo ideas principales y mensajes explícitos e implícitos sencillos.
 - CE 5 (5.1): Producir textos escritos y multimodales sencillos, con coherencia y adecuación, iniciándose en el uso de las normas gramaticales y ortográficas más sencillas de manera acompañada, movilizando estrategias sencillas de planificación, textualización y revisión.
-- CE 9 (9.2): Revisar y mejorar los textos propios y ajenos a partir de la reflexión metalingüística usando terminología básica adecuada.
+- CE 9 (9.1): Formular conclusiones elementales sobre el funcionamiento de la lengua (relación entre sustantivos, adjetivos y verbos y reglas ortográficas básicas) en contextos significativos.
+- CE 9 (9.2): Revisar y mejorar los textos propios y ajenos a partir de la reflexión metalingüística usando terminología básica adecuada (revisión guiada y progresivamente autónoma).
 CONTENIDOS PRESCRIPTIVOS (BLOQUES B Y D - 2º CICLO):
 - Producción escrita (Bloque B): Convenciones del código escrito y ortografía reglada básica en copias, dictados o textos autónomos. Coherencia y cohesión textual. Presentación cuidada (limpieza, claridad, precisión y orden). Estrategias básicas de revisión y autocorrección.
 - Reflexión sobre la lengua (Bloque D): Reglas ortográficas (b/v, g/j, ll/y, r/rr, h; c/qu, z/c, d/z, s/z) en palabras de uso frecuente. Signos de puntuación (punto, coma, punto y coma, dos puntos, interrogación y exclamación) como mecanismos para organizar el texto.
@@ -88,6 +90,7 @@ NORMATIVA: Decreto 61/2022 (BOCM Núm. 169, 18/07/2022) - Comunidad de Madrid.
 COMPETENCIAS ESPECÍFICAS Y CRITERIOS DE EVALUACIÓN:
 - CE 2 (2.1): Comprender el sentido de textos orales y multimodales, reconociendo ideas principales, mensajes explícitos e implícitos y valorando su contenido y elementos formales.
 - CE 5 (5.1): Producir textos escritos y multimodales de relativa complejidad, con coherencia y adecuación, progresando en el uso de las normas gramaticales y ortográficas básicas al servicio de la cohesión textual y movilizando estrategias de planificación, textualización, revisión y edición.
+- CE 9 (9.1): Establecer generalizaciones sobre aspectos básicos del funcionamiento de la lengua (normas de acentuación, puntuación y concordancia) formulando hipótesis y contrastando ejemplos en contextos significativos.
 - CE 9 (9.2): Revisar y mejorar los textos propios y ajenos de manera autónoma a partir de la reflexión metalingüística.
 CONTENIDOS PRESCRIPTIVOS (BLOQUES B Y D - 3º CICLO):
 - Producción escrita (Bloque B): Ortografía reglada en la textualización y autocorrección de textos de relativa complejidad. Coherencia, cohesión y adecuación en copias, dictados o textos autónomos. Presentación cuidada con limpieza, claridad, precisión y orden.
@@ -114,7 +117,7 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         id: 'ortografia',
         name: 'Ortografía Natural y Reglas Iniciales',
         weight: 30,
-        curriculumRef: 'CE 5.1 · Bloque D (Ortografía fonética)',
+        curriculumRef: 'CE 5.1 · CE 9.1 · Bloque D (Ortografía fonética)',
         levels: [
           'Numerosas omisiones, inversiones o sustituciones de grafías que impiden leer el dictado.',
           'Frecuentes errores de ortografía natural y en la regla básica trabajada en el dictado.',
@@ -129,8 +132,8 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 20,
         curriculumRef: 'CE 5.1 · Bloque B (Linealidad y cuidado)',
         levels: [
-          'Trazo ilegible; no mantiene la direccionalidad ni la pauta o renglón.',
-          'Letra poco legible, tamaño muy irregular y abundantes borrones o desorden.',
+          'Dificultad importante en el trazo, direccionalidad o pauta acorde a sus posibilidades individuales; necesita apoyo constante para hacer legible el dictado.',
+          'Legibilidad, tamaño de letra o cuidado de la hoja irregulares acorde a sus posibilidades individuales; requiere recordatorios frecuentes para mantener el orden.',
           'Letra legible, aunque se sale con frecuencia de la pauta o presenta algún tachón.',
           'Letra clara, respeta la linealidad del renglón y cuida la limpieza del escrito.',
           'Trazo muy claro, regular y proporcionado; excelente limpieza y orden en la hoja.'
@@ -153,7 +156,7 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         id: 'puntuacion',
         name: 'Mayúsculas y Signos Básicos',
         weight: 10,
-        curriculumRef: 'CE 5.1 · Bloque D (Punto y mayúscula)',
+        curriculumRef: 'CE 5.1 · CE 9.1 · Bloque D (Punto y mayúscula)',
         levels: [
           'No utiliza mayúscula inicial ni punto final en ninguna oración.',
           'Uso muy escaso o incorrecto de mayúsculas y puntos básicos.',
@@ -200,7 +203,7 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         id: 'ortografia',
         name: 'Ortografía',
         weight: 30,
-        curriculumRef: 'CE 5.1 · Bloque D (Ortografía reglada)',
+        curriculumRef: 'CE 5.1 · CE 9.1 · Bloque D (Ortografía reglada)',
         levels: [
           'Numerosos errores ortográficos que dificultan mucho la comprensión del texto.',
           'Abundantes errores ortográficos, fallando frecuentemente en la regla principal del dictado.',
@@ -215,8 +218,8 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 20,
         curriculumRef: 'CE 5.1 · Bloque B (Limpieza y orden)',
         levels: [
-          'Ilegible, muy descuidada. No respeta márgenes ni mantiene limpieza.',
-          'Poco legible, trazos muy irregulares y presentación sucia o con abundantes tachones.',
+          'Presentación muy descuidada o difícilmente legible acorde a sus posibilidades individuales, sin respetar márgenes ni limpieza.',
+          'Legibilidad y regularidad del trazo mejorables acorde a sus posibilidades individuales, con tachones frecuentes o falta de orden.',
           'Legible, pero con irregularidades espaciales y algún borrón aislado.',
           'Clara, ordenada y limpia. Respeta adecuadamente los márgenes con ligeros fallos.',
           'Muy clara, uniforme y excelente presentación. Uso ejemplar del espacio y márgenes.'
@@ -226,7 +229,7 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         id: 'autocorreccion',
         name: 'Autocorrección y Revisión',
         weight: 20,
-        curriculumRef: 'CE 9.2 · CPSAA5 (Revisión autónoma)',
+        curriculumRef: 'CE 9.2 · CPSAA5 (Revisión guiada / progresivamente autónoma)',
         levels: [
           'No revisa el texto ni corrige los errores aunque se le ofrezca pauta o ayuda.',
           'Revisión mínima, apenas detecta o corrige errores evidentes al releer.',
@@ -239,7 +242,7 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         id: 'puntuacion',
         name: 'Signos de Puntuación y Mayúsculas',
         weight: 10,
-        curriculumRef: 'CE 5.1 · Bloque D (Puntuación)',
+        curriculumRef: 'CE 5.1 · CE 9.1 · Bloque D (Puntuación)',
         levels: [
           'Ausencia casi total de mayúsculas (inicio, nombres propios) y signos de puntuación.',
           'Uso muy limitado o incorrecto de puntos, comas y mayúsculas.',
@@ -286,7 +289,7 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         id: 'ortografia',
         name: 'Ortografía Reglada y Acentuación',
         weight: 30,
-        curriculumRef: 'CE 5.1 · Bloque D (Ortografía y tildes)',
+        curriculumRef: 'CE 5.1 · CE 9.1 · Bloque D (Ortografía y tildes)',
         levels: [
           'Numerosos errores ortográficos y de acentuación que perjudican gravemente el texto.',
           'Abundantes faltas en la regla ortográfica o de acentuación trabajada en la unidad.',
@@ -301,8 +304,8 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 20,
         curriculumRef: 'CE 5.1 · Bloque B (Limpieza y orden)',
         levels: [
-          'Escrito muy desordenado, ilegible, sin respeto de márgenes ni párrafos.',
-          'Caligrafía descuidada, tachones visibles y distribución irregular en la página.',
+          'Presentación muy desordenada o difícilmente legible acorde a sus posibilidades individuales, sin respeto de márgenes ni párrafos.',
+          'Caligrafía irregular o tachones visibles acorde a sus posibilidades individuales, con distribución desigual en la página.',
           'Letra legible y orden aceptable, aunque con descuidos puntuales en márgenes o limpieza.',
           'Presentación cuidada, letra clara y buena organización visual en párrafos.',
           'Presentación sobresaliente: caligrafía fluida, limpieza impecable y márgenes perfectos.'
@@ -325,7 +328,7 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         id: 'puntuacion',
         name: 'Signos de Puntuación y Cohesión',
         weight: 10,
-        curriculumRef: 'CE 5.1 · Bloque D (Puntuación avanzada)',
+        curriculumRef: 'CE 5.1 · CE 9.1 · Bloque D (Puntuación avanzada)',
         levels: [
           'Omite sistemáticamente signos de puntuación esenciales impidiendo la lectura fluida.',
           'Uso deficiente de puntos, comas, diálogos o signos expresivos del dictado.',
@@ -2336,9 +2339,10 @@ REGLAS ESTRICTAS:
 1. Puedes añadir, eliminar, renombrar o ajustar criterios, sus pesos porcentuales y los indicadores de logro (niveles).
 2. La suma de todos los "weight" (porcentajes enteros) DEBE ser exactamente 100.
 3. Todos los criterios deben tener exactamente el mismo número de descriptores en "levels" que elementos tenga "levelLabels".
-4. Incluye siempre en "curriculumRef" la referencia al Decreto 61/2022 para ${activeCourse.cycle}.
-5. Adapta el lenguaje y exigencia evolutiva para ser justo, inclusivo y adecuado a ${activeCourse.grade}.
-6. Devuelve estrictamente el JSON solicitado.`;
+4. Incluye siempre en "curriculumRef" la referencia al Decreto 61/2022 para ${activeCourse.cycle} (incluyendo CE 9.1 cuando proceda en ortografía o puntuación).
+5. Adapta el lenguaje y exigencia evolutiva para ser justo, inclusivo y adecuado a ${activeCourse.grade}. En criterios de caligrafía o presentación, usa formulaciones inclusivas ("acorde a sus posibilidades individuales") que no penalicen dificultades grafomotoras.
+6. Conserva los "id" existentes (ej. ortografia, presentacion, autocorreccion, puntuacion, segmentacion, comprension) en los criterios que se mantengan o editen para no perder puntuaciones ya marcadas; asigna nuevos IDs únicamente a criterios nuevos.
+7. Devuelve estrictamente el JSON solicitado.`;
 
       const userText = `CURSO ACTIVO: ${activeCourse.name} (${activeCourse.grade} · ${activeCourse.cycle})
 RÚBRICA ACTUAL (JSON):
@@ -2536,7 +2540,11 @@ async function generateEvolutionAnalysis() {
       }))
     }));
 
+    const cycleContext = DECRETO_61_2022_BY_CYCLE[activeCourse.cycle] || DECRETO_61_2022_BY_CYCLE['2º Ciclo'];
     const systemPrompt = `Eres un tutor/a de ${activeCourse.grade} (${activeCourse.cycle} de Educación Primaria) en la Comunidad de Madrid experto en evaluación formativa (Decreto 61/2022).
+Marco curricular de referencia (ajusta estrictamente las fortalezas, aspectos a reforzar y propuestas a este ciclo):
+${cycleContext}
+
 Redacta un informe breve, claro y constructivo en español (apto para el cuaderno docente y tutorías con familias) sobre la evolución del alumnado en sus dictados.
 Estructura en 4 bloques cortos con texto plano limpio:
 1. RESUMEN DE LA EVOLUCIÓN.

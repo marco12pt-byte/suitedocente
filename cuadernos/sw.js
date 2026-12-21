@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'cuadernos-';
-const CACHE_NAME = 'cuadernos-v10';
+const CACHE_NAME = 'cuadernos-v11';
 
 const ASSETS = [
   './',

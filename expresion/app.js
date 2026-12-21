@@ -81,9 +81,16 @@ const DECRETO_61_2022_BY_CYCLE = {
 NORMATIVA: Decreto 61/2022 (BOCM Núm. 169, 18/07/2022) - Comunidad de Madrid.
 ÁREA: Lengua Castellana y Literatura - PRIMER CICLO (1º y 2º de Educación Primaria).
 COMPETENCIAS ESPECÍFICAS Y CRITERIOS:
-- CE 3 (3.1): Producir textos orales y multimodales coherentes, con planificación acompañada, sobre temas cercanos, con volumen y pronunciación adecuados.
-- CE 5 (5.1): Producir textos escritos y multimodales sencillos y coherentes ajustándose a modelos dados y movilizando estrategias elementales de planificación, textualización y revisión.
+- CE 3 (3.1): Producir textos orales y multimodales coherentes, con planificación acompañada y utilizando recursos no verbales elementales.
+- CE 3 (3.2): Participar en interacciones orales espontáneas, incorporando estrategias elementales de escucha activa y de cortesía.
+- CE 5 (5.1): Producir textos escritos y multimodales sencillos y coherentes ajustándose a modelos dados y movilizando, de manera acompañada, estrategias elementales de planificación, textualización y revisión.
+- CE 8 (8.2): Producir, de manera acompañada, textos sencillos individuales o en grupo con intención literaria (cuentos, poemas) ajustándose a modelos dados.
+- CE 9 (9.1): Formular conclusiones elementales sobre el funcionamiento de la lengua (concordancia, clases de palabras y significado) en contextos significativos de forma acompañada.
 - CE 9 (9.2): Revisar y mejorar los textos propios de manera acompañada a partir de la reflexión metalingüística básica.
+- CE 10 (10.1 / 10.2): Rechazar usos discriminatorios del lenguaje y movilizar, con planificación y acompañamiento, estrategias elementales de escucha activa, asertividad y diálogo.
+CONTENIDOS PRESCRIPTIVOS (BLOQUES B Y D - 1º CICLO):
+- Bloque B: Narración, descripción y diálogo sencillos; interacción oral con escucha activa y cortesía; planificación, textualización y revisión acompañada; cuidado en la presentación; uso de elementos no verbales básicos (postura, gestos, expresión facial, contacto visual).
+- Bloque D: Ortografía natural/fonética (/k/, /z/, /g/, /r/, bl/br, mb/nv), separación de palabras, mayúscula inicial, punto, coma en enumeraciones, interrogación y exclamación; sustantivo, verbo, adjetivo y concordancia.
 CALIFICACIONES OFICIALES (Art. 22.2): IN (<5), SU (5-5.99), BI (6-6.99), NT (7-8.99), SB (9-10).
 ATENCIÓN A LA DIVERSIDAD (Arts. 14-16): Equidad, inclusión, medidas DUA, DEA y ACNEE.`,
 
@@ -91,9 +98,16 @@ ATENCIÓN A LA DIVERSIDAD (Arts. 14-16): Equidad, inclusión, medidas DUA, DEA y
 NORMATIVA: Decreto 61/2022 (BOCM Núm. 169, 18/07/2022) - Comunidad de Madrid.
 ÁREA: Lengua Castellana y Literatura - SEGUNDO CICLO (3º y 4º de Educación Primaria).
 COMPETENCIAS ESPECÍFICAS Y CRITERIOS:
-- CE 3 (3.1 / 3.2): Producir textos orales y multimodales con coherencia, entonación y postura adecuadas; participar en interacciones orales respetuosas.
-- CE 5 (5.1): Producir textos escritos y multimodales sencillos con coherencia y adecuación, organizando ideas en párrafos, usando conectores y normas ortográficas básicas.
-- CE 9 (9.2): Revisar y mejorar los textos propios y ajenos usando terminología básica adecuada.
+- CE 3 (3.1): Producir textos orales y multimodales coherentes, con planificación, ajustando el discurso a la situación y utilizando recursos no verbales básicos.
+- CE 3 (3.2): Participar en interacciones orales espontáneas o regladas, incorporando estrategias básicas de escucha activa y de cortesía.
+- CE 5 (5.1): Producir textos escritos y multimodales sencillos con coherencia y adecuación, iniciándose en las normas gramaticales y ortográficas básicas de manera acompañada y movilizando estrategias de planificación, textualización y revisión.
+- CE 8 (8.2): Producir textos sencillos individuales o en grupo con intención literaria, recreando de manera personal los modelos dados.
+- CE 9 (9.1): Formular conclusiones elementales sobre el funcionamiento de la lengua (sustantivos, adjetivos, verbos y reglas ortográficas básicas) mediante observación y transformación de enunciados.
+- CE 9 (9.2): Revisar y mejorar los textos propios y ajenos usando terminología básica adecuada (revisión guiada y progresivamente autónoma).
+- CE 10 (10.1 / 10.2): Rechazar usos discriminatorios del lenguaje y movilizar, con acompañamiento, estrategias básicas de escucha activa, asertividad, consenso y diálogo.
+CONTENIDOS PRESCRIPTIVOS (BLOQUES B Y D - 2º CICLO):
+- Bloque B: Narración, descripción más detallada, diálogo y exposición preparada; prosodia (pausas, pronunciación, entonación) y comunicación no verbal; párrafos, coherencia y cohesión básica; cartas, noticias, invitaciones, biografías, diarios, cuentos; revisión y autocorrección.
+- Bloque D: Ortografía reglada básica (b/v, g/j, ll/y, r/rr, h, c/qu, z/c, d/z, s/z) sin exigir aún reglas completas de acentuación; punto, coma, punto y coma, dos puntos, interrogación y exclamación; determinantes, pronombres básicos, sustantivo, adjetivo y verbo.
 CALIFICACIONES OFICIALES (Art. 22.2): IN (<5), SU (5-5.99), BI (6-6.99), NT (7-8.99), SB (9-10).
 ATENCIÓN A LA DIVERSIDAD (Arts. 14-16): Equidad, inclusión, medidas DUA, DEA y ACNEE.`,
 
@@ -101,9 +115,16 @@ ATENCIÓN A LA DIVERSIDAD (Arts. 14-16): Equidad, inclusión, medidas DUA, DEA y
 NORMATIVA: Decreto 61/2022 (BOCM Núm. 169, 18/07/2022) - Comunidad de Madrid.
 ÁREA: Lengua Castellana y Literatura - TERCER CICLO (5º y 6º de Educación Primaria).
 COMPETENCIAS ESPECÍFICAS Y CRITERIOS:
-- CE 3 (3.1 / 3.2): Producir textos orales y multimodales de relativa complejidad con planificación autónoma, fluidez, registro adecuado y argumentación.
-- CE 5 (5.1): Producir textos escritos y multimodales coherentes y cohesionados, aplicando normas gramaticales, ortográficas y de acentuación al servicio del texto.
+- CE 3 (3.1): Producir textos orales y multimodales de manera autónoma, coherente y fluida, en contextos formales sencillos y utilizando correctamente recursos verbales y no verbales básicos.
+- CE 3 (3.2): Participar en interacciones orales espontáneas o regladas, incorporando estrategias sencillas de escucha activa, cortesía y cooperación conversacional.
+- CE 5 (5.1): Producir textos escritos y multimodales de relativa complejidad, coherentes y cohesionados, aplicando normas gramaticales, ortográficas y de acentuación al servicio de la cohesión textual.
+- CE 8 (8.2): Producir, de manera autónoma, textos sencillos individuales o grupales con intención literaria (cuentos, poemas, canciones, pequeñas obras teatrales) reelaborando modelos con creatividad.
+- CE 9 (9.1): Establecer generalizaciones sobre aspectos básicos del funcionamiento de la lengua formulando hipótesis y contraejemplos en contextos significativos.
 - CE 9 (9.2): Revisar y mejorar los textos propios y ajenos de manera autónoma a partir de la reflexión metalingüística.
+- CE 10 (10.1 / 10.2): Rechazar usos discriminatorios del lenguaje y movilizar con planificación estrategias básicas para la escucha activa, la comunicación asertiva y la deliberación argumentada mediante el diálogo.
+CONTENIDOS PRESCRIPTIVOS (BLOQUES B Y D - 3º CICLO):
+- Bloque B: Narración, descripción, diálogo, exposición y argumentación; debates constructivos y registro adecuado; prosodia (entonación, dicción, ritmo, volumen) y comunicación no verbal; coherencia, cohesión y adecuación en diarios, cartas, correos, biografías, informes, poemas y comentarios; planificación, revisión y edición.
+- Bloque D: Ortografía reglada y acentuación (tónicas/átonas, diptongos, triptongos, hiatos; agudas, llanas, esdrújulas, sobresdrújulas; interrogativos/exclamativos y compuestas); signos de puntuación (punto, coma, dos puntos, puntos suspensivos, interrogación/exclamación, raya de diálogo, guion y comillas); sintagmas sencillos, correlación temporal y voz pasiva.
 CALIFICACIONES OFICIALES (Art. 22.2): IN (<5), SU (5-5.99), BI (6-6.99), NT (7-8.99), SB (9-10).
 ATENCIÓN A LA DIVERSIDAD (Arts. 14-16): Equidad, inclusión, medidas DUA, DEA y ACNEE.`
 };
@@ -142,7 +163,7 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           id: 'postura',
           name: 'Postura y Contacto Visual',
           weight: 15,
-          curriculumRef: 'CE 3.2 · Bloque B (Comunicación no verbal)',
+          curriculumRef: 'CE 3.1 · Bloque B (Comunicación no verbal)',
           levels: [
             'Se esconde o da la espalda al grupo. Evita mirar a sus compañeros.',
             'Mira al suelo con nerviosismo o se mueve constantemente sin control.',
@@ -282,8 +303,8 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 9.2 · CPSAA5 (Revisión acompañada)',
           levels: [
-            'Letra ilegible, hoja desordenada y no revisa ni con ayuda.',
-            'Presentación descuidada y revisión muy superficial.',
+            'Presentación difícilmente legible acorde a sus posibilidades individuales, hoja desordenada y no revisa ni con ayuda.',
+            'Presentación descuidada acorde a sus posibilidades individuales y revisión muy superficial.',
             'Letra legible, orden básico y corrige algún fallo con guía.',
             'Cuida la limpieza, los espacios entre palabras y revisa con atención.',
             'Presentación muy cuidada y revisión eficaz con interés por mejorar.'
@@ -317,7 +338,7 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           id: 'postura',
           name: 'Postura y Contacto Visual',
           weight: 15,
-          curriculumRef: 'CE 3.2 · Bloque B (Comunicación no verbal)',
+          curriculumRef: 'CE 3.1 · Bloque B (Comunicación no verbal)',
           levels: [
             'Mira siempre al suelo o al papel. Se mueve sin control o da la espalda.',
             'Poco contacto visual con los compañeros. Postura cerrada o algo nerviosa.',
@@ -457,8 +478,8 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 9.2 · CPSAA5 (Autocorrección y orden)',
           levels: [
-            'Ilegible, sin márgenes y sin intento de revisión del borrador.',
-            'Poco limpio o con tachones; corrige muy pocos errores evidentes.',
+            'Presentación difícilmente legible acorde a sus posibilidades individuales, sin márgenes y sin intento de revisión del borrador.',
+            'Presentación poco limpia o con tachones acorde a sus posibilidades individuales; corrige muy pocos errores evidentes.',
             'Presentación aceptable y realiza una revisión básica guiada.',
             'Letra clara, márgenes respetados y revisa corrigiendo la mayoría de fallos.',
             'Presentación impecable y revisión autónoma eficaz antes de entregar.'
@@ -492,7 +513,7 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           id: 'postura',
           name: 'Postura y Contacto Visual',
           weight: 15,
-          curriculumRef: 'CE 3.2 · Bloque B (Comunicación no verbal)',
+          curriculumRef: 'CE 3.1 · Bloque B (Comunicación no verbal)',
           levels: [
             'Evita mirar al público y mantiene postura rígida o inadecuada.',
             'Contacto visual escaso; depende demasiado del soporte o notas.',
@@ -648,6 +669,7 @@ const AI_QUICK_PROMPTS = {
   oral: [
     {
       label: 'Debate',
+      cycles: ['2º Ciclo', '3º Ciclo'],
       text: 'Adapta la rúbrica de Expresión Oral para evaluar un DEBATE escolar (respeto de turnos, argumentación con razones, escucha activa y refutación respetuosa). Reequilibra los pesos al 100%.'
     },
     {
@@ -682,6 +704,7 @@ const AI_QUICK_PROMPTS = {
     },
     {
       label: 'Texto argumentativo',
+      cycles: ['3º Ciclo'],
       text: 'Adapta esta rúbrica escrita para un TEXTO ARGUMENTATIVO (tesis clara, mínimo dos argumentos con ejemplos, conectores de contraste y conclusión). Pesos al 100%.'
     },
     {
@@ -690,6 +713,11 @@ const AI_QUICK_PROMPTS = {
     }
   ]
 };
+
+function getAiQuickPrompts(mod, cycle) {
+  const list = AI_QUICK_PROMPTS[mod] || AI_QUICK_PROMPTS.oral;
+  return list.filter((chip) => !Array.isArray(chip.cycles) || chip.cycles.includes(cycle));
+}
 
 // ============================================================================
 // UTILIDADES GENERALES
@@ -2425,7 +2453,7 @@ function renderAiDrawer() {
   // Chips rápidos diferenciados por modalidad
   const chipsContainer = $('ai-quick-chips');
   if (isMod) {
-    const chips = AI_QUICK_PROMPTS[mod] || AI_QUICK_PROMPTS.oral;
+    const chips = getAiQuickPrompts(mod, activeCourse.cycle);
     chipsContainer.innerHTML = chips.map((chip, idx) => `
       <button type="button" data-ai-chip="${idx}" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border transition-colors bg-white dark:bg-zinc-800/80 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700/80">+ ${escapeHtml(chip.label)}</button>
     `).join('');
@@ -2713,8 +2741,10 @@ REGLAS ESTRICTAS:
 1. Mantén el enfoque específico de ${modLabel} (${mod === 'oral' ? 'debate, exposición, entrevista, teatro, podcast...' : 'cuento, carta, noticia, texto argumentativo, descripción...'}).
 2. La suma de todos los "weight" (enteros) DEBE ser exactamente 100.
 3. Todos los criterios deben tener exactamente el mismo número de descriptores en "levels" que elementos tenga "levelLabels" (entre 3 y 7).
-4. Incluye siempre en "curriculumRef" la referencia al Decreto 61/2022 para ${activeCourse.cycle}.
-5. Devuelve estrictamente el JSON solicitado.`;
+4. Incluye siempre en "curriculumRef" la referencia exacta al Decreto 61/2022 para ${activeCourse.cycle} (recuerda: comunicación no verbal en producción oral es CE 3.1; interacción/escucha/turnos es CE 3.2).
+5. Conserva los "id" existentes en los criterios que se mantengan o editen para no perder puntuaciones ya marcadas; asigna nuevos IDs únicamente a criterios nuevos.
+6. En criterios de presentación o caligrafía, usa formulaciones inclusivas ("acorde a sus posibilidades individuales") que no penalicen dificultades grafomotoras.
+7. Devuelve estrictamente el JSON solicitado.`;
 
       const userText = `MODALIDAD: ${modLabel}\nCURSO: ${activeCourse.name} (${activeCourse.grade} · ${activeCourse.cycle})\nRÚBRICA ACTUAL:\n${JSON.stringify(rubric, null, 2)}\n\nINSTRUCCIÓN DEL DOCENTE:\n${promptText || `Adapta la rúbrica de ${modLabel} basándote en los archivos adjuntos.`}`;
 
@@ -2877,17 +2907,31 @@ async function generateEvolutionAnalysis() {
   if (btn) { btn.disabled = true; btn.textContent = 'Analizando...'; }
 
   try {
-    const summary = history.map((ev) => ({
-      modalidad: MODALITY_META[ev.modality === 'escrita' ? 'escrita' : 'oral'].label,
-      fecha: new Date(ev.date).toLocaleDateString('es-ES'),
-      actividad: ev.taskTitle,
-      notaSobre10: Number((ev.totalGrade || 0).toFixed(2)),
-      calificacion: getOfficialGrade(ev.totalGrade || 0).label,
-      adaptacion: ev.adaptationType || 'Estándar',
-      observaciones: ev.teacherComment || 'Sin observaciones'
-    }));
+    const summary = history.map((ev) => {
+      const evMod = ev.modality === 'escrita' ? 'escrita' : 'oral';
+      const fallbackCriteria = (activeCourse.rubrics && activeCourse.rubrics[evMod] && activeCourse.rubrics[evMod].criteria) || [];
+      const snapCriteria = (ev.rubricSnapshot && Array.isArray(ev.rubricSnapshot.criteria) && ev.rubricSnapshot.criteria) || fallbackCriteria;
+      const maxLvl = (ev.rubricSnapshot && ev.rubricSnapshot.levelLabels && ev.rubricSnapshot.levelLabels.length) || 5;
+      return {
+        modalidad: MODALITY_META[evMod].label,
+        fecha: new Date(ev.date).toLocaleDateString('es-ES'),
+        actividad: ev.taskTitle,
+        notaSobre10: Number((ev.totalGrade || 0).toFixed(2)),
+        calificacion: getOfficialGrade(ev.totalGrade || 0).label,
+        adaptacion: ev.adaptationType || 'Estándar',
+        observaciones: ev.teacherComment || 'Sin observaciones',
+        criterios: snapCriteria.map((c) => ({
+          criterio: c.name,
+          nivelAlcanzado: `${(ev.scores && ev.scores[c.id]) || '-'}/${maxLvl}`
+        }))
+      };
+    });
 
+    const cycleContext = DECRETO_61_2022_BY_CYCLE[activeCourse.cycle] || DECRETO_61_2022_BY_CYCLE['2º Ciclo'];
     const systemPrompt = `Eres un tutor/a de ${activeCourse.grade} (${activeCourse.cycle}, Decreto 61/2022, Comunidad de Madrid).
+Marco curricular de referencia (ajusta estrictamente las fortalezas, aspectos a reforzar y propuestas a este ciclo):
+${cycleContext}
+
 Redacta una valoración evolutiva breve, clara y constructiva en español sobre el desempeño del alumno/a en Expresión Oral y/o Escrita.
 Estructura en 4 bloques cortos con texto plano limpio:
 1. RESUMEN DE LA EVOLUCIÓN.
@@ -3911,7 +3955,7 @@ function bindEvents() {
     if (val === 'feedback_default') {
       $('ai-prompt-input').value = `Analiza la evidencia adjunta (${MODALITY_META[mod].label}, ${getActiveCourse().grade}), sugiere los niveles por criterio y redacta un feedback formativo constructivo.`;
     } else {
-      const chip = (AI_QUICK_PROMPTS[mod] || [])[Number(val)];
+      const chip = getAiQuickPrompts(mod, getActiveCourse().cycle)[Number(val)];
       if (chip) $('ai-prompt-input').value = chip.text;
     }
   });

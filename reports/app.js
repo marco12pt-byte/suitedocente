@@ -56,7 +56,10 @@ const CURRICULUM_CHIPS = {
     { label: '+ Comprensión lectora', text: 'Comprensión lectora inicial (personajes, secuencia de hechos y preguntas sencillas).' },
     { label: '+ Escritura y grafía', text: 'Escritura inicial, grafía legible y construcción de oraciones sencillas.' },
     { label: '+ Expresión oral', text: 'Expresión y comprensión oral en actividades de aula.' },
-    { label: '+ Cuaderno y rutinas', text: 'Presentación del cuaderno, seguimiento de instrucciones y rutinas diarias.' }
+    { label: '+ Cuaderno y rutinas', text: 'Presentación del cuaderno, seguimiento de instrucciones y rutinas diarias.' },
+    { label: '+ Sociales: entorno y clima', text: 'Ciencias Sociales (1.º ciclo): entorno madrileño, paisajes, agua y tiempo atmosférico.' },
+    { label: '+ Sociales: tiempo e historia', text: 'Ciencias Sociales (1.º ciclo): medida y orden temporal, fuentes orales e historia local.' },
+    { label: '+ Sociales: convivencia', text: 'Ciencias Sociales (1.º ciclo): normas de convivencia, diversidad, seguridad vial y cuidado del entorno.' }
   ],
   Y6: [
     { label: '+ Comprensión lectora', text: 'Comprensión lectora (ideas principales, secundarias e inferencias en distintos textos).' },
@@ -64,7 +67,10 @@ const CURRICULUM_CHIPS = {
     { label: '+ Ortografía y tildes', text: 'Ortografía, acentuación y revisión autónoma de textos propios.' },
     { label: '+ Gramática y vocabulario', text: 'Aplicación de gramática, categorías gramaticales y precisión léxica.' },
     { label: '+ Fluidez lectora y oral', text: 'Lectura en voz alta con entonación y expresión oral estructurada.' },
-    { label: '+ Cuaderno y autonomía', text: 'Organización del cuaderno, hábitos de estudio y trabajo autónomo.' }
+    { label: '+ Cuaderno y autonomía', text: 'Organización del cuaderno, hábitos de estudio y trabajo autónomo.' },
+    { label: '+ Sociales: geografía', text: 'Ciencias Sociales (3.º ciclo): geografía física y política de España y Europa (mapas, relieve, ríos y climas).' },
+    { label: '+ Sociales: historia', text: 'Ciencias Sociales (3.º ciclo): cronología y causalidad desde la Edad Media hasta la actualidad.' },
+    { label: '+ Sociales: ciudadanía', text: 'Ciencias Sociales (3.º ciclo): instituciones democráticas (Constitución/UE), conciencia medioambiental y consumo responsable.' }
   ],
   Y7: [
     { label: '+ Comprensión inferencial', text: 'Comprensión lectora inferencial y justificación de respuestas con evidencias del texto.' },
@@ -72,8 +78,17 @@ const CURRICULUM_CHIPS = {
     { label: '+ Ortografía y revisión', text: 'Aplicación autónoma de reglas ortográficas, acentuación y revisión crítica de borradores.' },
     { label: '+ Exposiciones orales', text: 'Exposiciones orales estructuradas, claridad comunicativa y precisión léxica.' },
     { label: '+ Deberes y autonomía', text: 'Constancia con las tareas de casa, organización del cuaderno y hábitos de estudio.' },
-    { label: '+ Pensamiento crítico', text: 'Análisis de fuentes, relación de contenidos y argumentación fundamentada.' }
+    { label: '+ Pensamiento crítico', text: 'Análisis de fuentes, relación de contenidos y argumentación fundamentada.' },
+    { label: '+ Sociales: mapas y TIG', text: 'Ciencias Sociales (3.º ciclo): mapas, variables demográficas, España, Europa y mundo con fuentes geográficas (TIG).' },
+    { label: '+ Sociales: memoria y cambio', text: 'Ciencias Sociales (3.º ciclo): relaciones de causalidad, simultaneidad y sucesión (Edad Media a Contemporánea) y memoria democrática.' },
+    { label: '+ Sociales: UE y ODS', text: 'Ciencias Sociales (3.º ciclo): valores constitucionales y de la UE, ODS y huella ecológica.' }
   ]
+};
+
+const LOMLOE_CYCLE_ANCHORS = {
+  Y2: 'CURRICULUM STAGE ANCHOR (Decreto 61/2022, Comunidad de Madrid — 1.º Ciclo EP, 1.º–2.º Primaria): Lengua focuses on oral expression, early reading, sentence-level writing, natural/phonetic spelling, word spacing, capital letters, full stop and guided revision (CE 5.1, CE 9.2 accompanied); Sociales focuses on local Madrid environment, landscapes, basic time sequences and coexistence. Do NOT suggest upper-cycle targets in next_steps (e.g. full Spanish accentuation rules, multi-paragraph essays or fully autonomous editing).',
+  Y6: 'CURRICULUM STAGE ANCHOR (Decreto 61/2022, Comunidad de Madrid — 3.º Ciclo EP, 5.º–6.º Primaria): Lengua covers inferential reading, structured multi-paragraph writing, full accentuation/punctuation rules, cohesion and autonomous self-review; Sociales covers Spain/Europe geography, Middle Ages to Contemporary history, Constitution/EU institutions and sustainability. Do NOT suggest early-phonics beginner targets in next_steps unless explicitly stated in teacher ILP/DEA notes.',
+  Y7: 'CURRICULUM STAGE ANCHOR (Decreto 61/2022, Comunidad de Madrid — 3.º Ciclo EP, 5.º–6.º Primaria reference): Lengua covers inferential reading, cohesive structured texts, full accentuation/punctuation rules and autonomous draft review; Sociales covers Spain/Europe/world geography with TIG sources, historical causality (Middle Ages–Contemporary), democratic memory, EU values, SDGs and ecological footprint. Do NOT suggest early-phonics beginner targets in next_steps unless explicitly stated in teacher ILP/DEA notes.'
 };
 
 const LEARNING_HABITS_RUBRIC = {
@@ -1261,6 +1276,8 @@ function buildSystemPrompt(courseId, student) {
   const lines = [
     'You are an experienced Spanish Specialist Teacher' + (tutorMode ? ' and Form Tutor' : '') + ' at ' + getSchoolContextString() + ', writing official school reports for ' + meta.label + '.',
     'Refer to the pupil strictly by their first name ONLY: "' + firstName + '" (NEVER include surnames, parenthetical initials, or any other student name).',
+    '',
+    LOMLOE_CYCLE_ANCHORS[meta.stage] || LOMLOE_CYCLE_ANCHORS.Y6,
     '',
     styleBlock,
     '',

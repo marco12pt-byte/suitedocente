@@ -307,7 +307,7 @@ function getCycleCriteria(cycle, levelCount = 4, subject = 'lengua') {
       'Anota con regularidad Fecha → OA → actividad, diferencia apartados con orden y aprovecha muy bien las páginas al cambiar de sesión.',
       'Escritura muy legible y constante acorde a sus posibilidades individuales, márgenes cuidados, buen uso de subrayados y notable limpieza.',
       'Completa todas o casi todas las tareas con buen desarrollo, siguiendo con rigor las consignas del OA.',
-      'Buen dominio de la ortografía reglada básica, acentuación y puntuación del 2.º ciclo, con redacción clara y coherente.',
+      'Buen dominio de la ortografía reglada básica, concordancia y signos de puntuación del 2.º ciclo, con redacción clara y coherente.',
       'Revisa y corrige con autonomía creciente sus errores, incorporando casi siempre el feedback en actividades posteriores.'
     ],
     ciclo3: [
@@ -1534,8 +1534,8 @@ async function runGeminiAssistant() {
       'Reglas obligatorias:',
       '1. La suma de los "weight" de todos los criterios debe ser exactamente 100 (enteros positivos).',
       '2. La app soporta 4 niveles (N1 En inicio 1pt, N2 Necesita apoyo 4pts, N3 Adecuado 7pts, N4 Excelente 10pts) y 5 niveles (N1 En inicio 2pts, N2 Necesita apoyo 4pts, N3 Adecuado 6pts, N4 Avanzado 8pts, N5 Excelente 10pts).',
-      '3. Incluye códigos exactos de Competencias Específicas y Criterios de Evaluación del Decreto 61/2022 (ej. CE 4 (4.1), CE 5 (5.1), CE 9 (9.1), CE 9 (9.2) en Lengua; CE 1 (1.1), CE 1 (1.2), CE 3 (3.1) en Sociales).',
-      '4. En 1.º Ciclo (Year 2 / 1.º–2.º Primaria), respeta el carácter acompañado (criterios 5.1 y 9.2) y limita la ortografía a ortografía natural/fonética, separación de palabras, mayúscula inicial y punto final.',
+      '3. Incluye códigos exactos de Competencias Específicas y Criterios de Evaluación del Decreto 61/2022 (en Lengua: CE 4 (4.1), CE 5 (5.1), CE 9 (9.1), CE 9 (9.2); en Sociales cuando proceda: CE 1 (1.1), CE 1 (1.2), CE 1 (1.3), CE 2 (2.1; y 2.2 en 3.º ciclo), CE 3 (3.1, 3.2), CE 5 (5.1, 5.2)).',
+      '4. Respeta estrictamente la progresión del ciclo para no mezclar contenidos: en Lengua, 1.º ciclo (Year 2 / 1.º–2.º EP) mantiene el carácter acompañado (5.1 y 9.2) y se limita a ortografía natural/fonética, separación de palabras, mayúscula inicial y punto final; 2.º ciclo trabaja ortografía reglada básica (b/v, g/j, ll/y, r/rr, h, c/qu, z/c, d/z, s/z) y puntuación básica sin exigir aún reglas completas de acentuación; 3.º ciclo aborda ortografía reglada, acentuación completa (agudas, llanas, esdrújulas, diptongos e hiatos), cohesión, sintaxis y revisión autónoma (9.2). En Sociales, 1.º ciclo se centra en entorno cercano/Comunidad de Madrid, nociones temporales básicas y convivencia; 2.º ciclo en geografía de España y Prehistoria–Edad Antigua (3.1/3.2); 3.º ciclo en España, Europa y mundo, Edad Media–Actualidad (3.1/3.2), Constitución/UE (5.1/5.2) y sostenibilidad (2.1/2.2).',
       '5. En criterios de presentación/legibilidad, formula descriptores inclusivos ("acorde a sus posibilidades individuales") que no penalicen dificultades grafomotoras.',
       '6. Si el docente pide 5 niveles, fija "levelCount": 5 con 5 descriptores; si pide 4 niveles, fija "levelCount": 4 con 4 descriptores; si no menciona cambiar de escala, conserva activeCourse.levelCount.',
       '7. Si requestedAction es "update_current", conserva los "id" existentes (c1, c2...) en los criterios que se mantengan o editen para no perder notas ya puestas; asigna nuevos IDs (c6, c7...) si añades criterios.',

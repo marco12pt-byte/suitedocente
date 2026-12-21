@@ -413,10 +413,16 @@ function injectStylesOnce() {
   document.head.appendChild(style);
 }
 
+const DEFAULT_MODALITY_OPTIONS = [
+  { value: 'all', label: 'Todas (Oral y Escrita)' },
+  { value: 'oral', label: 'Solo Expresión Oral' },
+  { value: 'escrita', label: 'Solo Expresión Escrita' }
+];
+
 function filterItems(allItems, opts) {
   let list = allItems.slice();
 
-  if (opts.supportsModality && (opts.modality === 'oral' || opts.modality === 'escrita')) {
+  if (opts.supportsModality && opts.modality && opts.modality !== 'all') {
     list = list.filter(it => it.modalityKey === opts.modality);
   }
 
@@ -694,13 +700,9 @@ function ensureModalDom() {
             <label for="sd-cutout-scope">Qué evaluaciones incluir</label>
             <select id="sd-cutout-scope" class="sd-cutout-select"></select>
           </div>
-          <div class="sd-cutout-field" id="sd-cutout-mod-wrap" style="max-width:200px;">
-            <label for="sd-cutout-mod">Modalidad</label>
-            <select id="sd-cutout-mod" class="sd-cutout-select">
-              <option value="all">Todas (Oral y Escrita)</option>
-              <option value="oral">Solo Expresión Oral</option>
-              <option value="escrita">Solo Expresión Escrita</option>
-            </select>
+          <div class="sd-cutout-field" id="sd-cutout-mod-wrap" style="max-width:220px;">
+            <label for="sd-cutout-mod" id="sd-cutout-mod-label">Modalidad</label>
+            <select id="sd-cutout-mod" class="sd-cutout-select"></select>
           </div>
           <div class="sd-cutout-field" style="max-width:230px;">
             <label for="sd-cutout-cols">Diseño en hoja A4</label>
@@ -787,9 +789,24 @@ export function openCutoutModal(config) {
     });
   }
 
-  modSel.value = supportsModality && (config.initialModality === 'oral' || config.initialModality === 'escrita')
+  const modOptions = Array.isArray(config.modalityOptions) && config.modalityOptions.length
+    ? config.modalityOptions
+    : DEFAULT_MODALITY_OPTIONS;
+  const modLabelEl = document.getElementById('sd-cutout-mod-label');
+  if (modLabelEl) {
+    modLabelEl.textContent = config.modalityFieldLabel || 'Modalidad';
+  }
+  modSel.innerHTML = '';
+  modOptions.forEach(optData => {
+    const opt = document.createElement('option');
+    opt.value = optData.value;
+    opt.textContent = optData.label;
+    modSel.appendChild(opt);
+  });
+
+  modSel.value = supportsModality && config.initialModality && modOptions.some(o => o.value === config.initialModality)
     ? config.initialModality
-    : 'all';
+    : (modOptions.some(o => o.value === 'all') ? 'all' : modOptions[0].value);
   colsSel.value = '2';
   chkOnlyComment.checked = false;
   chkScore.checked = true;

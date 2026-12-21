@@ -1,0 +1,21 @@
+{
+  "name": "Lectura Studio · Fluidez y Comprensión EP",
+  "short_name": "Lectura",
+  "description": "Evaluación de fluidez lectora en voz alta (cronómetro y PPM) y comprensión literal, inferencial y crítica para 1º a 6º de Educación Primaria (Decreto 61/2022, Comunidad de Madrid).",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f8fb",
+  "theme_color": "#7c3aed",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

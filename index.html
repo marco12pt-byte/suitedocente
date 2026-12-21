@@ -39,7 +39,7 @@
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
-      max-width: 1020px;
+      max-width: 1120px;
       margin: 0 auto;
       padding: 32px 20px 28px;
     }
@@ -94,8 +94,17 @@
 
     .grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 18px;
+    }
+
+    .grid > .card {
+      grid-column: span 2;
+    }
+
+    .grid > .card:nth-last-child(2):nth-child(3n + 1),
+    .grid > .card:nth-last-child(1):nth-child(3n + 2) {
+      grid-column: span 3;
     }
 
     .card {
@@ -250,6 +259,22 @@
       color: var(--muted);
     }
 
+    @media (max-width: 959px) {
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .grid > .card,
+      .grid > .card:nth-last-child(2):nth-child(3n + 1),
+      .grid > .card:nth-last-child(1):nth-child(3n + 2) {
+        grid-column: auto;
+      }
+
+      .grid > .card:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+      }
+    }
+
     @media (max-width: 680px) {
       .page {
         padding: 20px 14px 24px;
@@ -257,6 +282,13 @@
 
       .grid {
         grid-template-columns: 1fr;
+      }
+
+      .grid > .card,
+      .grid > .card:nth-last-child(2):nth-child(3n + 1),
+      .grid > .card:nth-last-child(1):nth-child(3n + 2),
+      .grid > .card:last-child:nth-child(odd) {
+        grid-column: auto;
       }
 
       .card {
@@ -355,6 +387,26 @@
             <span class="chip">1º–6º EP</span>
             <span class="chip">Oral y Escrita</span>
             <span class="chip">Decreto 61/2022</span>
+            <span class="chip">Copiloto IA</span>
+          </div>
+          <span class="card-action">Abrir aplicación <span aria-hidden="true">&rarr;</span></span>
+        </a>
+
+        <a class="card" href="./lectura/">
+          <div class="card-top">
+            <div class="icon-box" style="background:#f5f3ff; border-color:#ddd6fe;">
+              <img src="./lectura/icon.svg" alt="Icono de Lectura" width="52" height="52">
+            </div>
+            <span class="badge badge-active">Activa</span>
+          </div>
+          <h2>Lectura</h2>
+          <p>
+            Evaluación de fluidez lectora en voz alta (cronómetro y PPM) y comprensión literal, inferencial y crítica para 1º a 6º EP (Decreto 61/2022), con generador IA de textos y fichas A4.
+          </p>
+          <div class="card-meta" aria-label="Características principales">
+            <span class="chip">1º–6º EP</span>
+            <span class="chip">Fluidez y PPM</span>
+            <span class="chip">Comprensión</span>
             <span class="chip">Copiloto IA</span>
           </div>
           <span class="card-action">Abrir aplicación <span aria-hidden="true">&rarr;</span></span>

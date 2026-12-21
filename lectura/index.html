@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Lectura Studio · Fluidez y Comprensión (1º–6º EP)</title>
+  <meta name="description" content="Evaluación de fluidez lectora en voz alta (cronómetro y PPM) y comprensión literal, inferencial y crítica para 1º a 6º de Educación Primaria conforme al Decreto 61/2022 (Comunidad de Madrid)." />
+  <meta name="theme-color" content="#7c3aed" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js CDN (defer para no bloquear renderizado) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="bg-[#F6F8FB] dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 font-sans antialiased transition-colors duration-200">
+
+  <!-- TOAST FLOTANTE -->
+  <div id="toast-container" class="fixed top-5 right-5 z-[80] flex flex-col gap-2 pointer-events-none" aria-live="polite"></div>
+
+  <!-- OVERLAY MÓVIL -->
+  <div id="mobile-sidebar-overlay" class="fixed inset-0 bg-black/50 backdrop-blur-[2px] z-40 hidden lg:hidden"></div>
+
+  <!-- CONTENEDOR PRINCIPAL DE LA APP (OCULTO EN @media print) -->
+  <div id="app-shell" class="min-h-screen flex">
+
+    <!-- ================================================================== -->
+    <!-- BARRA LATERAL                                                      -->
+    <!-- ================================================================== -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 lg:z-30 h-screen w-72 shrink-0 border-r bg-white dark:bg-zinc-900/95 border-slate-200/80 dark:border-zinc-800 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0">
+      <div class="flex flex-col flex-1 min-h-0">
+        <!-- Marca -->
+        <div class="px-5 h-16 flex items-center justify-between border-b border-slate-200/80 dark:border-zinc-800">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="./icon.svg" alt="Lectura Studio" class="w-9 h-9 rounded-xl shadow-sm shrink-0" width="36" height="36" />
+            <div class="leading-tight min-w-0">
+              <div class="font-bold text-sm tracking-tight truncate">Lectura Studio</div>
+              <div class="text-[11px] font-medium text-slate-500 dark:text-zinc-400 truncate">Fluidez y Comprensión</div>
+            </div>
+          </div>
+          <button id="btn-close-sidebar" type="button" class="lg:hidden p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800" aria-label="Cerrar menú">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="p-3.5 space-y-5 overflow-y-auto flex-1">
+          <a href="../" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 dark:text-zinc-400 hover:text-violet-600 dark:hover:text-violet-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            SuiteDocente
+          </a>
+
+          <!-- Navegación principal -->
+          <nav class="space-y-1" aria-label="Vistas principales">
+            <div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+              Espacio de Trabajo
+            </div>
+
+            <button type="button" data-view="fluidez" class="nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                Fluidez (voz alta)
+              </span>
+              <span id="nav-badge-fluidez" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+            </button>
+
+            <button type="button" data-view="comprension" class="nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                Comprensión lectora
+              </span>
+              <span id="nav-badge-comprension" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full"></span>
+            </button>
+
+            <button type="button" data-view="textos" class="nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                Copiloto IA y Textos
+              </span>
+              <span id="nav-badge-textos" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full"></span>
+            </button>
+
+            <button type="button" data-view="historial" class="nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                Historial y Evolución
+              </span>
+              <span id="nav-badge-historial" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full"></span>
+            </button>
+
+            <button type="button" data-view="rubricas" class="nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+                Rúbricas y Rangos PPM
+              </span>
+            </button>
+          </nav>
+
+          <!-- Selector rápido de curso activo (1º–6º EP) -->
+          <div class="space-y-1.5">
+            <div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+              Curso activo (1º–6º EP)
+            </div>
+            <div id="sidebar-grades-grid" class="grid grid-cols-3 gap-1.5 px-1"></div>
+            <div class="px-2 pt-1 text-[10px] leading-snug text-slate-400 dark:text-zinc-500">
+              RGPD: usa únicamente códigos anónimos de alumnado (ej. <code>EP3-01</code>).
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pie del Sidebar -->
+      <div class="p-3.5 border-t border-slate-200/80 dark:border-zinc-800 space-y-2">
+        <button id="btn-open-ai-settings" type="button" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition-colors bg-white dark:bg-zinc-800/80 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700/80">
+          <span class="flex items-center gap-2 truncate">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+            <span id="sidebar-api-label" class="truncate">Conectar API AI Studio</span>
+          </span>
+          <svg class="w-3.5 h-3.5 opacity-60 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </button>
+
+        <div class="flex items-center justify-between gap-2 px-0.5 pt-0.5">
+          <button id="btn-sync-status" type="button" class="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-[11px] font-medium text-slate-600 dark:text-zinc-300 transition-colors min-w-0" title="Configurar modo local o sincronización Firebase">
+            <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+            <span id="sync-text" class="truncate">Modo local aislado</span>
+          </button>
+
+          <button id="btn-toggle-dark" type="button" class="p-1.5 rounded-lg border bg-white dark:bg-zinc-800/80 hover:bg-slate-50 dark:hover:bg-zinc-800 border-slate-200 dark:border-zinc-700/80 transition-colors shrink-0" title="Cambiar entre modo claro y oscuro" aria-label="Cambiar tema">
+            <svg id="icon-moon" class="w-3.5 h-3.5 text-violet-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+            <svg id="icon-sun" class="w-3.5 h-3.5 text-amber-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ================================================================== -->
+    <!-- ÁREA PRINCIPAL                                                     -->
+    <!-- ================================================================== -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- TOPBAR STICKY -->
+      <header id="topbar" class="sticky top-0 z-20 h-16 px-4 sm:px-6 border-b bg-white/85 dark:bg-zinc-950/85 border-slate-200/80 dark:border-zinc-800/80 backdrop-blur-md flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="btn-open-sidebar" type="button" class="lg:hidden p-2 rounded-xl border bg-white dark:bg-zinc-800/80 border-slate-200 dark:border-zinc-700/80 text-slate-700 dark:text-zinc-200" aria-label="Abrir menú">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 id="topbar-title" class="text-base sm:text-lg font-bold truncate">Fluidez lectora (voz alta)</h1>
+              <span id="topbar-cycle-badge" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap shrink-0 bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-200/80 dark:border-violet-500/30">
+                Decreto 61/2022 · 2º Ciclo
+              </span>
+            </div>
+            <p id="topbar-subtitle" class="text-xs truncate text-slate-500 dark:text-zinc-400">3º EP · Lectura en voz alta y comprensión</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-topbar-cutouts" type="button" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold bg-white dark:bg-zinc-800/80 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700/80 transition-colors" title="Tarjetas recortables de feedback">
+            ✂️ Recortables
+          </button>
+          <button id="btn-topbar-generator" type="button" class="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 hover:brightness-110 shadow-md shadow-violet-500/20 transition-all">
+            <svg class="w-4 h-4 text-amber-200 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+            <span class="hidden sm:inline">Generador IA</span>
+            <span class="sm:hidden">IA</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- CUERPO DINÁMICO -->
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6 pb-32">
+
+        <!-- ============================================================== -->
+        <!-- VISTA 1: FLUIDEZ LECTORA (VOZ ALTA)                            -->
+        <!-- ============================================================== -->
+        <section id="view-fluidez" class="space-y-5">
+
+          <!-- Aviso si edita registro histórico con rubricSnapshot -->
+          <div id="fluidez-snapshot-banner" class="hidden rounded-xl border px-4 py-2.5 text-xs bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200">
+            Editando una evaluación histórica de Fluidez con su <b>instantánea de rúbrica original (<code>rubricSnapshot</code>)</b>. Los cambios posteriores en la rúbrica del ciclo no alteran esta evaluación.
+          </div>
+
+          <!-- Metadatos -->
+          <div class="rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="fluidez-mode-label" class="text-xs font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">Nueva Evaluación · Fluidez en voz alta</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="fluidez-library-select" class="px-3 py-1.5 rounded-xl border text-xs font-semibold bg-violet-50 dark:bg-violet-500/10 border-violet-200 dark:border-violet-500/30 text-violet-800 dark:text-violet-200 max-w-[260px]">
+                  <option value="">Cargar texto de Biblioteca...</option>
+                </select>
+                <button id="btn-fluidez-edit-rubric" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white dark:bg-zinc-800/80 hover:bg-slate-50 dark:hover:bg-zinc-800 border-slate-200 dark:border-zinc-700/80 text-slate-700 dark:text-zinc-200">
+                  Editar rúbrica / PPM
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div>
+                <label for="fluidez-grade" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Curso</label>
+                <select id="fluidez-grade" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></select>
+              </div>
+              <div>
+                <label for="fluidez-group" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Grupo</label>
+                <input id="fluidez-group" type="text" list="groups-datalist" placeholder="Ej. A" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+              <div>
+                <label for="fluidez-term" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Trimestre</label>
+                <select id="fluidez-term" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+                  <option value="1º">1º Trimestre</option>
+                  <option value="2º">2º Trimestre</option>
+                  <option value="3º">3º Trimestre</option>
+                </select>
+              </div>
+              <div>
+                <label for="fluidez-student" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Código alumno/a (RGPD)</label>
+                <input id="fluidez-student" type="text" list="students-datalist" placeholder="Ej. EP3-01" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              <div class="md:col-span-2">
+                <label for="fluidez-text-title" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Título o referencia del texto leído</label>
+                <input id="fluidez-text-title" type="text" placeholder="Ej. El mapa del río encantado (U3)" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+              <div>
+                <label for="fluidez-adaptation" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Atención a la diversidad (Arts. 14–16)</label>
+                <select id="fluidez-adaptation" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+                  <option value="Estándar">Evaluación Estándar</option>
+                  <option value="Apoyo / DUA">Medidas DUA / Apoyo Ordinario</option>
+                  <option value="Adaptación DEA">Adaptación Acceso DEA (Dislexia/TDAH)</option>
+                  <option value="ACNEE">Adaptación Significativa (ACNEE)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Panel plegable con texto de lectura activo -->
+            <details id="fluidez-passage-panel" class="hidden rounded-xl border border-violet-200/80 dark:border-violet-500/30 bg-violet-50/40 dark:bg-violet-500/5">
+              <summary class="cursor-pointer px-4 py-2.5 text-xs font-bold text-violet-800 dark:text-violet-300 flex items-center justify-between gap-2">
+                <span id="fluidez-passage-summary">Mostrar texto de lectura para seguimiento en voz alta</span>
+                <span id="fluidez-passage-words" class="font-semibold opacity-80">0 palabras</span>
+              </summary>
+              <div class="px-4 pb-4 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="inline-flex p-0.5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
+                    <button type="button" data-passage-variant="standard" class="fluidez-variant-btn px-2.5 py-1 rounded-md text-[11px] font-bold">Estándar</button>
+                    <button type="button" data-passage-variant="dua" class="fluidez-variant-btn px-2.5 py-1 rounded-md text-[11px] font-bold">DUA / DEA</button>
+                  </div>
+                  <button id="btn-fluidez-print-passage" type="button" class="text-[11px] font-semibold text-violet-700 dark:text-violet-300 hover:underline">
+                    Imprimir ficha A4 (B/N)
+                  </button>
+                </div>
+                <div id="fluidez-passage-body" class="p-3.5 rounded-xl bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-sm leading-relaxed whitespace-pre-wrap max-h-60 overflow-y-auto"></div>
+              </div>
+            </details>
+          </div>
+
+          <!-- Cronómetro integrado + PPM + Precisión -->
+          <div class="rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-sm sm:text-base font-bold">Cronómetro y cálculo de velocidad / precisión</h2>
+                <p class="text-xs text-slate-500 dark:text-zinc-400">Calcula automáticamente <b>PPM brutas</b>, <b>PPM netas</b> y <b>% de precisión</b> según el tiempo y los errores.</p>
+              </div>
+              <div class="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800">
+                <button type="button" data-timer-mode="60" class="timer-mode-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">60 segundos</button>
+                <button type="button" data-timer-mode="free" class="timer-mode-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Tiempo libre</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+              <!-- Reloj y controles -->
+              <div class="lg:col-span-5 rounded-2xl border p-4 bg-slate-50/90 dark:bg-zinc-950/70 border-slate-200/80 dark:border-zinc-800 flex flex-col justify-between gap-4">
+                <div class="flex items-center justify-between gap-2">
+                  <span id="timer-status-badge" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-slate-200/80 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">Listo</span>
+                  <span id="timer-mode-hint" class="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Cuenta atrás 01:00</span>
+                </div>
+
+                <div class="text-center py-1">
+                  <div id="timer-display" class="text-5xl font-black tracking-tight tabular-nums text-violet-700 dark:text-violet-300">01:00</div>
+                  <div class="mt-2 inline-flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
+                    <label for="fluidez-elapsed-seconds">Segundos leídos:</label>
+                    <input id="fluidez-elapsed-seconds" type="number" min="0" max="3600" step="1" value="0" class="w-20 px-2 py-1 rounded-lg border text-center font-bold tabular-nums bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-700 text-slate-900 dark:text-zinc-100" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                  <button id="btn-timer-start" type="button" class="py-2.5 px-3 rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white shadow-sm transition-colors">
+                    Iniciar
+                  </button>
+                  <button id="btn-timer-pause" type="button" disabled class="py-2.5 px-3 rounded-xl text-xs font-bold border bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200 disabled:opacity-40 transition-colors">
+                    Pausar
+                  </button>
+                  <button id="btn-timer-reset" type="button" class="py-2.5 px-3 rounded-xl text-xs font-bold border bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-700 transition-colors">
+                    Reiniciar
+                  </button>
+                </div>
+              </div>
+
+              <!-- Palabras + Contadores rápidos -->
+              <div class="lg:col-span-7 flex flex-col justify-between gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label for="fluidez-total-words" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Palabras totales del texto</label>
+                    <input id="fluidez-total-words" type="number" min="0" max="5000" value="120" class="w-full px-3 py-2.5 rounded-xl border text-base font-bold tabular-nums bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+                  </div>
+                  <div>
+                    <div class="flex items-center justify-between mb-1">
+                      <label for="fluidez-words-read" class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Palabras leídas</label>
+                      <button id="btn-fluidez-copy-total" type="button" class="text-[11px] font-bold text-violet-600 dark:text-violet-400 hover:underline">= Total</button>
+                    </div>
+                    <input id="fluidez-words-read" type="number" min="0" max="5000" value="0" class="w-full px-3 py-2.5 rounded-xl border text-base font-bold tabular-nums bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div class="rounded-xl border p-3.5 bg-rose-50/50 dark:bg-rose-500/10 border-rose-200/80 dark:border-rose-500/30 flex items-center justify-between gap-3">
+                    <div>
+                      <div class="text-xs font-bold text-rose-800 dark:text-rose-200">Errores / omisiones</div>
+                      <div class="text-[10px] text-rose-600/80 dark:text-rose-300/80">Restan en PPM netas y precisión</div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" data-counter="errors" data-delta="-1" class="counter-btn w-9 h-9 rounded-xl border border-rose-300 dark:border-rose-500/40 bg-white dark:bg-zinc-900 font-black text-lg text-rose-700 dark:text-rose-300 hover:bg-rose-100">−</button>
+                      <span id="fluidez-errors-count" class="w-9 text-center text-xl font-black tabular-nums text-rose-800 dark:text-rose-200">0</span>
+                      <button type="button" data-counter="errors" data-delta="1" class="counter-btn w-9 h-9 rounded-xl bg-rose-600 hover:bg-rose-700 font-black text-lg text-white">+</button>
+                    </div>
+                  </div>
+
+                  <div class="rounded-xl border p-3.5 bg-amber-50/50 dark:bg-amber-500/10 border-amber-200/80 dark:border-amber-500/30 flex items-center justify-between gap-3">
+                    <div>
+                      <div class="text-xs font-bold text-amber-800 dark:text-amber-200">Rectificaciones</div>
+                      <div class="text-[10px] text-amber-700/80 dark:text-amber-300/80">Autocorrecciones (registro formativo)</div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" data-counter="selfCorrections" data-delta="-1" class="counter-btn w-9 h-9 rounded-xl border border-amber-300 dark:border-amber-500/40 bg-white dark:bg-zinc-900 font-black text-lg text-amber-700 dark:text-amber-300 hover:bg-amber-100">−</button>
+                      <span id="fluidez-corrections-count" class="w-9 text-center text-xl font-black tabular-nums text-amber-800 dark:text-amber-200">0</span>
+                      <button type="button" data-counter="selfCorrections" data-delta="1" class="counter-btn w-9 h-9 rounded-xl bg-amber-500 hover:bg-amber-600 font-black text-lg text-white">+</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- KPIs calculados en vivo -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+              <div class="rounded-xl border p-3.5 bg-slate-50/80 dark:bg-zinc-950/60 border-slate-200/80 dark:border-zinc-800">
+                <div class="text-[11px] font-bold uppercase text-slate-500 dark:text-zinc-400">PPM brutas</div>
+                <div id="kpi-gross-ppm" class="text-3xl font-black tabular-nums mt-0.5 text-slate-800 dark:text-zinc-100">0</div>
+                <div class="text-[10px] text-slate-500 dark:text-zinc-400">palabras / minuto</div>
+              </div>
+              <div class="rounded-xl border p-3.5 bg-violet-50/70 dark:bg-violet-500/10 border-violet-200/80 dark:border-violet-500/30">
+                <div class="text-[11px] font-bold uppercase text-violet-700 dark:text-violet-300">PPM netas</div>
+                <div id="kpi-net-ppm" class="text-3xl font-black tabular-nums mt-0.5 text-violet-700 dark:text-violet-300">0</div>
+                <div class="text-[10px] text-violet-600/80 dark:text-violet-300/80">(leídas − errores) / min</div>
+              </div>
+              <div class="rounded-xl border p-3.5 bg-slate-50/80 dark:bg-zinc-950/60 border-slate-200/80 dark:border-zinc-800">
+                <div class="text-[11px] font-bold uppercase text-slate-500 dark:text-zinc-400">% Precisión</div>
+                <div id="kpi-accuracy" class="text-3xl font-black tabular-nums mt-0.5 text-emerald-600 dark:text-emerald-400">0%</div>
+                <div id="kpi-accuracy-label" class="text-[10px] font-semibold text-slate-500 dark:text-zinc-400">Sin datos</div>
+              </div>
+              <div class="rounded-xl border p-3.5 bg-slate-50/80 dark:bg-zinc-950/60 border-slate-200/80 dark:border-zinc-800">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[11px] font-bold uppercase text-slate-500 dark:text-zinc-400">Orientativo</span>
+                  <button id="btn-jump-ppm-ranges" type="button" class="text-[10px] font-bold text-violet-600 dark:text-violet-400 hover:underline">Editar</button>
+                </div>
+                <div id="kpi-ppm-range" class="text-xl font-black tabular-nums mt-1 text-slate-800 dark:text-zinc-100">60–85 PPM</div>
+                <div id="kpi-ppm-status" class="text-[10px] font-semibold text-slate-500 dark:text-zinc-400">Rango orientativo editable</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rúbrica de indicadores observables de fluidez -->
+          <div id="fluidez-criteria-list" class="space-y-4"></div>
+
+          <!-- Observaciones formativas -->
+          <div class="rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="fluidez-comment" class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Observaciones formativas y feedback</label>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-quick-note="fluidez" data-note="Silabeo puntual en palabras polisílabas." class="px-2 py-1 rounded-lg text-[10px] font-semibold border border-slate-200 dark:border-zinc-700 hover:bg-violet-50 dark:hover:bg-violet-500/10">+ Silabeo puntual</button>
+                <button type="button" data-quick-note="fluidez" data-note="Buena entonación y respeto de pausas." class="px-2 py-1 rounded-lg text-[10px] font-semibold border border-slate-200 dark:border-zinc-700 hover:bg-violet-50 dark:hover:bg-violet-500/10">+ Buena entonación</button>
+                <button type="button" data-quick-note="fluidez" data-note="Autocorrige errores con autonomía." class="px-2 py-1 rounded-lg text-[10px] font-semibold border border-slate-200 dark:border-zinc-700 hover:bg-violet-50 dark:hover:bg-violet-500/10">+ Autocorrige</button>
+                <button type="button" data-quick-note="fluidez" data-note="Conviene respetar mejor puntos y comas." class="px-2 py-1 rounded-lg text-[10px] font-semibold border border-slate-200 dark:border-zinc-700 hover:bg-violet-50 dark:hover:bg-violet-500/10">+ Puntuación</button>
+              </div>
+            </div>
+            <textarea id="fluidez-comment" rows="3" placeholder="Anota fortalezas y aspectos concretos a reforzar en lectura en voz alta..." class="w-full px-4 py-3 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></textarea>
+          </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- VISTA 2: COMPRENSIÓN LECTORA                                   -->
+        <!-- ============================================================== -->
+        <section id="view-comprension" class="hidden space-y-5">
+
+          <div id="comp-snapshot-banner" class="hidden rounded-xl border px-4 py-2.5 text-xs bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200">
+            Editando una evaluación histórica de Comprensión con su <b>instantánea de rúbrica original (<code>rubricSnapshot</code>)</b>.
+          </div>
+
+          <!-- Metadatos -->
+          <div class="rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="comp-mode-label" class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Nueva Evaluación · Comprensión lectora</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="comp-library-select" class="px-3 py-1.5 rounded-xl border text-xs font-semibold bg-indigo-50 dark:bg-indigo-500/10 border-indigo-200 dark:border-indigo-500/30 text-indigo-800 dark:text-indigo-200 max-w-[260px]">
+                  <option value="">Cargar preguntas de Biblioteca...</option>
+                </select>
+                <button id="btn-comp-edit-rubric" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white dark:bg-zinc-800/80 hover:bg-slate-50 dark:hover:bg-zinc-800 border-slate-200 dark:border-zinc-700/80 text-slate-700 dark:text-zinc-200">
+                  Editar rúbrica
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div>
+                <label for="comp-grade" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Curso</label>
+                <select id="comp-grade" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></select>
+              </div>
+              <div>
+                <label for="comp-group" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Grupo</label>
+                <input id="comp-group" type="text" list="groups-datalist" placeholder="Ej. A" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+              <div>
+                <label for="comp-term" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Trimestre</label>
+                <select id="comp-term" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+                  <option value="1º">1º Trimestre</option>
+                  <option value="2º">2º Trimestre</option>
+                  <option value="3º">3º Trimestre</option>
+                </select>
+              </div>
+              <div>
+                <label for="comp-student" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Código alumno/a (RGPD)</label>
+                <input id="comp-student" type="text" list="students-datalist" placeholder="Ej. EP3-01" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              <div class="md:col-span-2">
+                <label for="comp-text-title" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Título o referencia del texto</label>
+                <input id="comp-text-title" type="text" placeholder="Ej. El mapa del río encantado (U3)" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+              <div>
+                <label for="comp-adaptation" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Atención a la diversidad (Arts. 14–16)</label>
+                <select id="comp-adaptation" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+                  <option value="Estándar">Evaluación Estándar</option>
+                  <option value="Apoyo / DUA">Medidas DUA / Apoyo Ordinario</option>
+                  <option value="Adaptación DEA">Adaptación Acceso DEA (Dislexia/TDAH)</option>
+                  <option value="ACNEE">Adaptación Significativa (ACNEE)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Modalidad de lectura y modo de puntuación -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1 border-t border-slate-100 dark:border-zinc-800">
+              <div class="flex flex-col gap-1.5 pt-2">
+                <span class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Modalidad de lectura</span>
+                <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800">
+                  <button type="button" data-reading-mode="voz_alta" class="reading-mode-btn py-2 px-3 rounded-lg text-xs font-bold transition-all">Lectura en voz alta</button>
+                  <button type="button" data-reading-mode="silenciosa" class="reading-mode-btn py-2 px-3 rounded-lg text-xs font-bold transition-all">Lectura silenciosa</button>
+                </div>
+              </div>
+              <div class="flex flex-col gap-1.5 pt-2">
+                <span class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Modo de puntuación</span>
+                <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800">
+                  <button type="button" data-scoring-mode="levels" class="scoring-mode-btn py-2 px-3 rounded-lg text-xs font-bold transition-all">Por niveles (rúbrica)</button>
+                  <button type="button" data-scoring-mode="questions" class="scoring-mode-btn py-2 px-3 rounded-lg text-xs font-bold transition-all">Por preguntas (ítem a ítem)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Resumen de los 3 niveles en vivo -->
+          <div class="grid grid-cols-3 gap-3">
+            <div class="rounded-xl border p-3.5 bg-emerald-50/60 dark:bg-emerald-500/10 border-emerald-200/80 dark:border-emerald-500/30">
+              <div class="text-[11px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Literal</div>
+              <div id="comp-kpi-literal" class="text-2xl font-black tabular-nums mt-0.5 text-emerald-800 dark:text-emerald-200">—</div>
+              <div id="comp-kpi-literal-sub" class="text-[10px] text-emerald-700/80 dark:text-emerald-300/80">Información explícita</div>
+            </div>
+            <div class="rounded-xl border p-3.5 bg-sky-50/60 dark:bg-sky-500/10 border-sky-200/80 dark:border-sky-500/30">
+              <div class="text-[11px] font-bold uppercase text-sky-700 dark:text-sky-300">Inferencial</div>
+              <div id="comp-kpi-inferencial" class="text-2xl font-black tabular-nums mt-0.5 text-sky-800 dark:text-sky-200">—</div>
+              <div id="comp-kpi-inferencial-sub" class="text-[10px] text-sky-700/80 dark:text-sky-300/80">Deducción e implícitos</div>
+            </div>
+            <div class="rounded-xl border p-3.5 bg-violet-50/60 dark:bg-violet-500/10 border-violet-200/80 dark:border-violet-500/30">
+              <div class="text-[11px] font-bold uppercase text-violet-700 dark:text-violet-300">Crítica / Valorativa</div>
+              <div id="comp-kpi-critica" class="text-2xl font-black tabular-nums mt-0.5 text-violet-800 dark:text-violet-200">—</div>
+              <div id="comp-kpi-critica-sub" class="text-[10px] text-violet-700/80 dark:text-violet-300/80">Opinión y reflexión</div>
+            </div>
+          </div>
+
+          <!-- Modo A: Por niveles (rúbrica) -->
+          <div id="comp-levels-panel" class="space-y-4"></div>
+
+          <!-- Modo B: Por preguntas (ítem a ítem) -->
+          <div id="comp-questions-panel" class="hidden rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold">Corrección ítem a ítem por nivel de comprensión</h3>
+                <p class="text-xs text-slate-500 dark:text-zinc-400">Puntúa cada pregunta como <b>0 (No)</b>, <b>0,5 (Parcial)</b> o <b>1 (Lograda)</b>. El sistema calcula la media /10 y el nivel ponderado de cada bloque.</p>
+              </div>
+              <button id="btn-comp-add-question" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
+                + Añadir pregunta
+              </button>
+            </div>
+            <div id="comp-questions-list" class="space-y-3"></div>
+          </div>
+
+          <!-- Observación rápida / contraste + Observaciones formativas -->
+          <div class="rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 space-y-4">
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="comp-contrast-note" class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Observación rápida / contraste (fluidez vs comprensión)</label>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-quick-note="contrast" data-note="Lee con fluidez pero le cuesta inferir." class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-zinc-700 hover:bg-indigo-50 dark:hover:bg-indigo-500/10">Lee con fluidez pero le cuesta inferir</button>
+                <button type="button" data-quick-note="contrast" data-note="Comprende mejor en silencio." class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-zinc-700 hover:bg-indigo-50 dark:hover:bg-indigo-500/10">Comprende mejor en silencio</button>
+                <button type="button" data-quick-note="contrast" data-note="Comprende mejor en voz alta." class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-zinc-700 hover:bg-indigo-50 dark:hover:bg-indigo-500/10">Comprende mejor en voz alta</button>
+                <button type="button" data-quick-note="contrast" data-note="Localiza datos literales con seguridad." class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-zinc-700 hover:bg-indigo-50 dark:hover:bg-indigo-500/10">Localiza datos literales</button>
+                <button type="button" data-quick-note="contrast" data-note="Necesita apoyo para argumentar su opinión." class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-zinc-700 hover:bg-indigo-50 dark:hover:bg-indigo-500/10">Apoyo para argumentar</button>
+              </div>
+              <input id="comp-contrast-note" type="text" placeholder="Ej. Lee con fluidez pero le cuesta inferir; comprende mejor en silencio..." class="w-full px-3.5 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+            </div>
+
+            <div>
+              <label for="comp-comment" class="block text-xs font-bold uppercase tracking-wider mb-1.5 text-slate-500 dark:text-zinc-400">Observaciones formativas y feedback</label>
+              <textarea id="comp-comment" rows="3" placeholder="Anota estrategias de comprensión observadas y propuestas de mejora..." class="w-full px-4 py-3 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></textarea>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- VISTA 3: COPILOTO IA / GENERADOR DE TEXTOS Y BIBLIOTECA        -->
+        <!-- ============================================================== -->
+        <section id="view-textos" class="hidden space-y-6">
+
+          <!-- Generador IA -->
+          <div class="rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 class="text-base sm:text-lg font-bold">Copiloto IA · Generador de textos graduados</h2>
+                <p class="text-xs text-slate-500 dark:text-zinc-400">Genera texto estándar, preguntas en 3 niveles (literal, inferencial, crítica) con clave docente y versión adaptada DUA/DEA conforme al Decreto 61/2022. <b>No introduzcas datos personales de alumnado.</b></p>
+              </div>
+              <button id="btn-text-new-manual" type="button" class="px-3.5 py-2 rounded-xl border text-xs font-bold bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-700">
+                + Crear texto manual
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div>
+                <label for="gen-grade" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Curso / Ciclo</label>
+                <select id="gen-grade" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></select>
+              </div>
+              <div>
+                <label for="gen-type" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Tipología textual</label>
+                <select id="gen-type" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+                  <option value="narrativo">Narrativo</option>
+                  <option value="informativo">Informativo</option>
+                  <option value="descriptivo">Descriptivo</option>
+                  <option value="instructivo">Instructivo</option>
+                  <option value="dialogo">Diálogo</option>
+                </select>
+              </div>
+              <div>
+                <label for="gen-words" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Extensión aprox. (palabras)</label>
+                <input id="gen-words" type="number" min="40" max="600" step="10" value="140" class="w-full px-3 py-2.5 rounded-xl border text-sm font-bold tabular-nums bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+              <div>
+                <label for="gen-difficulty" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Dificultad</label>
+                <select id="gen-difficulty" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+                  <option value="accesible">Accesible</option>
+                  <option value="adecuada" selected>Adecuada al curso</option>
+                  <option value="reto">Reto</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <label for="gen-topic" class="block text-xs font-semibold text-slate-500 dark:text-zinc-400">Temática motivadora</label>
+              <input id="gen-topic" type="text" placeholder="Ej. Un invento reciclado para ahorrar agua en el cole" class="w-full px-3.5 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-topic-chip="Una biblioteca secreta en el barrio" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-zinc-700 hover:bg-violet-50 dark:hover:bg-violet-500/10">Biblioteca secreta</button>
+                <button type="button" data-topic-chip="Cómo viaja una gota de agua desde la sierra de Madrid" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-zinc-700 hover:bg-violet-50 dark:hover:bg-violet-500/10">Ciclo del agua</button>
+                <button type="button" data-topic-chip="Receta para preparar un desayuno saludable en familia" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-zinc-700 hover:bg-violet-50 dark:hover:bg-violet-500/10">Receta saludable</button>
+                <button type="button" data-topic-chip="Un robot curioso que aprende a cuidar el huerto escolar" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-zinc-700 hover:bg-violet-50 dark:hover:bg-violet-500/10">Robot y huerto</button>
+                <button type="button" data-topic-chip="Dos amigos organizan una carrera solidaria" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 dark:border-zinc-700 hover:bg-violet-50 dark:hover:bg-violet-500/10">Diálogo solidario</button>
+              </div>
+            </div>
+
+            <div>
+              <label for="gen-notes" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Indicaciones pedagógicas adicionales (opcional)</label>
+              <input id="gen-notes" type="text" placeholder="Ej. Incluir signos de interrogación y exclamación para trabajar entonación; vocabulario cercano." class="w-full px-3.5 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+            </div>
+
+            <div id="gen-error-box" class="hidden p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs"></div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div class="text-xs text-slate-500 dark:text-zinc-400">
+                Modelo activo: <code id="gen-active-model" class="font-bold text-violet-600 dark:text-violet-400">gemini-3.8-flash</code>
+                · <button id="btn-gen-open-ai-cfg" type="button" class="font-semibold text-violet-600 dark:text-violet-400 hover:underline">Configurar API</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-gen-cancel" type="button" class="hidden px-4 py-2.5 rounded-xl border text-xs font-bold border-rose-300 dark:border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-50">
+                  Cancelar
+                </button>
+                <button id="btn-gen-run" type="button" class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-violet-600 to-indigo-600 hover:brightness-110 shadow-sm disabled:opacity-60">
+                  <span id="btn-gen-run-label">Generar texto con IA</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel de Vista previa obligatoria y edición -->
+          <div id="text-editor-panel" class="hidden rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-amber-300/90 dark:border-amber-500/40 shadow-sm space-y-5">
+            <div class="rounded-xl px-4 py-2.5 text-xs bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+              <span id="text-editor-banner"><strong>Vista previa editable:</strong> revisa y ajusta el contenido antes de guardarlo en la biblioteca o enviarlo al cronómetro.</span>
+              <button id="btn-editor-discard" type="button" class="font-bold hover:underline">Cerrar editor</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div class="sm:col-span-2">
+                <label for="ed-title" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Título del texto</label>
+                <input id="ed-title" type="text" class="w-full px-3.5 py-2 rounded-xl border text-sm font-bold bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+              <div>
+                <label for="ed-grade" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Curso</label>
+                <select id="ed-grade" class="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></select>
+              </div>
+              <div>
+                <label for="ed-type" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Tipología</label>
+                <select id="ed-type" class="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+                  <option value="narrativo">Narrativo</option>
+                  <option value="informativo">Informativo</option>
+                  <option value="descriptivo">Descriptivo</option>
+                  <option value="instructivo">Instructivo</option>
+                  <option value="dialogo">Diálogo</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Texto graduado estándar -->
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="ed-standard-text" class="text-xs font-bold uppercase tracking-wider text-violet-600 dark:text-violet-400">Texto graduado (versión estándar)</label>
+                <span id="ed-standard-stats" class="text-xs font-semibold text-slate-500 dark:text-zinc-400">0 palabras</span>
+              </div>
+              <textarea id="ed-standard-text" rows="7" class="w-full p-4 rounded-xl border text-sm leading-relaxed bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></textarea>
+            </div>
+
+            <!-- Preguntas de comprensión (3 bloques + clave docente) -->
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Preguntas de comprensión + clave de corrección docente</h3>
+              </div>
+              <div id="ed-questions-container" class="space-y-4"></div>
+            </div>
+
+            <!-- Versión adaptada DUA / DEA -->
+            <div class="space-y-3 rounded-2xl border p-4 bg-violet-50/40 dark:bg-violet-500/5 border-violet-200/80 dark:border-violet-500/30">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="ed-dua-text" class="text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-300">Versión adaptada DUA / DEA</label>
+                <span id="ed-dua-stats" class="text-xs font-semibold text-slate-500 dark:text-zinc-400">0 palabras</span>
+              </div>
+              <textarea id="ed-dua-text" rows="6" placeholder="Frases más cortas, vocabulario cercano y estructura clara..." class="w-full p-4 rounded-xl border text-sm leading-relaxed bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></textarea>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div>
+                  <label for="ed-dua-vocab" class="block text-xs font-semibold mb-1 text-slate-600 dark:text-zinc-300">Vocabulario de apoyo (una entrada por línea: <code>término: definición</code>)</label>
+                  <textarea id="ed-dua-vocab" rows="4" class="w-full p-3 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></textarea>
+                </div>
+                <div>
+                  <label for="ed-dua-hints" class="block text-xs font-semibold mb-1 text-slate-600 dark:text-zinc-300">Pistas de lectura (una por línea)</label>
+                  <textarea id="ed-dua-hints" rows="4" class="w-full p-3 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- Acciones del editor -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-zinc-800">
+              <div class="flex flex-wrap gap-2">
+                <button id="btn-ed-send-fluidez" type="button" class="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white">
+                  Enviar al cronómetro de fluidez
+                </button>
+                <button id="btn-ed-send-comp" type="button" class="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
+                  Usar en Comprensión
+                </button>
+                <button id="btn-ed-print" type="button" class="px-3.5 py-2.5 rounded-xl text-xs font-bold border bg-white dark:bg-zinc-800 border-slate-300 dark:border-zinc-700 hover:bg-slate-50">
+                  Ficha A4 (B/N)
+                </button>
+              </div>
+              <button id="btn-ed-save" type="button" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">
+                Guardar en Biblioteca
+              </button>
+            </div>
+          </div>
+
+          <!-- Biblioteca de textos guardados -->
+          <div class="rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 space-y-4">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-base font-bold">Biblioteca de textos (<span id="library-count">0</span>)</h3>
+                <p class="text-xs text-slate-500 dark:text-zinc-400">Textos guardados localmente y sincronizados en la nube para reutilizar en distintos grupos.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <input id="lib-search" type="text" placeholder="Buscar título o tema..." class="px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+                <select id="lib-filter-grade" class="px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+                  <option value="all">Todos los cursos</option>
+                </select>
+                <select id="lib-filter-type" class="px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+                  <option value="all">Todas tipologías</option>
+                  <option value="narrativo">Narrativo</option>
+                  <option value="informativo">Informativo</option>
+                  <option value="descriptivo">Descriptivo</option>
+                  <option value="instructivo">Instructivo</option>
+                  <option value="dialogo">Diálogo</option>
+                </select>
+              </div>
+            </div>
+            <div id="library-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+          </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- VISTA 4: HISTORIAL, FILTROS Y EVOLUCIÓN                        -->
+        <!-- ============================================================== -->
+        <section id="view-historial" class="hidden space-y-5">
+
+          <!-- Filtros y exportaciones -->
+          <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800">
+                <button type="button" data-hist-type="fluidez" class="hist-type-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Fluidez (voz alta)</button>
+                <button type="button" data-hist-type="comprension" class="hist-type-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Comprensión</button>
+                <button type="button" data-hist-type="all" class="hist-type-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Resumen lista</button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-hist-cutouts" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white">✂️ Recortables</button>
+                <button id="btn-hist-reports" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white" title="Copiar resumen con secciones Lectura y Comprensión">Copiar para Reports</button>
+                <button id="btn-hist-csv" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white">CSV (Excel)</button>
+                <button id="btn-hist-json" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold border bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700">Backup JSON</button>
+                <label class="px-3 py-2 rounded-xl text-xs font-semibold border bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 cursor-pointer">
+                  Restaurar JSON
+                  <input id="input-import-json" type="file" accept=".json" class="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-2 border-t border-slate-100 dark:border-zinc-800">
+              <select id="hist-filter-grade" class="px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+                <option value="all">Todos los cursos</option>
+              </select>
+              <select id="hist-filter-group" class="px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+                <option value="all">Todos los grupos</option>
+              </select>
+              <select id="hist-filter-term" class="px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+                <option value="all">Todos trimestres</option>
+                <option value="1º">1º Trimestre</option>
+                <option value="2º">2º Trimestre</option>
+                <option value="3º">3º Trimestre</option>
+              </select>
+              <select id="hist-filter-student" class="px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+                <option value="all">Todo alumnado</option>
+              </select>
+              <input id="hist-search" type="text" placeholder="Buscar código o texto..." class="col-span-2 sm:col-span-1 px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+            </div>
+
+            <p class="text-[11px] text-slate-500 dark:text-zinc-400">
+              Las métricas y gráficas de <b>Fluidez</b> y <b>Comprensión</b> se mantienen estrictamente separadas para no mezclar criterios incompatibles.
+            </p>
+          </div>
+
+          <!-- KPIs específicos -->
+          <div id="hist-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+
+          <!-- Gráficas Chart.js independientes -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div id="card-chart-fluidez" class="rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
+              <div class="mb-3">
+                <h3 class="font-bold text-sm">Evolución de Fluidez (PPM y % Precisión)</h3>
+                <p class="text-xs text-slate-500 dark:text-zinc-400">PPM netas, PPM brutas y % precisión en lectura en voz alta.</p>
+              </div>
+              <div class="chart-box">
+                <canvas id="chart-fluidez"></canvas>
+              </div>
+              <div id="chart-fluidez-empty" class="hidden h-48 items-center justify-center text-xs text-slate-500 dark:text-zinc-400 text-center">Sin registros de Fluidez con los filtros actuales.</div>
+            </div>
+
+            <div id="card-chart-comp" class="rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
+              <div class="mb-3 flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="font-bold text-sm">Perfil Medio de Comprensión Lectora</h3>
+                  <p class="text-xs text-slate-500 dark:text-zinc-400">Media sobre 10 por nivel (Literal, Inferencial y Crítica).</p>
+                </div>
+                <span id="comp-modality-summary" class="text-[10px] font-semibold text-right text-slate-500 dark:text-zinc-400"></span>
+              </div>
+              <div class="chart-box">
+                <canvas id="chart-comprension"></canvas>
+              </div>
+              <div id="chart-comp-empty" class="hidden h-48 items-center justify-center text-xs text-slate-500 dark:text-zinc-400 text-center">Sin registros de Comprensión con los filtros actuales.</div>
+            </div>
+          </div>
+
+          <!-- Lista agrupada por código de alumno -->
+          <div id="hist-list" class="space-y-4"></div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- VISTA 5: RÚBRICAS EDITABLES Y RANGOS PPM ORIENTATIVOS          -->
+        <!-- ============================================================== -->
+        <section id="view-rubricas" class="hidden space-y-5">
+          <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800">
+              <button type="button" data-rubric-tab="fluidez" class="rubric-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Rúbrica Fluidez</button>
+              <button type="button" data-rubric-tab="comprension" class="rubric-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Rúbrica Comprensión</button>
+              <button type="button" data-rubric-tab="ppm" class="rubric-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Rangos PPM (Orientativos)</button>
+            </div>
+            <div id="rubric-cycle-picker" class="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800">
+              <button type="button" data-rubric-cycle="1º Ciclo" class="rubric-cycle-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">1º Ciclo</button>
+              <button type="button" data-rubric-cycle="2º Ciclo" class="rubric-cycle-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">2º Ciclo</button>
+              <button type="button" data-rubric-cycle="3º Ciclo" class="rubric-cycle-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">3º Ciclo</button>
+            </div>
+          </div>
+
+          <!-- Editor de rúbrica -->
+          <div id="rubric-editor-wrap" class="space-y-4">
+            <div class="rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 id="rubric-editor-title" class="text-base sm:text-lg font-bold">Rúbrica</h2>
+                  <p class="text-xs text-slate-500 dark:text-zinc-400">Los cambios solo afectan a nuevas evaluaciones; los registros guardados conservan su <code>rubricSnapshot</code> original.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span id="rubric-weight-badge" class="text-xs font-bold px-3 py-1 rounded-full border">Suma: 100%</span>
+                  <button id="btn-rubric-balance" type="button" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white">Equilibrar al 100%</button>
+                  <button id="btn-rubric-reset" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 hover:bg-slate-50">Restablecer oficial</button>
+                </div>
+              </div>
+              <div id="rubric-level-labels" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+            </div>
+            <div id="rubric-criteria-editor" class="space-y-4"></div>
+          </div>
+
+          <!-- Editor de Rangos PPM Orientativos -->
+          <div id="ppm-editor-wrap" class="hidden rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 class="text-base sm:text-lg font-bold">Rangos orientativos de velocidad lectora (PPM)</h2>
+                <p class="text-xs text-slate-500 dark:text-zinc-400">
+                  <b>Aviso importante:</b> el Decreto 61/2022 <b>no</b> prescribe baremos numéricos obligatorios de PPM. Estos valores son meramente <b>orientativos</b> para acompañar la observación docente y pueden editarse libremente según tu centro.
+                </p>
+              </div>
+              <button id="btn-ppm-reset" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold border bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 hover:bg-slate-50">
+                Restablecer orientativos
+              </button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-200 dark:border-zinc-800 text-left text-xs uppercase text-slate-500 dark:text-zinc-400">
+                    <th class="py-2.5 pr-3">Curso</th>
+                    <th class="py-2.5 pr-3">Ciclo</th>
+                    <th class="py-2.5 pr-3">Mín. orientativo (PPM)</th>
+                    <th class="py-2.5 pr-3">Óptimo orientativo (PPM)</th>
+                    <th class="py-2.5">Nota pedagógica (editable)</th>
+                  </tr>
+                </thead>
+                <tbody id="ppm-ranges-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- BARRA FLOTANTE INFERIOR (Vistas Fluidez / Comprensión) -->
+      <div id="floating-score-bar" class="fixed bottom-4 left-4 right-4 lg:left-[19rem] z-30 pointer-events-none flex justify-center">
+        <div class="pointer-events-auto w-full max-w-5xl rounded-2xl border shadow-2xl backdrop-blur-xl px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3 bg-white/95 dark:bg-zinc-900/90 border-slate-200/90 dark:border-zinc-700/80 text-slate-900 dark:text-white">
+          <div class="flex items-center gap-3">
+            <div class="text-2xl sm:text-3xl font-black tracking-tight tabular-nums">
+              <span id="live-total-score">0.00</span><span class="text-xs font-semibold ml-0.5 text-slate-400 dark:text-zinc-500">/10</span>
+            </div>
+            <div class="flex flex-col">
+              <span id="live-official-badge" class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border w-fit">IN · Insuficiente</span>
+              <span id="live-progress-text" class="text-[11px] mt-0.5 text-slate-500 dark:text-zinc-400">0/5 criterios marcados</span>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-eval-clear" type="button" class="px-3 py-2 rounded-xl border text-xs font-semibold bg-white dark:bg-zinc-800/80 hover:bg-slate-50 border-slate-200 dark:border-zinc-700/80 text-slate-700 dark:text-zinc-200">
+              Limpiar
+            </button>
+            <button id="btn-eval-save" type="button" class="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-violet-600 hover:bg-violet-700 shadow-sm transition-all">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+              <span id="btn-eval-save-label">Guardar Fluidez</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- RAÍZ DE IMPRESIÓN A4 B/N LIMPIA                                      -->
+  <!-- ==================================================================== -->
+  <div id="print-worksheet-root" aria-hidden="true"></div>
+
+  <!-- DATALISTS REUTILIZABLES -->
+  <datalist id="students-datalist"></datalist>
+  <datalist id="groups-datalist"></datalist>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL: GOOGLE AI STUDIO (AISLADO EN _privateAi)                      -->
+  <!-- ==================================================================== -->
+  <div id="modal-ai-settings" class="modal-backdrop fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800">
+      <div class="p-5 border-b border-slate-200/80 dark:border-zinc-800 flex justify-between items-center">
+        <h3 class="text-base font-bold">Conexión con Google AI Studio</h3>
+        <button data-close-modal="modal-ai-settings" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800" aria-label="Cerrar">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 text-sm">
+        <div class="p-3.5 rounded-xl border text-xs leading-relaxed bg-violet-50 dark:bg-violet-500/10 border-violet-100 dark:border-violet-500/30 text-violet-900 dark:text-violet-200">
+          Introduce tu propia clave de <b>Google AI Studio</b>. Se guarda únicamente en este dispositivo (<code>lectura_private_ai</code>) y, si lo activas abajo, en tu espacio privado <code>_privateAi</code> de Firestore (<code>lectura_app/{userId}</code>). <b>Nunca</b> se incluye en backups JSON ni en CSV.
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <label for="cfg-api-key" class="block text-xs font-bold uppercase text-slate-500 dark:text-zinc-400">API Key de Google AI Studio</label>
+            <div class="flex items-center gap-2">
+              <span id="ai-key-status" class="text-[11px] font-semibold text-amber-700 dark:text-amber-400">Sin clave</span>
+              <button id="btn-clear-api-key" type="button" class="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline">Limpiar</button>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <input id="cfg-api-key" type="password" autocomplete="off" placeholder="Pega aquí tu clave de Google AI Studio" class="flex-1 px-3.5 py-2.5 rounded-xl border text-sm font-mono bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+            <button id="btn-toggle-key-vis" type="button" class="px-3 py-2 rounded-xl border text-xs font-semibold bg-white dark:bg-zinc-800/80 border-slate-200 dark:border-zinc-700/80">Ver</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <label for="cfg-gemini-model" class="block text-xs font-bold uppercase text-slate-500 dark:text-zinc-400">Modelo Gemini</label>
+            <button id="btn-detect-models" type="button" class="text-xs font-semibold text-violet-600 dark:text-violet-400 hover:underline">Detectar disponibles</button>
+          </div>
+          <select id="cfg-gemini-model" class="w-full px-3.5 py-2.5 rounded-xl border text-sm font-medium bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100">
+            <option value="gemini-3.8-flash">Gemini 3.8 Flash (Recomendado · Gratis)</option>
+            <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Más rápido · Gratis)</option>
+            <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
+            <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+            <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+          </select>
+          <p id="gemini-model-hint" class="text-[11px] text-slate-500 dark:text-zinc-400 mt-1">Si tarda demasiado o alcanzas el límite por minuto, cambia a Flash-Lite.</p>
+        </div>
+
+        <label class="flex items-start gap-2 text-xs text-slate-600 dark:text-zinc-300 cursor-pointer">
+          <input id="cfg-sync-ai-key" type="checkbox" checked class="mt-0.5 rounded border-slate-300 text-violet-600 focus:ring-violet-500" />
+          <span>Sincronizar esta API Key y modelo en mi Firestore privado (<code>_privateAi</code>; nunca se exporta en el Backup JSON).</span>
+        </label>
+      </div>
+
+      <div class="p-4 border-t border-slate-200/80 dark:border-zinc-800 flex justify-end gap-2">
+        <button data-close-modal="modal-ai-settings" type="button" class="px-4 py-2 rounded-xl text-sm font-medium border bg-white dark:bg-zinc-800/80 border-slate-200 dark:border-zinc-700/80">Cerrar</button>
+        <button id="btn-save-ai-settings" type="button" class="px-5 py-2 rounded-xl text-sm font-bold text-white bg-violet-600 hover:bg-violet-700">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL: ALMACENAMIENTO LOCAL Y FIREBASE                               -->
+  <!-- ==================================================================== -->
+  <div id="modal-cloud" class="modal-backdrop fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800">
+      <div class="p-5 border-b border-slate-200/80 dark:border-zinc-800 flex justify-between items-center">
+        <h3 class="text-base font-bold">Almacenamiento local y Firebase</h3>
+        <button data-close-modal="modal-cloud" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800" aria-label="Cerrar">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4 text-sm">
+        <div id="cloud-status-banner" class="p-3 rounded-xl border border-violet-200 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-500/10 text-xs text-violet-900 dark:text-violet-200 leading-relaxed">
+          <strong>Modo local aislado:</strong> tus datos se guardan solo en este dispositivo (<code>lectura_datos</code>).
+        </div>
+        <div id="cloud-auth-controls" class="flex flex-wrap gap-2"></div>
+        <details class="rounded-xl border border-slate-200 dark:border-zinc-800 p-3">
+          <summary class="cursor-pointer text-xs font-bold text-slate-600 dark:text-zinc-300">Configuración Firebase personalizada (opcional)</summary>
+          <div class="mt-3 space-y-2">
+            <textarea id="firebase-config-input" rows="5" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full p-2.5 rounded-xl border text-xs font-mono bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></textarea>
+            <div class="flex justify-end gap-2">
+              <button id="btn-reset-firebase-config" type="button" class="px-3 py-1.5 rounded-lg border text-xs font-semibold">Usar integrada</button>
+              <button id="btn-save-firebase-config" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-violet-600 text-white">Guardar</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL: VISTA PREVIA E IMPRESIÓN FICHA A4 (B/N)                       -->
+  <!-- ==================================================================== -->
+  <div id="modal-print-worksheet" class="modal-backdrop fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-5">
+    <div class="rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden border bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800">
+      <div class="p-4 sm:p-5 border-b border-slate-200/80 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold">Ficha imprimible A4 (Blanco y negro)</h3>
+          <p class="text-xs text-slate-500 dark:text-zinc-400">Alterna versión estándar, adaptada DUA/DEA y hoja de corrección docente antes de imprimir.</p>
+        </div>
+        <button data-close-modal="modal-print-worksheet" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800" aria-label="Cerrar">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="px-4 sm:px-5 py-3 bg-slate-50 dark:bg-zinc-950 border-b border-slate-200/80 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-flex p-0.5 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
+          <button type="button" data-ws-variant="standard" class="ws-variant-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Estándar</button>
+          <button type="button" data-ws-variant="dua" class="ws-variant-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Adaptada DUA/DEA</button>
+          <button type="button" data-ws-variant="teacher" class="ws-variant-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Corrección docente</button>
+        </div>
+        <button id="btn-ws-print-now" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 text-white">
+          Imprimir / Guardar PDF A4 (B/N)
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-200/80 dark:bg-zinc-950">
+        <div id="ws-preview-container" class="max-w-[190mm] mx-auto bg-white text-black shadow-lg p-6 sm:p-8 rounded-md"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL: CONFIRMAR BORRADO EVALUACIÓN                                  -->
+  <!-- ==================================================================== -->
+  <div id="modal-delete-eval" class="modal-backdrop fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="rounded-2xl shadow-2xl w-full max-w-md border bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 p-5 space-y-4">
+      <h3 class="text-base font-bold">Confirmar eliminación</h3>
+      <p id="delete-eval-msg" class="text-sm text-slate-600 dark:text-zinc-300"></p>
+      <div class="flex justify-end gap-2">
+        <button data-close-modal="modal-delete-eval" type="button" class="px-4 py-2 rounded-xl border text-xs font-semibold">Cancelar</button>
+        <button id="btn-confirm-delete-eval" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL: CONFIRMAR BORRADO TEXTO                                       -->
+  <!-- ==================================================================== -->
+  <div id="modal-delete-text" class="modal-backdrop fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="rounded-2xl shadow-2xl w-full max-w-md border bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 p-5 space-y-4">
+      <h3 class="text-base font-bold">Eliminar texto de la biblioteca</h3>
+      <p id="delete-text-msg" class="text-sm text-slate-600 dark:text-zinc-300"></p>
+      <div class="flex justify-end gap-2">
+        <button data-close-modal="modal-delete-text" type="button" class="px-4 py-2 rounded-xl border text-xs font-semibold">Cancelar</button>
+        <button id="btn-confirm-delete-text" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

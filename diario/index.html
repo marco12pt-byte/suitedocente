@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Diario de Aula · Registro Rápido</title>
+  <meta name="description" content="Cuaderno de observaciones rápidas en clase para móvil e iPad con códigos anónimos, resumen para Reports (ILP), Copiloto IA y hoja de seguimiento imprimible A4." />
+  <meta name="theme-color" content="#b45309" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+
+  <!-- TOAST FLOTANTE -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- APP PRINCIPAL -->
+  <div id="app-shell" class="app-shell">
+
+    <!-- CABECERA COMPACTA STICKY -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <a href="../" class="back-link" title="Volver a SuiteDocente" aria-label="Volver a SuiteDocente">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            <span class="back-label">Suite</span>
+          </a>
+          <div class="brand-lockup">
+            <img src="./icon.svg" alt="" class="brand-icon" width="32" height="32" />
+            <div class="brand-text">
+              <h1 class="brand-title">Diario de Aula</h1>
+              <span class="brand-sub">Registro rápido · RGPD</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Navegación escritorio (>= 900px) -->
+        <nav class="desktop-nav" aria-label="Secciones principales">
+          <button type="button" class="nav-tab is-active" data-view="quick">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            <span>Registro</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="history">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>Historial</span>
+            <span id="nav-count-desktop" class="nav-badge hidden">0</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="summary">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span>Resumen</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="settings">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <span>Ajustes</span>
+          </button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button id="btn-sync-status" type="button" class="sync-pill" title="Configurar modo local o sincronización Firebase">
+            <span id="sync-dot" class="sync-dot is-local"></span>
+            <span id="sync-text" class="sync-label">Modo local aislado</span>
+          </button>
+
+          <button id="btn-open-ai-settings" type="button" class="icon-btn" title="Configurar API de Gemini (_privateAi)" aria-label="Configurar API de Gemini">
+            <span id="ai-key-dot" class="btn-dot hidden"></span>
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+          </button>
+
+          <button id="btn-toggle-dark" type="button" class="icon-btn" title="Cambiar entre tema claro y oscuro" aria-label="Cambiar tema">
+            <svg id="icon-moon" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+            <svg id="icon-sun" class="hidden" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="main-content">
+
+      <!-- ================================================================ -->
+      <!-- VISTA 1: REGISTRO RÁPIDO (MOBILE-FIRST, < 5 SEGUNDOS)            -->
+      <!-- ================================================================ -->
+      <section id="view-quick" class="view-panel">
+        <!-- Contexto en 1 línea -->
+        <div class="context-bar card">
+          <div class="context-group">
+            <label for="quick-group-select" class="sr-only">Grupo</label>
+            <select id="quick-group-select" class="select-compact" aria-label="Curso o grupo"></select>
+          </div>
+          <div class="segmented" role="group" aria-label="Trimestre">
+            <button type="button" class="seg-btn is-active" data-quick-term="T1">T1</button>
+            <button type="button" class="seg-btn" data-quick-term="T2">T2</button>
+            <button type="button" class="seg-btn" data-quick-term="T3">T3</button>
+          </div>
+          <div id="quick-today-count" class="today-pill" title="Observaciones guardadas hoy">Hoy: 0</div>
+        </div>
+
+        <!-- Selección rápida de códigos de alumnado (simple o múltiple) -->
+        <div class="card section-card">
+          <div class="card-head">
+            <div class="card-head-title">
+              <h2>1. Alumnado <span class="muted-hint">(códigos anónimos)</span></h2>
+              <span id="quick-selected-badge" class="count-pill hidden">0 seleccionados</span>
+            </div>
+            <button id="btn-quick-clear-students" type="button" class="text-btn hidden">Limpiar</button>
+          </div>
+          <div id="quick-students-grid" class="students-grid" role="group" aria-label="Seleccionar uno o varios códigos de alumno"></div>
+          <p id="quick-students-empty" class="empty-hint hidden">
+            Este grupo aún no tiene códigos de alumnado. Añádelos en <button type="button" class="inline-link" data-view-jump="settings">Ajustes</button>.
+          </p>
+        </div>
+
+        <!-- Etiquetas rápidas en un toque -->
+        <div class="card section-card">
+          <div class="card-head">
+            <div class="card-head-title">
+              <h2>2. Etiquetas rápidas <span class="muted-hint">(un toque)</span></h2>
+              <span id="quick-tags-count" class="count-pill hidden">0 marcadas</span>
+            </div>
+            <button id="btn-quick-clear-tags" type="button" class="text-btn hidden">Quitar</button>
+          </div>
+          <div id="quick-cat-filter" class="cat-filter-strip" role="tablist" aria-label="Filtrar categorías de etiquetas"></div>
+          <div id="quick-tags-container" class="tags-groups"></div>
+        </div>
+
+        <!-- Contexto opcional + nota observable -->
+        <div class="card section-card">
+          <div class="card-head">
+            <h2>3. Detalle breve <span class="muted-hint">(opcional)</span></h2>
+          </div>
+
+          <div class="quick-meta-grid">
+            <div class="field-group">
+              <span class="field-label">Asignatura</span>
+              <div id="quick-subject-group" class="chip-select-row" role="group" aria-label="Asignatura opcional">
+                <button type="button" class="mini-chip is-active" data-quick-subject="">Sin asignar</button>
+                <button type="button" class="mini-chip" data-quick-subject="Lengua">Lengua</button>
+                <button type="button" class="mini-chip" data-quick-subject="Sociales">Sociales</button>
+                <button type="button" class="mini-chip" data-quick-subject="Tutoría">Tutoría</button>
+                <button type="button" class="mini-chip" data-quick-subject="Otra">Otra</button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">Polaridad</span>
+              <div id="quick-polarity-group" class="polarity-row" role="group" aria-label="Polaridad opcional">
+                <button type="button" class="pol-btn pol-positive" data-quick-polarity="positive">
+                  <span class="pol-dot"></span> Logro
+                </button>
+                <button type="button" class="pol-btn pol-neutral is-active" data-quick-polarity="neutral">
+                  <span class="pol-dot"></span> Neutral
+                </button>
+                <button type="button" class="pol-btn pol-attention" data-quick-polarity="attention">
+                  <span class="pol-dot"></span> Atención
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-group" style="margin-top: 12px;">
+            <label for="quick-note" class="field-label">Nota observable (1 frase breve, sin nombres reales)</label>
+            <textarea id="quick-note" class="input-textarea" rows="2" placeholder="Ej.: Inicia la tarea con apoyo visual y termina las frases propuestas con autonomía."></textarea>
+          </div>
+
+          <!-- Aviso RGPD sutil y no bloqueante -->
+          <div id="quick-rgpd-warning" class="rgpd-warning hidden" role="status">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+            <div class="rgpd-warning-text">
+              <strong>Recordatorio RGPD:</strong> parece haber un nombre propio (<span id="quick-rgpd-matches"></span>). Usa solo códigos anónimos si puedes. Puedes guardar igualmente si es una palabra normal.
+            </div>
+            <button id="btn-dismiss-rgpd-quick" type="button" class="text-btn">Ignorar</button>
+          </div>
+        </div>
+
+        <!-- Barra sticky de guardado con una mano -->
+        <div id="quick-action-bar" class="quick-action-bar">
+          <button id="btn-undo-last" type="button" class="btn btn-secondary btn-lg" disabled title="Deshacer el último guardado">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+            <span>Deshacer último</span>
+          </button>
+          <button id="btn-save-continue" type="button" class="btn btn-primary btn-lg btn-save-main">
+            <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            <span id="btn-save-continue-label">Guardar y seguir</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VISTA 2: HISTORIAL Y FILTROS                                     -->
+      <!-- ================================================================ -->
+      <section id="view-history" class="view-panel hidden">
+        <!-- Cobertura por alumno -->
+        <div id="history-coverage-card" class="card section-card">
+          <div class="card-head">
+            <div>
+              <h2>Seguimiento por alumno</h2>
+              <p class="card-desc">Pulsa un código para filtrar sus apuntes y detectar rápidamente a quién llevas tiempo sin registrar.</p>
+            </div>
+            <div class="inline-actions">
+              <button id="btn-coverage-sort" type="button" class="btn btn-ghost btn-sm">Orden: menos registrados</button>
+              <button id="btn-coverage-toggle" type="button" class="btn btn-ghost btn-sm">Ocultar</button>
+            </div>
+          </div>
+          <div id="history-coverage-grid" class="coverage-grid"></div>
+        </div>
+
+        <!-- Filtros combinables -->
+        <div class="card section-card">
+          <div class="card-head">
+            <h2>Filtros combinables</h2>
+            <div class="inline-actions">
+              <span id="history-results-count" class="count-pill">0 registros</span>
+              <button id="btn-clear-filters" type="button" class="text-btn">Limpiar filtros</button>
+            </div>
+          </div>
+          <div class="filters-grid">
+            <div class="field-group">
+              <label for="filter-group" class="field-label">Grupo</label>
+              <select id="filter-group" class="input-select"></select>
+            </div>
+            <div class="field-group">
+              <label for="filter-term" class="field-label">Trimestre</label>
+              <select id="filter-term" class="input-select">
+                <option value="all">Todos</option>
+                <option value="T1">T1</option>
+                <option value="T2">T2</option>
+                <option value="T3">T3</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="filter-student" class="field-label">Código alumno</label>
+              <select id="filter-student" class="input-select"></select>
+            </div>
+            <div class="field-group">
+              <label for="filter-subject" class="field-label">Asignatura</label>
+              <select id="filter-subject" class="input-select">
+                <option value="all">Todas</option>
+                <option value="Lengua">Lengua</option>
+                <option value="Sociales">Sociales</option>
+                <option value="Tutoría">Tutoría</option>
+                <option value="Otra">Otra</option>
+                <option value="__none__">Sin asignar</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="filter-category" class="field-label">Categoría</label>
+              <select id="filter-category" class="input-select"></select>
+            </div>
+            <div class="field-group">
+              <label for="filter-tag" class="field-label">Etiqueta</label>
+              <select id="filter-tag" class="input-select"></select>
+            </div>
+            <div class="field-group">
+              <label for="filter-polarity" class="field-label">Polaridad</label>
+              <select id="filter-polarity" class="input-select">
+                <option value="all">Todas</option>
+                <option value="positive">Logro / positivo</option>
+                <option value="neutral">Neutral / observación</option>
+                <option value="attention">Atención / apoyo</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="filter-search" class="field-label">Buscar texto</label>
+              <input id="filter-search" type="search" class="input-text" placeholder="Nota, etiqueta o código…" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Línea temporal agrupada por fecha -->
+        <div id="history-timeline" class="timeline-wrapper"></div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VISTA 3: RESUMEN PARA REPORTS Y TUTORÍAS                         -->
+      <!-- ================================================================ -->
+      <section id="view-summary" class="view-panel hidden">
+        <!-- Barra de selección -->
+        <div class="card summary-selector-bar">
+          <div class="summary-sel-item">
+            <label for="summary-group-select" class="field-label">Grupo</label>
+            <select id="summary-group-select" class="input-select"></select>
+          </div>
+          <div class="summary-sel-item summary-sel-student">
+            <label for="summary-student-select" class="field-label">Código de alumno</label>
+            <div class="student-stepper">
+              <button id="btn-summary-prev" type="button" class="icon-btn icon-btn-bordered" title="Alumno anterior" aria-label="Alumno anterior">←</button>
+              <select id="summary-student-select" class="input-select"></select>
+              <button id="btn-summary-next" type="button" class="icon-btn icon-btn-bordered" title="Alumno siguiente" aria-label="Alumno siguiente">→</button>
+            </div>
+          </div>
+          <div class="summary-sel-item">
+            <label for="summary-term-select" class="field-label">Periodo</label>
+            <select id="summary-term-select" class="input-select">
+              <option value="T1">Trimestre 1 (T1)</option>
+              <option value="T2">Trimestre 2 (T2)</option>
+              <option value="T3">Trimestre 3 (T3)</option>
+              <option value="all">Todo el curso</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="summary-empty-state" class="card empty-state hidden">
+          <h3>Sin registros todavía</h3>
+          <p>Selecciona un alumno con observaciones o añade apuntes en la pestaña Registro rápido.</p>
+          <button type="button" class="btn btn-primary" data-view-jump="quick">Ir a Registro rápido</button>
+        </div>
+
+        <div id="summary-content" class="summary-grid">
+          <!-- Tarjeta 1: Evidencias + Bloque ILP para Reports -->
+          <div class="card section-card summary-span-full">
+            <div class="card-head">
+              <div>
+                <h2>Evidencias y bloque para <em>Reports</em></h2>
+                <p class="card-desc">Formato limpio, anónimo y listo para pegar en <strong>«Evidencias personales y apoyos ILP»</strong> (sin porcentajes ni fórmulas temporales prohibidas).</p>
+              </div>
+              <span id="summary-entry-count" class="count-pill">0 apuntes</span>
+            </div>
+
+            <div class="summary-two-col">
+              <!-- Frecuencia de etiquetas -->
+              <div class="subpanel">
+                <h3 class="subpanel-title">Etiquetas más frecuentes</h3>
+                <div id="summary-tag-counts" class="freq-list"></div>
+              </div>
+
+              <!-- Cronología seleccionable -->
+              <div class="subpanel">
+                <div class="subpanel-head">
+                  <h3 class="subpanel-title">Notas observables seleccionadas</h3>
+                  <div class="inline-actions">
+                    <button id="btn-summary-check-all" type="button" class="text-btn">Todas</button>
+                    <button id="btn-summary-check-none" type="button" class="text-btn">Ninguna</button>
+                  </div>
+                </div>
+                <div id="summary-notes-list" class="summary-notes-list"></div>
+              </div>
+            </div>
+
+            <!-- Bloque editable listo para pegar -->
+            <div class="field-group" style="margin-top: 14px;">
+              <div class="label-row">
+                <label for="reports-ilp-preview" class="field-label">Texto para pegar en ILP / Evidencias personales (editable)</label>
+                <button id="btn-rebuild-ilp" type="button" class="text-btn">Regenerar desde selección</button>
+              </div>
+              <textarea id="reports-ilp-preview" class="input-textarea mono-soft" rows="4" placeholder="Marca evidencias arriba para generar el bloque…"></textarea>
+            </div>
+            <div class="action-row-end">
+              <button id="btn-copy-ilp" type="button" class="btn btn-primary btn-lg">
+                <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                Copiar bloque para ILP / Evidencias personales
+              </button>
+            </div>
+          </div>
+
+          <!-- Tarjeta 2: Copiloto IA opcional -->
+          <div class="card section-card">
+            <div class="card-head">
+              <div>
+                <h2>Copiloto IA <span class="muted-hint">(Gemini opcional)</span></h2>
+                <p class="card-desc">Transforma las evidencias marcadas en 2–4 frases prudentes y basadas solo en lo registrado. Revisa siempre el borrador antes de copiar.</p>
+              </div>
+            </div>
+
+            <div class="ai-controls-grid">
+              <div class="field-group">
+                <label for="ai-purpose-select" class="field-label">Propósito del borrador</label>
+                <select id="ai-purpose-select" class="input-select">
+                  <option value="reports">Para boletín (Reports / ILP)</option>
+                  <option value="family">Para entrevista con familias</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="ai-quick-model" class="field-label">Modelo Gemini</label>
+                <select id="ai-quick-model" class="input-select">
+                  <option value="gemini-3.8-flash">Gemini 3.8 Flash (Recomendado)</option>
+                  <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Más rápido)</option>
+                  <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
+                  <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+                  <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="ai-status-bar">
+              <span id="ai-inline-status" class="muted-small">API Key guardada en <code>_privateAi</code> (solo en tu navegador y tu Firestore privado).</span>
+              <button type="button" class="text-btn" id="btn-ai-inline-cfg">Configurar API</button>
+            </div>
+
+            <div class="inline-actions" style="margin-top: 10px;">
+              <button id="btn-ai-generate" type="button" class="btn btn-accent">
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+                <span id="btn-ai-generate-label">Generar borrador IA</span>
+              </button>
+              <button id="btn-ai-cancel" type="button" class="btn btn-danger-outline hidden">Cancelar</button>
+            </div>
+
+            <div class="field-group" style="margin-top: 12px;">
+              <label for="ai-draft-preview" class="field-label">Vista previa editable obligatoria</label>
+              <textarea id="ai-draft-preview" class="input-textarea" rows="4" placeholder="Aquí aparecerá el borrador generado para que puedas revisarlo, matizarlo y editarlo antes de usarlo…"></textarea>
+            </div>
+            <div class="inline-actions action-row-end">
+              <button id="btn-ai-copy" type="button" class="btn btn-secondary">Copiar borrador</button>
+              <button id="btn-ai-to-ilp" type="button" class="btn btn-ghost">Pasar al bloque ILP</button>
+              <button id="btn-ai-to-sheet" type="button" class="btn btn-ghost">Pasar a hoja de tutoría</button>
+            </div>
+          </div>
+
+          <!-- Tarjeta 3: Hoja de seguimiento para tutorías / familias -->
+          <div class="card section-card">
+            <div class="card-head">
+              <div>
+                <h2>Hoja de seguimiento (Tutorías / Familias)</h2>
+                <p class="card-desc">Imprimible A4 B/N en 1 página, sin tablas ni porcentajes crudos.</p>
+              </div>
+              <button id="btn-sheet-autofill" type="button" class="btn btn-ghost btn-sm">Autorrellenar</button>
+            </div>
+
+            <div class="sheet-meta-row">
+              <div class="field-group">
+                <label for="sheet-date" class="field-label">Fecha de reunión</label>
+                <input id="sheet-date" type="date" class="input-text" />
+              </div>
+              <div class="field-group">
+                <label for="sheet-next-date" class="field-label">Próxima revisión</label>
+                <input id="sheet-next-date" type="date" class="input-text" />
+              </div>
+            </div>
+
+            <div class="field-group" style="margin-top: 10px;">
+              <label for="sheet-strengths" class="field-label">1. Fortalezas observadas</label>
+              <textarea id="sheet-strengths" class="input-textarea" rows="3" placeholder="Aspectos positivos y avances observables del alumno/a…"></textarea>
+            </div>
+
+            <div class="field-group" style="margin-top: 10px;">
+              <label for="sheet-priority" class="field-label">2. Área prioritaria</label>
+              <textarea id="sheet-priority" class="input-textarea" rows="2" placeholder="Objetivo concreto y alcanzable para acompañar ahora…"></textarea>
+            </div>
+
+            <div class="field-group" style="margin-top: 10px;">
+              <span class="field-label">3. Dos acuerdos casa–colegio</span>
+              <input id="sheet-agreement-1" type="text" class="input-text" placeholder="Acuerdo 1 (ej.: lectura compartida breve 10 minutos al día)…" style="margin-bottom: 8px;" />
+              <input id="sheet-agreement-2" type="text" class="input-text" placeholder="Acuerdo 2 (ej.: revisar juntos la agenda y preparar el estuche la tarde anterior)…" />
+            </div>
+
+            <div class="field-group" style="margin-top: 10px;">
+              <label for="sheet-followup-note" class="field-label">Notas de seguimiento (opcional)</label>
+              <textarea id="sheet-followup-note" class="input-textarea" rows="2" placeholder="Espacio breve para comentarios o cómo revisar los acuerdos…"></textarea>
+            </div>
+
+            <div class="inline-actions action-row-end" style="margin-top: 14px;">
+              <button id="btn-sheet-preview" type="button" class="btn btn-secondary">Vista previa A4</button>
+              <button id="btn-sheet-print" type="button" class="btn btn-primary">
+                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                Imprimir hoja A4 (B/N)
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- VISTA 4: CONFIGURACIÓN Y COPIAS                                  -->
+      <!-- ================================================================ -->
+      <section id="view-settings" class="view-panel hidden">
+        <div class="settings-grid">
+
+          <!-- Grupos y códigos de alumnado -->
+          <div class="card section-card">
+            <div class="card-head">
+              <div>
+                <h2>Grupos y códigos de alumnado</h2>
+                <p class="card-desc">Usa únicamente códigos anónimos (p. ej. <code>EP3-01</code>), nunca nombres ni apellidos reales.</p>
+              </div>
+            </div>
+
+            <div id="settings-groups-list" class="groups-pills"></div>
+
+            <form id="form-add-group" class="inline-form">
+              <input id="new-group-name" type="text" class="input-text" placeholder="Nuevo grupo (ej. 4º EP · B)" required />
+              <select id="new-group-grade" class="input-select input-select-sm" aria-label="Nivel">
+                <option value="1º EP">1º EP</option>
+                <option value="2º EP">2º EP</option>
+                <option value="3º EP" selected>3º EP</option>
+                <option value="4º EP">4º EP</option>
+                <option value="5º EP">5º EP</option>
+                <option value="6º EP">6º EP</option>
+              </select>
+              <button type="submit" class="btn btn-primary">Crear grupo</button>
+            </form>
+
+            <div class="divider"></div>
+
+            <div id="settings-active-group-panel">
+              <div class="inline-actions-between">
+                <div class="field-group" style="flex:1; min-width: 180px;">
+                  <label for="edit-group-name" class="field-label">Nombre del grupo seleccionado</label>
+                  <div class="inline-actions">
+                    <input id="edit-group-name" type="text" class="input-text" />
+                    <button id="btn-rename-group" type="button" class="btn btn-secondary btn-sm">Guardar</button>
+                  </div>
+                </div>
+                <button id="btn-delete-group" type="button" class="btn btn-danger-outline btn-sm" style="align-self:flex-end;">Eliminar grupo</button>
+              </div>
+
+              <div class="field-group" style="margin-top: 14px;">
+                <label for="new-student-code" class="field-label">Añadir código individual</label>
+                <div class="inline-actions">
+                  <input id="new-student-code" type="text" class="input-text" placeholder="Ej. EP3-09" />
+                  <button id="btn-add-student-code" type="button" class="btn btn-secondary">Añadir</button>
+                </div>
+              </div>
+
+              <div id="settings-students-chips" class="code-chips-list"></div>
+
+              <div class="divider"></div>
+
+              <div class="field-group">
+                <label for="bulk-codes-input" class="field-label">Importación rápida de códigos (pegar lista o CSV)</label>
+                <textarea id="bulk-codes-input" class="input-textarea" rows="3" placeholder="Pega códigos separados por saltos de línea, comas o punto y coma. Ej.:&#10;EP3-01, EP3-02, EP3-03"></textarea>
+                <div class="inline-actions" style="margin-top: 8px;">
+                  <button id="btn-import-bulk-codes" type="button" class="btn btn-secondary btn-sm">Importar lista pegada</button>
+                  <label class="btn btn-ghost btn-sm file-btn">
+                    <span>Importar archivo CSV</span>
+                    <input id="input-import-codes-csv" type="file" accept=".csv,text/csv,text/plain" hidden />
+                  </label>
+                </div>
+                <p id="import-codes-feedback" class="muted-small" style="margin-top: 6px;"></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Exportación y copias -->
+          <div class="card section-card">
+            <div class="card-head">
+              <div>
+                <h2>Copias, exportación y nube</h2>
+                <p class="card-desc">Los archivos JSON y CSV nunca incluyen tu API Key de Gemini (<code>_privateAi</code>).</p>
+              </div>
+            </div>
+
+            <div class="settings-action-list">
+              <div class="settings-action-item">
+                <div>
+                  <strong>Exportar observaciones a CSV</strong>
+                  <p class="muted-small">Archivo UTF-8 con BOM listo para abrir en Excel o Google Sheets.</p>
+                </div>
+                <button id="btn-export-csv" type="button" class="btn btn-secondary">Descargar CSV</button>
+              </div>
+
+              <div class="settings-action-item">
+                <div>
+                  <strong>Exportar copia de seguridad JSON</strong>
+                  <p class="muted-small">Incluye grupos, códigos, etiquetas, apuntes y hojas de tutoría (sin API Key).</p>
+                </div>
+                <button id="btn-export-json" type="button" class="btn btn-secondary">Descargar JSON</button>
+              </div>
+
+              <div class="settings-action-item">
+                <div>
+                  <strong>Restaurar copia JSON</strong>
+                  <p class="muted-small">Sustituye los datos locales con un archivo de respaldo de Diario de Aula.</p>
+                </div>
+                <label class="btn btn-ghost file-btn">
+                  <span>Cargar JSON</span>
+                  <input id="input-import-json" type="file" accept=".json,application/json" hidden />
+                </label>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="settings-action-item">
+                <div>
+                  <strong>Sincronización Firebase (<code>diario_app</code>)</strong>
+                  <p id="settings-cloud-desc" class="muted-small">Modo local aislado en este dispositivo.</p>
+                </div>
+                <button id="btn-settings-open-cloud" type="button" class="btn btn-ghost">Configurar nube</button>
+              </div>
+
+              <div class="settings-action-item">
+                <div>
+                  <strong>API Key de Google AI Studio (Gemini)</strong>
+                  <p id="settings-ai-desc" class="muted-small">Sin configurar (el Copiloto IA es opcional).</p>
+                </div>
+                <button id="btn-settings-open-ai" type="button" class="btn btn-ghost">Configurar IA</button>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="settings-action-item">
+                <div>
+                  <strong>Vaciar registros de prueba / reiniciar</strong>
+                  <p class="muted-small">Borra únicamente los apuntes del grupo activo si quieres empezar de cero.</p>
+                </div>
+                <button id="btn-clear-group-entries" type="button" class="btn btn-danger-outline btn-sm">Vaciar apuntes del grupo</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Categorías y etiquetas rápidas -->
+          <div class="card section-card settings-span-full">
+            <div class="card-head">
+              <div>
+                <h2>Categorías y etiquetas rápidas</h2>
+                <p class="card-desc">Personaliza las categorías y botones de un toque: añadir, renombrar, cambiar color, ocultar o reordenar.</p>
+              </div>
+              <button id="btn-reset-catalog" type="button" class="btn btn-ghost btn-sm">Restablecer catálogo inicial</button>
+            </div>
+
+            <form id="form-add-category" class="inline-form" style="margin-bottom: 14px;">
+              <input id="new-category-name" type="text" class="input-text" placeholder="Nueva categoría (ej. Expresión oral)" required />
+              <select id="new-category-color" class="input-select input-select-sm" aria-label="Color">
+                <option value="sky">Azul</option>
+                <option value="indigo">Índigo</option>
+                <option value="emerald">Esmeralda</option>
+                <option value="teal">Turquesa</option>
+                <option value="amber">Ámbar</option>
+                <option value="slate">Pizarra</option>
+              </select>
+              <button type="submit" class="btn btn-primary">Añadir categoría</button>
+            </form>
+
+            <div id="settings-catalog-list" class="catalog-list"></div>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+
+    <!-- BARRA DE NAVEGACIÓN INFERIOR (MÓVIL Y TABLET < 900px) -->
+    <nav id="bottom-nav" class="bottom-nav" aria-label="Navegación principal móvil">
+      <button type="button" class="bottom-tab is-active" data-view="quick">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        <span>Registro</span>
+      </button>
+      <button type="button" class="bottom-tab" data-view="history">
+        <span class="bottom-tab-icon-wrap">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span id="nav-count-mobile" class="bottom-badge hidden">0</span>
+        </span>
+        <span>Historial</span>
+      </button>
+      <button type="button" class="bottom-tab" data-view="summary">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        <span>Resumen</span>
+      </button>
+      <button type="button" class="bottom-tab" data-view="settings">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        <span>Ajustes</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ================================================================== -->
+  <!-- MODALES                                                            -->
+  <!-- ================================================================== -->
+
+  <!-- Modal: Editar observación -->
+  <div id="modal-edit-entry" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-edit-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-edit-title">Editar observación</h3>
+        <button type="button" class="icon-btn" data-close-modal="modal-edit-entry" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="sheet-meta-row">
+          <div class="field-group">
+            <label for="edit-entry-student" class="field-label">Código alumno</label>
+            <input id="edit-entry-student" type="text" class="input-text" readonly />
+          </div>
+          <div class="field-group">
+            <label for="edit-entry-date" class="field-label">Fecha y hora</label>
+            <input id="edit-entry-date" type="datetime-local" class="input-text" />
+          </div>
+        </div>
+
+        <div class="sheet-meta-row" style="margin-top: 10px;">
+          <div class="field-group">
+            <label for="edit-entry-term" class="field-label">Trimestre</label>
+            <select id="edit-entry-term" class="input-select">
+              <option value="T1">T1</option>
+              <option value="T2">T2</option>
+              <option value="T3">T3</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="edit-entry-subject" class="field-label">Asignatura</label>
+            <select id="edit-entry-subject" class="input-select">
+              <option value="">Sin asignar</option>
+              <option value="Lengua">Lengua</option>
+              <option value="Sociales">Sociales</option>
+              <option value="Tutoría">Tutoría</option>
+              <option value="Otra">Otra</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="edit-entry-polarity" class="field-label">Polaridad</label>
+            <select id="edit-entry-polarity" class="input-select">
+              <option value="positive">Logro / positivo</option>
+              <option value="neutral">Neutral / observación</option>
+              <option value="attention">Atención / apoyo</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-group" style="margin-top: 12px;">
+          <span class="field-label">Etiquetas</span>
+          <div id="edit-entry-tags" class="edit-tags-grid"></div>
+        </div>
+
+        <div class="field-group" style="margin-top: 12px;">
+          <label for="edit-entry-note" class="field-label">Nota observable</label>
+          <textarea id="edit-entry-note" class="input-textarea" rows="3"></textarea>
+        </div>
+
+        <div id="edit-rgpd-warning" class="rgpd-warning hidden" role="status">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+          <div class="rgpd-warning-text">
+            <strong>Recordatorio RGPD:</strong> posible nombre propio (<span id="edit-rgpd-matches"></span>). No bloquea el guardado.
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="btn-edit-delete-entry" type="button" class="btn btn-danger-outline">Eliminar</button>
+        <div class="inline-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-edit-entry">Cancelar</button>
+          <button id="btn-edit-save-entry" type="button" class="btn btn-primary">Guardar cambios</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Configuración API Gemini (_privateAi) -->
+  <div id="modal-ai-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-ai-title">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-head">
+        <h3 id="modal-ai-title">Google AI Studio (Gemini)</h3>
+        <button type="button" class="icon-btn" data-close-modal="modal-ai-settings" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="card-desc" style="margin-bottom: 12px;">
+          La clave se guarda únicamente en este dispositivo y, si lo marcas, en tu documento privado de Firestore (<code>_privateAi</code>). Nunca se exporta en JSON/CSV.
+        </p>
+
+        <div class="field-group">
+          <label for="cfg-api-key" class="field-label">API Key de Gemini</label>
+          <input id="cfg-api-key" type="password" class="input-text" placeholder="AIza..." autocomplete="off" />
+        </div>
+
+        <div class="field-group" style="margin-top: 12px;">
+          <div class="label-row">
+            <label for="cfg-gemini-model" class="field-label">Modelo Gemini</label>
+            <button id="btn-detect-models" type="button" class="text-btn">Detectar disponibles</button>
+          </div>
+          <select id="cfg-gemini-model" class="input-select">
+            <option value="gemini-3.8-flash">Gemini 3.8 Flash (Recomendado)</option>
+            <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Más rápido)</option>
+            <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
+            <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+            <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+          </select>
+          <p id="gemini-model-hint" class="muted-small" style="margin-top: 4px;">Si tarda o alcanza límite por minuto, cambia a Flash-Lite.</p>
+        </div>
+
+        <label class="checkbox-row" style="margin-top: 12px;">
+          <input id="cfg-sync-ai-key" type="checkbox" checked />
+          <span>Sincronizar API Key y modelo en mi Firestore privado (<code>_privateAi</code>).</span>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button id="btn-clear-ai-key" type="button" class="btn btn-danger-outline btn-sm">Borrar clave</button>
+        <div class="inline-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-ai-settings">Cancelar</button>
+          <button id="btn-save-ai-settings" type="button" class="btn btn-primary">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Sincronización Firebase -->
+  <div id="modal-cloud-sync" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-cloud-title">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-head">
+        <h3 id="modal-cloud-title">Nube Firebase · diario_app</h3>
+        <button type="button" class="icon-btn" data-close-modal="modal-cloud-sync" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="cloud-status-box" class="cloud-status-box">
+          <strong id="cloud-status-title">Modo local aislado</strong>
+          <p id="cloud-status-detail" class="muted-small">Tus apuntes se guardan solo en este navegador hasta que inicies sesión.</p>
+        </div>
+
+        <div class="inline-actions" style="margin-top: 12px; flex-wrap: wrap;">
+          <button id="btn-cloud-signin" type="button" class="btn btn-primary">Iniciar sesión con Google</button>
+          <button id="btn-cloud-push" type="button" class="btn btn-secondary hidden">Sincronizar ahora</button>
+          <button id="btn-cloud-signout" type="button" class="btn btn-danger-outline hidden">Cerrar sesión</button>
+        </div>
+
+        <details class="advanced-details" style="margin-top: 14px;">
+          <summary>Configuración Firebase personalizada (opcional)</summary>
+          <div class="field-group" style="margin-top: 8px;">
+            <label for="cfg-firebase-json" class="field-label">Objeto JSON de <code>firebaseConfig</code></label>
+            <textarea id="cfg-firebase-json" class="input-textarea mono-soft" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}'></textarea>
+            <div class="inline-actions" style="margin-top: 8px;">
+              <button id="btn-save-firebase-config" type="button" class="btn btn-secondary btn-sm">Guardar config</button>
+              <button id="btn-reset-firebase-config" type="button" class="btn btn-ghost btn-sm">Usar integrada</button>
+            </div>
+          </div>
+        </details>
+      </div>
+      <div class="modal-foot">
+        <span></span>
+        <button type="button" class="btn btn-ghost" data-close-modal="modal-cloud-sync">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Vista previa de impresión A4 -->
+  <div id="modal-print-preview" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-preview-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-head">
+        <h3 id="modal-preview-title">Vista previa A4 (Blanco y Negro · 1 página)</h3>
+        <button type="button" class="icon-btn" data-close-modal="modal-print-preview" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body preview-scroll-area">
+        <div id="modal-print-preview-content" class="a4-preview-paper"></div>
+      </div>
+      <div class="modal-foot">
+        <span class="muted-small">Solo códigos anónimos · Sin tablas ni porcentajes</span>
+        <div class="inline-actions">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-print-preview">Cerrar</button>
+          <button id="btn-preview-print-now" type="button" class="btn btn-primary">Imprimir hoja A4</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RAÍZ DE IMPRESIÓN A4 B/N (invisible en pantalla) -->
+  <div id="print-tutoring-root" aria-hidden="true"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

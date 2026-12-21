@@ -76,3 +76,10 @@ Cada aplicación de la suite se identifica mediante un `slug` único en minúscu
 
 - Servir siempre mediante servidor HTTP local (los ES modules y Service Workers no funcionan bajo `file://`).
 - En `localhost` es normal que Firebase bloquee la conexión en la nube por la restricción de dominio HTTP de la API Key. **No modificar** la configuración de Firebase por este motivo.
+
+## 7. Sincronización entre portátil y sobremesa (Git)
+
+- **Al empezar una sesión (antes de editar archivos)**: comprobar el estado del repositorio y ejecutar `git pull` para traer los últimos cambios subidos desde el otro ordenador, confirmando si había novedades o si ya estaba al día.
+- **Si hay cambios locales sin subir antes de `git pull`**: avisar al usuario antes de tocar nada para evitar conflictos.
+- **Al terminar una tarea y tras el visto bueno del usuario**: recordar y ejecutar `git add`, `git commit` con un mensaje claro en español y `git push` para dejar el repositorio sincronizado antes de cambiar de equipo.
+- **Árbol de trabajo limpio**: mantener siempre el repositorio limpio, sin dejar scripts ni servidores temporales de prueba.

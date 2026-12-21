@@ -1,0 +1,78 @@
+# AGENTS.md — SuiteDocente
+
+Guía de arquitectura, convenciones y restricciones obligatorias para trabajar en `SuiteDocente`.
+
+## 1. Arquitectura general
+
+`SuiteDocente` es una suite personal de herramientas docentes desplegada directamente en **GitHub Pages**, sin paso de compilación ni dependencias de desarrollo.
+
+```text
+SuiteDocente/
+├── index.html              # Portada-lanzador responsive (PC, iPad y móvil)
+├── .gitignore
+├── AGENTS.md
+├── shared/
+│   └── firebase.js         # Módulo ES reutilizable: Firebase Auth (Google) + Firestore
+└── cuadernos/              # App activa: Rúbricas de Cuadernos LOMLOE v5
+    ├── index.html          # Estructura HTML + scripts defer CDN + app.js (type="module")
+    ├── styles.css          # Estilos completos, incluido @media print A4 B/N alto contraste
+    ├── app.js              # Lógica JS completa (ES module)
+    ├── manifest.json       # Rutas relativas (./) y scope aislado
+    ├── sw.js               # Service Worker aislado (CACHE_PREFIX = 'cuadernos-')
+    ├── icon-192.png
+    └── icon-512.png
+```
+
+- `reports/` queda reservada para una fase futura. No crear ni modificar esa carpeta salvo petición explícita.
+
+## 2. Reglas tecnológicas estrictas
+
+- **HTML, CSS y JavaScript puro** únicamente. Prohibido React, Vite, npm, bundlers o pasos de build.
+- Todo debe funcionar directamente en GitHub Pages usando **ES modules estándar** (`<script type="module">`).
+- Librerías externas permitidas solo mediante `<script defer>` desde CDN (Chart.js, SheetJS, Mammoth en `cuadernos/index.html`) o carga dinámica (`import(...)`) en `shared/firebase.js`.
+- En la portada raíz (`index.html`), enlazar siempre cada app **con barra final** (`./cuadernos/`) para aislar correctamente las rutas relativas y el scope de su PWA/Service Worker.
+
+## 3. Estrategia de aislamiento por `slug`
+
+Cada aplicación de la suite se identifica mediante un `slug` único en minúsculas (actualmente `'cuadernos'`):
+
+1. **`localStorage`**:
+   - `${slug}_datos` (estado principal; en Cuadernos: `cuadernos_datos`)
+   - `${slug}_config` (configuración local; en Cuadernos: `cuadernos_config`)
+   - `${slug}_corrupto_backup` (copia automática ante JSON corrupto; en Cuadernos: `cuadernos_corrupto_backup`)
+2. **Firestore (`shared/firebase.js`)**:
+   - Proyecto Firebase existente: `cuadernos-4177e` (`EMBEDDED_FIREBASE_CONFIG`).
+   - Colección aislada por app: `${slug}_app` con documento `{userId}` (en Cuadernos: `cuadernos_app/{userId}`).
+   - Carga **dinámica** de los módulos de `gstatic.com` (`firebase-app.js`, `firebase-auth.js`, `firebase-firestore.js`) dentro de `ensureInitialized()` para garantizar que el modo local funcione sin errores incluso sin conexión.
+   - Mantener intactos: modo local aislado sin sesión, detección de `permission-denied`, sincronización privada de `_privateAi` (API Key y modelo de Gemini) y cambio de `firebaseConfig` personalizada.
+3. **Service Worker (`${slug}/sw.js`)**:
+   - `CACHE_PREFIX = '${slug}-'` (en Cuadernos: `'cuadernos-'`, `CACHE_NAME = 'cuadernos-v6'`).
+   - En `activate`, purgar únicamente cachés que empiecen por `CACHE_PREFIX` y sean distintas de `CACHE_NAME`.
+   - En `fetch`, interceptar solo peticiones `GET` dentro de `self.registration.scope` o de `new URL('../shared/', self.registration.scope).href`. Dejar pasar sin tocar CDNs externos, API de Gemini y Firebase Auth/Firestore.
+4. **Manifiesto (`${slug}/manifest.json`)**:
+   - `id`, `start_url`, `scope` y rutas de `icons` siempre relativas (`./`), nunca absolutas ni apuntando a `/Cuadernos/`.
+
+## 4. Esquema y reglas curriculares LOMLOE v5 (`cuadernos/`)
+
+- **Esquema de datos**: mantener `CURRENT_SCHEMA_VERSION = 4` y la función idempotente `migrarDatos` compatible con versiones anteriores.
+- **Normativa**: Decreto 61/2022, de 13 de julio (BOCM n.º 169), Comunidad de Madrid.
+- **Áreas y criterios v5**:
+  - Lengua Castellana: códigos `4.1`, `5.1`, `9.1`, `9.2`.
+  - Ciencias Sociales: códigos `1.1`, `1.2`, `3.1`.
+- **Escalas de evaluación**: 4 y 5 niveles, siempre con `N2 = Necesita apoyo` (coherente con `IN < 5`).
+- **Calificaciones oficiales Art. 22.2**: `IN`, `SU`, `BI`, `NT`, `SB`.
+- **Medidas de acceso**: marca `adaptedAccess` (Arts. 14–16).
+- **Asistente IA**: conservar `AbortController` (timeout de 60 s, cancelación y soporte multifile).
+- **Compartir plantilla limpia (`#rubrica=`)**: nunca incluir datos de alumnado, observaciones ni `_privateAi`/API Keys.
+- **Impresión A4**: conservar `@media print` en blanco y negro de alto contraste.
+
+## 5. Privacidad y RGPD (LO 3/2018 · Art. 26 Decreto 61/2022)
+
+- **Nunca** escribir claves privadas (API Key de Gemini) ni credenciales en el código fuente o en commits. La API Key se introduce únicamente en la interfaz del navegador.
+- **Nunca** incluir nombres reales de alumnado en el repositorio; utilizar exclusivamente códigos pseudonimizados (p. ej. `Y2-01 (Ejemplo)`).
+- `_privateAi` se sincroniza únicamente dentro del documento privado de Firestore del titular autenticado y nunca se exporta ni se comparte en `#rubrica=`.
+
+## 6. Verificación local
+
+- Servir siempre mediante servidor HTTP local (los ES modules y Service Workers no funcionan bajo `file://`).
+- En `localhost` es normal que Firebase bloquee la conexión en la nube por la restricción de dominio HTTP de la API Key. **No modificar** la configuración de Firebase por este motivo.

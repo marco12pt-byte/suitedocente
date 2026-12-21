@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Rúbricas de Cuadernos · LOMLOE</title>
+  <meta name="description" content="Evaluación interactiva de cuadernos de Lengua Castellana y Ciencias Sociales en Educación Primaria (LOMLOE — Decreto 61/2022, Comunidad de Madrid).">
+  <meta name="theme-color" content="#1e3a8a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Cuadernos">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">RC</div>
+      <div>
+        <h1>Rúbricas de Cuadernos · LOMLOE</h1>
+        <p>Lengua Castellana y Ciencias Sociales · Educación Primaria (Decreto 61/2022, Madrid)</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" class="sync-pill" id="btnSyncStatus" title="Configurar modo local o sincronización en nube">
+        <span class="sync-dot local" id="syncDot"></span>
+        <span id="syncText">Modo local aislado</span>
+      </button>
+      <button type="button" class="btn btn-ai" id="btnOpenAI">✨ Asistente IA</button>
+      <button type="button" class="btn btn-ghost-dark" id="btnShareTemplate">Compartir plantilla</button>
+      <button type="button" class="btn btn-ghost-dark" id="btnPrintCurrent">Imprimir / PDF</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Pestañas de cursos -->
+    <section class="tabs-bar" aria-label="Cursos">
+      <div class="tabs-list" id="courseTabs"></div>
+      <div class="tabs-controls">
+        <button type="button" class="btn btn-primary btn-sm" id="btnAddCourse">+ Curso</button>
+        <button type="button" class="btn btn-sm" id="btnRenameCourse">Renombrar</button>
+        <button type="button" class="btn btn-sm" id="btnEditRubric">Editar criterios</button>
+        <button type="button" class="btn btn-danger btn-sm" id="btnDeleteCourse">Eliminar</button>
+      </div>
+    </section>
+
+    <!-- Selector de alumnado y nota -->
+    <section class="student-strip" aria-label="Selección de alumnado y nota">
+      <div class="student-controls">
+        <input type="search" class="input search-input" id="studentSearch" placeholder="Buscar alumno o código..." aria-label="Buscar alumno">
+        <select class="select student-select" id="studentSelect" aria-label="Seleccionar alumno"></select>
+        <button type="button" class="btn btn-sm" id="btnPrevStudent" title="Alumno anterior">◀</button>
+        <button type="button" class="btn btn-sm" id="btnNextStudent" title="Alumno siguiente">▶</button>
+        <button type="button" class="btn btn-sm" id="btnManageStudents">Gestionar alumnado</button>
+        <span class="adapt-badge" id="studentAdaptBadge" title="Evaluación con medidas de acceso (Arts. 14–16 Decreto 61/2022)">Medidas de acceso</span>
+      </div>
+      <div class="score-panel">
+        <div class="score-box">
+          <div class="score-value" id="studentScoreValue">—</div>
+          <div class="score-meta">
+            <span class="grade-tag" id="studentGradeTag">Sin evaluar</span>
+            <span class="score-progress" id="studentCriteriaCount">0 / 5 criterios</span>
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm btn-danger" id="btnClearStudentScore" title="Limpiar puntuación de este alumno">Limpiar nota</button>
+      </div>
+    </section>
+
+    <!-- Tabla clásica compacta de rúbrica -->
+    <section class="card" aria-label="Rúbrica de evaluación">
+      <div class="print-only-header" id="printHeader"></div>
+      <div class="card-header">
+        <div>
+          <h2 class="card-title" id="rubricHeading">Rúbrica del cuaderno</h2>
+          <span class="card-subtitle" id="rubricSubheading">Haz clic en el nivel de logro para puntuar al alumno seleccionado (autoguardado inmediato).</span>
+        </div>
+        <span class="card-subtitle" id="weightSumInfo">Ponderación total: 100%</span>
+      </div>
+      <div class="table-wrap">
+        <table class="rubric-table" id="rubricTable">
+          <thead id="rubricHead"></thead>
+          <tbody id="rubricBody"></tbody>
+        </table>
+      </div>
+      <div class="obs-bar">
+        <div class="obs-top-row">
+          <label class="obs-title" for="studentObs">Observaciones formativas y feedback para el cuaderno (autoguardado inmediato)</label>
+          <label class="adapt-toggle" title="Marca esta casilla si se aplican medidas de acceso o adaptación según los arts. 14–16 del Decreto 61/2022. En la copia impresa aparece una nota neutra sin etiquetas ni diagnósticos.">
+            <input type="checkbox" id="studentAdaptCheck">
+            <span>Medidas de acceso / adaptación (Arts. 14–16)</span>
+          </label>
+        </div>
+        <textarea id="studentObs" placeholder="Ej.: Buena secuencia Fecha → OA y claridad en las respuestas. Próximo objetivo: revisar mayúsculas tras punto y aprovechar mejor las páginas..."></textarea>
+      </div>
+      <div class="print-only-footer" id="printFooter"></div>
+    </section>
+
+    <!-- Gráficas comparativas -->
+    <section class="charts-grid" aria-label="Gráficas comparativas">
+      <div class="card chart-card">
+        <h3>Comparativa entre cursos</h3>
+        <p>Nota media (1–10) y porcentaje de alumnado evaluado por pestaña.</p>
+        <div class="chart-box">
+          <canvas id="chartCourses"></canvas>
+          <div class="chart-fallback" id="fallbackCourses">Gráfica disponible al recuperar conexión con Chart.js.</div>
+        </div>
+      </div>
+      <div class="card chart-card">
+        <h3>Perfil por criterios</h3>
+        <p>Media del curso frente al alumno seleccionado (diagnóstico formativo).</p>
+        <div class="chart-box">
+          <canvas id="chartCriteria"></canvas>
+          <div class="chart-fallback" id="fallbackCriteria">Gráfica disponible al recuperar conexión con Chart.js.</div>
+        </div>
+      </div>
+      <div class="card chart-card">
+        <h3>Distribución de calificaciones</h3>
+        <p>Franjas oficiales Art. 22.2 del curso activo (SB a IN).</p>
+        <div class="chart-box">
+          <canvas id="chartDistribution"></canvas>
+          <div class="chart-fallback" id="fallbackDistribution">Gráfica disponible al recuperar conexión con Chart.js.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Registro resumido de resultados del curso (solo pantalla, nunca en impresión individual) -->
+    <section class="card results-card no-print" aria-label="Registro de resultados del curso">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Registro de resultados del curso activo</h2>
+          <span class="card-subtitle">Vista rápida para pasar notas al tracker del centro. Esta tabla grupal no aparece al imprimir la ficha individual de un alumno (Art. 20.5).</span>
+        </div>
+        <span class="card-subtitle" id="resultsSummaryMeta">0 evaluados</span>
+      </div>
+      <div class="table-wrap" style="max-height: 300px;">
+        <table class="results-table">
+          <thead id="resultsHead"></thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Barra de exportación y copia de seguridad -->
+    <section class="export-strip" aria-label="Exportación y copia de seguridad">
+      <div class="export-group">
+        <span class="export-label">Exportar curso:</span>
+        <button type="button" class="btn btn-sm" id="btnExportCSV">Sheets (CSV)</button>
+        <button type="button" class="btn btn-sm" id="btnExportXLSX">Excel (.xlsx)</button>
+        <button type="button" class="btn btn-sm" id="btnExportDoc">Google Docs (.doc)</button>
+        <button type="button" class="btn btn-sm" id="btnCopyDocs">Copiar para Docs</button>
+      </div>
+      <div class="export-group">
+        <span class="export-label">Copia manual opcional:</span>
+        <button type="button" class="btn btn-sm" id="btnExportJSON">Exportar JSON</button>
+        <button type="button" class="btn btn-sm" id="btnImportJSON">Importar JSON</button>
+        <input type="file" id="fileImportJSON" accept=".json,application/json" hidden>
+        <input type="file" id="fileImportTemplate" accept=".json,application/json" hidden>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Asistente IA (Gemini Flash) -->
+  <div class="modal-backdrop" id="modalAI" role="dialog" aria-modal="true" aria-labelledby="modalAITitle">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h2 id="modalAITitle">✨ Asistente IA de Rúbricas (Gemini Flash)</h2>
+        <button type="button" class="modal-close" data-close="modalAI">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="notice-box notice-ai">
+          <strong>¿Qué puede hacer?</strong> Modificar o añadir criterios alineados con el <strong>Decreto 61/2022 (Madrid)</strong>, cambiar el curso entre <strong>4 y 5 niveles</strong>, crear pestañas nuevas (Lengua o Ciencias Sociales) y leer <strong>varios archivos a la vez</strong>. <strong>Nunca envía datos de alumnado</strong> a la IA; evita subir archivos que contengan nombres reales o informes personales.
+        </div>
+
+        <details id="aiKeyDetails">
+          <summary style="cursor:pointer; font-size:0.84rem; font-weight:700; color:var(--ai);" id="aiKeySummary">
+            Configurar API Key gratuita de Google AI Studio (Gemini Flash)
+          </summary>
+          <div style="margin-top:10px; display:flex; flex-direction:column; gap:10px; padding:10px; border:1px solid #ddd6fe; border-radius:10px; background:#faf5ff;">
+            <div class="ai-row-2">
+              <div class="field">
+                <label for="aiApiKeyInput">API Key de Google AI Studio</label>
+                <div style="display:flex; gap:6px;">
+                  <input type="password" class="input" id="aiApiKeyInput" style="flex:1;" placeholder="AIzaSy...">
+                  <button type="button" class="btn btn-sm" id="btnToggleAiKey" title="Mostrar u ocultar clave">👁</button>
+                </div>
+                <small>Gratis en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--ai); font-weight:600;">aistudio.google.com/apikey</a> → "Create API key".</small>
+              </div>
+              <div class="field">
+                <label for="aiModelSelect">Modelo Gemini</label>
+                <select class="select" id="aiModelSelect">
+                  <option value="gemini-3.8-flash">Gemini 3.8 Flash (Recomendado · Gratis)</option>
+                  <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Más rápido · Gratis)</option>
+                  <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
+                </select>
+                <small>Si tarda demasiado o alcanzas el límite por minuto, cambia a Flash-Lite.</small>
+              </div>
+            </div>
+            <label style="display:flex; align-items:center; gap:7px; font-size:0.8rem; cursor:pointer;">
+              <input type="checkbox" id="aiSyncKeyCheckbox" checked>
+              <span>Sincronizar esta API Key en mi Firebase privado (para no volver a pegarla en móvil/iPad; nunca se incluye en GitHub ni en exportaciones)</span>
+            </label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="btnSaveAiKey">Guardar configuración IA</button>
+              <button type="button" class="btn btn-danger btn-sm" id="btnClearAiKey">Borrar API Key</button>
+            </div>
+          </div>
+        </details>
+
+        <div class="ai-row-2">
+          <div class="field">
+            <label for="aiActionMode">¿Dónde aplicar los cambios?</label>
+            <select class="select" id="aiActionMode">
+              <option value="update_current">Modificar la pestaña actual</option>
+              <option value="create_course">Crear una nueva pestaña de curso</option>
+            </select>
+          </div>
+          <div class="field" id="aiNewCourseNameWrap" style="display:none;">
+            <label for="aiNewCourseName">Nombre del nuevo curso (opcional)</label>
+            <input type="text" class="input" id="aiNewCourseName" placeholder="Ej.: Year 7 · Ciencias Sociales — o déjalo a la IA">
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Adjuntar archivos de referencia (puedes subir varios a la vez)</label>
+          <div class="ai-dropzone" id="aiDropzone" tabindex="0" role="button" aria-label="Seleccionar o arrastrar archivos">
+            <strong>📎 Haz clic o arrastra aquí uno o varios archivos</strong>
+            <span>Admite PDF, fotos/imágenes (PNG, JPG, WEBP), Word (.docx), Excel (.xlsx), CSV y TXT · Nunca subas datos personales de alumnos</span>
+          </div>
+          <input type="file" id="aiFilesInput" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.xls,.csv,.txt,.md,.json" hidden>
+          <div class="ai-files-list" id="aiFilesList"></div>
+        </div>
+
+        <div class="field">
+          <label for="aiPromptInput">¿Qué quieres cambiar o crear?</label>
+          <div class="ai-chips">
+            <button type="button" class="ai-chip-btn" data-prompt="Amplía esta rúbrica a 5 niveles de evaluación (N1 En inicio, N2 Necesita apoyo, N3 Adecuado, N4 Avanzado y N5 Excelente), redactando descriptores claros y progresivos según el Decreto 61/2022.">Pasar a 5 niveles (N5 Excelente)</button>
+            <button type="button" class="ai-chip-btn" data-prompt="Aplica a este curso los criterios y descriptores de los archivos adjuntos, manteniendo pesos que sumen 100% y códigos exactos del Decreto 61/2022.">Aplicar criterios del cole (archivos)</button>
+            <button type="button" class="ai-chip-btn" data-prompt="Añade un criterio específico de puntualidad y entrega al día del cuaderno con un 5% de peso, y reajusta los pesos del resto para sumar exactamente 100%.">Añadir puntualidad (5%) y reajustar</button>
+            <button type="button" class="ai-chip-btn" data-prompt="Crea una pestaña nueva para otro curso adaptada al Decreto 61/2022 de la Comunidad de Madrid y a los documentos adjuntos.">Crear nuevo curso desde archivos</button>
+            <button type="button" class="ai-chip-btn" data-prompt="Reescribe los descriptores de esta rúbrica para que sean más breves, observables y rápidos de corregir en clase sin perder rigor LOMLOE.">Hacer descriptores más breves</button>
+          </div>
+          <textarea class="input" id="aiPromptInput" rows="3" placeholder="Ej.: Amplía este curso a 5 niveles para que el N5 sea Excelente, o adapta los criterios a los documentos del colegio..."></textarea>
+        </div>
+
+        <div id="aiPreviewContainer" style="display:none;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm" id="btnUndoAI" style="margin-right:auto; display:none;">↩ Deshacer último cambio IA</button>
+        <button type="button" class="btn" data-close="modalAI">Cerrar</button>
+        <button type="button" class="btn btn-danger" id="btnCancelAI" style="display:none;">✕ Cancelar</button>
+        <button type="button" class="btn btn-ai" id="btnRunAI">✨ Generar propuesta</button>
+        <button type="button" class="btn btn-primary" id="btnApplyAI" style="display:none;">✓ Aplicar y guardar cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Nuevo curso -->
+  <div class="modal-backdrop" id="modalAddCourse" role="dialog" aria-modal="true" aria-labelledby="modalAddCourseTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalAddCourseTitle">Añadir nueva pestaña de curso</h2>
+        <button type="button" class="modal-close" data-close="modalAddCourse">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="newCourseName">Nombre de la pestaña / curso</label>
+          <input type="text" class="input" id="newCourseName" placeholder="Ej.: Year 7 (6.º Primaria) · Lengua o Year 6 · Sociales">
+        </div>
+        <div class="field">
+          <label for="newCourseTemplate">Plantilla base LOMLOE (Decreto 61/2022, Comunidad de Madrid)</label>
+          <select class="select" id="newCourseTemplate">
+            <optgroup label="Lengua Castellana y Literatura">
+              <option value="lengua:ciclo1">Lengua · 1.º Ciclo (Year 2 / Year 3 · 1.º–2.º Primaria)</option>
+              <option value="lengua:ciclo2">Lengua · 2.º Ciclo (Year 4 / Year 5 · 3.º–4.º Primaria)</option>
+              <option value="lengua:ciclo3">Lengua · 3.º Ciclo (Year 6 / Year 7 · 5.º–6.º Primaria)</option>
+            </optgroup>
+            <optgroup label="Ciencias Sociales">
+              <option value="sociales:ciclo1">Ciencias Sociales · 1.º Ciclo (Year 2 / Year 3 · 1.º–2.º)</option>
+              <option value="sociales:ciclo2">Ciencias Sociales · 2.º Ciclo (Year 4 / Year 5 · 3.º–4.º)</option>
+              <option value="sociales:ciclo3">Ciencias Sociales · 3.º Ciclo (Year 6 / Year 7 · 5.º–6.º)</option>
+            </optgroup>
+            <optgroup label="Copiar curso actual">
+              <option value="duplicate">Duplicar criterios de la pestaña actual (sin alumnado)</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="field">
+          <label for="newCourseLevels">Escala de niveles de evaluación</label>
+          <select class="select" id="newCourseLevels">
+            <option value="4">4 niveles (N1: 1 · N2: 4 · N3: 7 · N4: 10 pts)</option>
+            <option value="5">5 niveles (N1: 2 · N2: 4 · N3: 6 · N4: 8 · N5: 10 pts)</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close="modalAddCourse">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmAddCourse">Crear pestaña</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Gestionar alumnado -->
+  <div class="modal-backdrop" id="modalStudents" role="dialog" aria-modal="true" aria-labelledby="modalStudentsTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalStudentsTitle">Gestionar alumnado del curso</h2>
+        <button type="button" class="modal-close" data-close="modalStudents">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="notice-box notice-warn">
+          <strong>Recomendación RGPD / Art. 26 (Decreto 61/2022):</strong> si utilizas sincronización en tu Firebase personal, introduce <strong>códigos pseudonimizados o iniciales</strong> (ej.: <code>Y2-01 · L.A.</code>) y mantén la equivalencia con el nombre completo únicamente en el registro oficial del colegio.
+        </div>
+        <div class="field">
+          <label for="bulkStudentsInput">Pegar listado de clase (un código o alumno por línea)</label>
+          <textarea class="input" id="bulkStudentsInput" rows="5" placeholder="Y2-01 · L.A.&#10;Y2-02 · M.B.&#10;Y2-03 · S.C."></textarea>
+          <small>Se omiten automáticamente líneas vacías y entradas duplicadas.</small>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" id="btnAppendStudents">Añadir al listado actual</button>
+          <button type="button" class="btn btn-danger btn-sm" id="btnReplaceStudents">Reemplazar listado completo</button>
+        </div>
+        <div class="field">
+          <label>Alumnado actual (<span id="rosterCount">0</span>)</label>
+          <div class="roster-list" id="rosterList"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-close="modalStudents">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Editar criterios -->
+  <div class="modal-backdrop" id="modalEditRubric" role="dialog" aria-modal="true" aria-labelledby="modalEditRubricTitle">
+    <div class="modal modal-wide">
+      <div class="modal-header">
+        <h2 id="modalEditRubricTitle">Editar criterios y niveles del curso</h2>
+        <button type="button" class="modal-close" data-close="modalEditRubric">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="edit-scale-bar">
+          <div>
+            <label for="editRubricLevels">Escala y redacción oficial LOMLOE (Decreto 61/2022)</label>
+            <div style="font-size:0.74rem; color:var(--muted);">Puedes cambiar entre 4 y 5 niveles o actualizar los textos base de este curso a la v5 conservando tus alumnos y notas.</div>
+          </div>
+          <div class="edit-scale-controls">
+            <select class="select" id="editRubricLevels">
+              <option value="4">4 niveles (1 · 4 · 7 · 10 pts)</option>
+              <option value="5">5 niveles (2 · 4 · 6 · 8 · 10 pts)</option>
+            </select>
+            <button type="button" class="btn btn-sm" id="btnApplyOfficialV5" title="Actualiza títulos, CE y descriptores al Decreto 61/2022 v5 conservando los IDs c1-c5 y todas tus notas">Actualizar a textos LOMLOE v5</button>
+          </div>
+        </div>
+        <div id="editRubricBody" style="display:flex; flex-direction:column; gap:12px;"></div>
+      </div>
+      <div class="modal-footer">
+        <span id="editWeightSummary" style="margin-right:auto; font-size:0.82rem; font-weight:700;"></span>
+        <button type="button" class="btn btn-sm" id="btnAddCriterionManual">+ Añadir criterio</button>
+        <button type="button" class="btn" data-close="modalEditRubric">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btnSaveRubricEdits">Guardar cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Compartir plantilla limpia -->
+  <div class="modal-backdrop" id="modalShare" role="dialog" aria-modal="true" aria-labelledby="modalShareTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalShareTitle">Compartir plantilla limpia de rúbrica</h2>
+        <button type="button" class="modal-close" data-close="modalShare">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="notice-box notice-ok">
+          <strong>Privacidad garantizada:</strong> esta copia elimina automáticamente todos los alumnos, calificaciones, medidas de acceso, fechas y observaciones. Solo incluye el título, la escala (4 o 5 niveles), los criterios, las CE, los pesos y los descriptores.
+        </div>
+        <div class="field">
+          <label for="shareLinkOutput">Enlace directo sin servidor (vía principal)</label>
+          <textarea class="input" id="shareLinkOutput" rows="3" readonly></textarea>
+          <small id="shareLinkMeta"></small>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="btn btn-primary" id="btnCopyShareLink">Copiar enlace</button>
+          <button type="button" class="btn" id="btnDownloadCleanTemplate">Descargar plantilla (.json)</button>
+          <button type="button" class="btn" id="btnImportCleanTemplate">Importar plantilla (.json)</button>
+          <button type="button" class="btn" id="btnPrintCleanTemplate">Imprimir / PDF limpio</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close="modalShare">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Nube Firebase y modo local -->
+  <div class="modal-backdrop" id="modalCloud" role="dialog" aria-modal="true" aria-labelledby="modalCloudTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalCloudTitle">Almacenamiento local y sincronización en Firebase</h2>
+        <button type="button" class="modal-close" data-close="modalCloud">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="notice-box" id="cloudStatusBanner"></div>
+        <div class="notice-box notice-warn">
+          <strong>Privacidad (Art. 26 Decreto 61/2022 · LO 3/2018):</strong> usa la nube personal solo con códigos pseudonimizados o iniciales del alumnado (ej. <code>Y6-04</code>), reservando los nombres completos para la plataforma oficial del centro.
+        </div>
+        <div id="cloudAuthControls" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+        <details id="firebaseConfigDetails">
+          <summary style="cursor:pointer; font-size:0.84rem; font-weight:700; color:var(--primary);">Configuración de proyecto Firebase (solo titular)</summary>
+          <div class="field" style="margin-top:8px;">
+            <label for="firebaseConfigInput">Pega tu objeto JSON de <code>firebaseConfig</code> (o déjalo integrado en <code>shared/firebase.js</code>)</label>
+            <textarea class="input" id="firebaseConfigInput" rows="5" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+            <small>Guardado localmente en <code>cuadernos_config</code>. Si está vacío o no inicias sesión, la app funciona 100 % en modo local sin contactar con Firebase.</small>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:6px;">
+            <button type="button" class="btn btn-primary btn-sm" id="btnSaveFirebaseConfig">Guardar config Firebase</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btnClearFirebaseConfig">Quitar config</button>
+          </div>
+        </details>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close="modalCloud">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
+

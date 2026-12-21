@@ -1,0 +1,17 @@
+# Sistema operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Archivos temporales y copias locales
+*.tmp
+*.bak
+*.log
+
+# Editores / IDEs
+.vscode/
+.idea/
+
+# Variables de entorno y secretos locales
+.env
+.env.*

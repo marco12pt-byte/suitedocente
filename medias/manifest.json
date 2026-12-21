@@ -1,0 +1,21 @@
+{
+  "name": "Puente de Medias · SuiteDocente",
+  "short_name": "Medias",
+  "description": "Centraliza CSV exportados de Cuadernos, Dictados, Expresión, Lectura y Proyectos, añade notas manuales y calcula medias ponderadas con trazabilidad listas para Reports.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f8fb",
+  "theme_color": "#0d9488",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

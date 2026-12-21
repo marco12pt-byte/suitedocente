@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Puente de Medias SuiteDocente">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d9488"/>
+      <stop offset="100%" stop-color="#0f766e"/>
+    </linearGradient>
+    <linearGradient id="arch" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ccfbf1"/>
+      <stop offset="50%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#99f6e4"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="44" fill="url(#bg)"/>
+  <!-- Bridge arch connecting sources to weighted average -->
+  <path d="M26 122 C52 60, 140 60, 166 122" fill="none" stroke="url(#arch)" stroke-width="11" stroke-linecap="round"/>
+  <rect x="24" y="118" width="144" height="10" rx="5" fill="#ffffff" fill-opacity="0.95"/>
+  <!-- Weighted pillars / CSV bars -->
+  <rect x="44" y="88" width="16" height="30" rx="4" fill="#99f6e4"/>
+  <rect x="70" y="70" width="16" height="48" rx="4" fill="#ffffff"/>
+  <rect x="96" y="79" width="16" height="39" rx="4" fill="#ccfbf1"/>
+  <rect x="122" y="62" width="16" height="56" rx="4" fill="#fde68a"/>
+  <!-- Bottom flow dots representing convergence to Reports -->
+  <circle cx="52" cy="146" r="8" fill="#5eead4"/>
+  <circle cx="80" cy="146" r="8" fill="#99f6e4"/>
+  <circle cx="108" cy="146" r="8" fill="#ccfbf1"/>
+  <path d="M126 146h22m-7-7l7 7-7 7" fill="none" stroke="#fde68a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Average line badge -->
+  <circle cx="144" cy="48" r="20" fill="#115e59" stroke="#ffffff" stroke-width="3.5"/>
+  <text x="144" y="55" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="21" font-weight="800" fill="#fde68a">x&#x0304;</text>
+</svg>

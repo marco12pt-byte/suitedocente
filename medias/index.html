@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Puente de Medias · SuiteDocente</title>
+  <meta name="description" content="Centraliza CSV exportados de Cuadernos, Dictados, Expresión, Lectura y Proyectos, añade notas manuales y calcula medias ponderadas con trazabilidad listas para Reports." />
+  <meta name="theme-color" content="#0d9488" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js CDN (defer para no bloquear renderizado) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="bg-[#F6F8FB] dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 font-sans antialiased transition-colors duration-200">
+
+  <!-- TOAST FLOTANTE -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[90] flex flex-col gap-2 pointer-events-none" aria-live="polite"></div>
+
+  <!-- OVERLAY MÓVIL -->
+  <div id="mobile-sidebar-overlay" class="fixed inset-0 bg-black/50 backdrop-blur-[2px] z-40 hidden lg:hidden"></div>
+
+  <div class="min-h-screen flex">
+
+    <!-- ================================================================== -->
+    <!-- BARRA LATERAL: MARCA + NAVEGACIÓN + MIS GRUPOS                     -->
+    <!-- ================================================================== -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 lg:z-30 h-screen w-72 shrink-0 border-r bg-white dark:bg-zinc-900/95 border-slate-200/80 dark:border-zinc-800 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0">
+      <div class="flex flex-col flex-1 min-h-0">
+        <!-- Marca -->
+        <div class="px-5 h-16 flex items-center justify-between border-b border-slate-200/80 dark:border-zinc-800">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="./icon.svg" alt="Puente de Medias" class="w-9 h-9 rounded-xl shadow-sm shrink-0" width="36" height="36" />
+            <div class="leading-tight min-w-0">
+              <div class="font-bold text-sm tracking-tight truncate">Puente de Medias</div>
+              <div class="text-[11px] font-medium text-slate-500 dark:text-zinc-400 truncate">Centralizador · LOMLOE</div>
+            </div>
+          </div>
+          <button id="btn-close-sidebar" type="button" class="lg:hidden p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800" aria-label="Cerrar menú">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="p-3.5 space-y-5 overflow-y-auto flex-1">
+          <a href="../" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 dark:text-zinc-400 hover:text-teal-700 dark:hover:text-teal-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            SuiteDocente
+          </a>
+
+          <!-- Navegación principal -->
+          <nav class="space-y-1" aria-label="Vistas principales">
+            <div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+              Espacio de Trabajo
+            </div>
+
+            <button type="button" data-view="gradebook" class="nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                Cuaderno de Medias
+              </span>
+              <span id="nav-badge-students" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300">0</span>
+            </button>
+
+            <button type="button" data-view="import" class="nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                Importar CSV
+              </span>
+              <span id="nav-badge-batches" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">0</span>
+            </button>
+
+            <button type="button" data-view="weights" class="nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+                Pesos y Perfiles
+              </span>
+              <span id="nav-badge-weight" class="text-[10px] font-bold px-2 py-0.5 rounded-full">100%</span>
+            </button>
+
+            <button type="button" data-view="analytics" class="nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                Analítica y Reports
+              </span>
+            </button>
+          </nav>
+
+          <!-- Mis Grupos -->
+          <div class="space-y-1.5">
+            <div class="px-3 pb-1 flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+                Mis Grupos
+              </span>
+              <button id="btn-new-group-top" type="button" class="text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline">
+                + Nuevo
+              </button>
+            </div>
+            <div id="sidebar-groups-list" class="space-y-1"></div>
+          </div>
+
+          <!-- Aviso RGPD compacto -->
+          <div class="rounded-xl border border-teal-200/70 dark:border-teal-500/20 bg-teal-50/60 dark:bg-teal-500/5 p-3 text-[11px] leading-relaxed text-teal-900 dark:text-teal-200">
+            <strong class="block font-bold mb-0.5">Privacidad RGPD</strong>
+            Usa exclusivamente códigos anónimos (p. ej. <code class="font-mono font-semibold">EP3-01</code>). El importador avisa y permite ignorar columnas con nombres reales antes de guardar nada.
+          </div>
+        </div>
+      </div>
+
+      <!-- Pie del Sidebar -->
+      <div class="p-3.5 border-t border-slate-200/80 dark:border-zinc-800 space-y-2">
+        <div class="flex items-center justify-between gap-2 px-0.5">
+          <button id="btn-sync-status" type="button" class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-[11px] font-medium text-slate-600 dark:text-zinc-300 transition-colors min-w-0" title="Configurar modo local o sincronización Firebase">
+            <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+            <span id="sync-text" class="truncate">Modo local aislado</span>
+          </button>
+
+          <button id="btn-toggle-dark" type="button" class="p-1.5 rounded-lg border bg-white dark:bg-zinc-800/80 hover:bg-slate-50 dark:hover:bg-zinc-800 border-slate-200 dark:border-zinc-700/80 transition-colors shrink-0" title="Cambiar entre modo claro y oscuro" aria-label="Cambiar tema">
+            <svg id="icon-moon" class="w-3.5 h-3.5 text-teal-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+            <svg id="icon-sun" class="w-3.5 h-3.5 text-amber-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ================================================================== -->
+    <!-- ÁREA PRINCIPAL                                                     -->
+    <!-- ================================================================== -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- TOPBAR STICKY -->
+      <header id="topbar" class="sticky top-0 z-20 min-h-[4rem] bg-white/90 dark:bg-zinc-900/90 backdrop-blur border-b border-slate-200/80 dark:border-zinc-800 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="btn-open-sidebar" type="button" class="lg:hidden p-2 -ml-2 rounded-lg text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800" aria-label="Abrir menú">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div class="min-w-0">
+            <h1 id="topbar-title" class="text-base sm:text-lg font-bold tracking-tight truncate">Cuaderno de Medias</h1>
+            <p id="topbar-subtitle" class="text-[11px] sm:text-xs text-slate-500 dark:text-zinc-400 truncate">Cargando...</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="btn-quick-import" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            <span class="hidden sm:inline">Importar CSV</span>
+          </button>
+          <button id="btn-quick-manual" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white shadow-sm transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            <span>Nota manual</span>
+          </button>
+          <button id="btn-quick-reports" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-teal-200 dark:border-teal-500/30 bg-teal-50 dark:bg-teal-500/10 hover:bg-teal-100 dark:hover:bg-teal-500/20 text-teal-800 dark:text-teal-200 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+            <span class="hidden sm:inline">Exportar Reports</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- CONTENIDO PRINCIPAL -->
+      <main class="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto space-y-5">
+
+        <!-- ============================================================== -->
+        <!-- VISTA 1: CUADERNO DE MEDIAS                                    -->
+        <!-- ============================================================== -->
+        <section id="view-gradebook" class="space-y-4">
+          <!-- Cabecera solo impresión -->
+          <div class="print-only border-b-2 border-black pb-2 mb-3">
+            <div class="text-lg font-bold" id="print-title">Puente de Medias · Informe de Grupo</div>
+            <div class="text-xs" id="print-subtitle"></div>
+          </div>
+
+          <!-- Barra de contexto y filtros -->
+          <div class="no-print bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm p-3.5 sm:p-4 flex flex-wrap items-end justify-between gap-3">
+            <div class="flex flex-wrap items-end gap-3 flex-1 min-w-[240px]">
+              <div class="min-w-[140px]">
+                <label for="ctx-group" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Grupo</label>
+                <select id="ctx-group" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-semibold"></select>
+              </div>
+              <div class="min-w-[165px]">
+                <label for="ctx-subject" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Asignatura</label>
+                <select id="ctx-subject" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-semibold"></select>
+              </div>
+              <div class="min-w-[110px]">
+                <label for="ctx-term" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Trimestre</label>
+                <div id="ctx-term-group" class="inline-flex rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 p-0.5">
+                  <button type="button" data-term="T1" class="term-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-colors">T1</button>
+                  <button type="button" data-term="T2" class="term-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-colors">T2</button>
+                  <button type="button" data-term="T3" class="term-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-colors">T3</button>
+                </div>
+              </div>
+              <div class="flex-1 min-w-[150px] max-w-[230px]">
+                <label for="gb-search" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Buscar código</label>
+                <input id="gb-search" type="search" placeholder="Ej. EP3-04..." class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-medium" />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 cursor-pointer text-xs font-semibold text-slate-700 dark:text-zinc-200" title="Si se activa, cuando falte una evidencia (sin dato) se reparte el peso entre las categorías sí evaluadas en lugar de contar como 0.">
+                <input id="gb-toggle-recalc" type="checkbox" class="rounded accent-teal-600 w-3.5 h-3.5" />
+                <span>Recalcular sin huecos</span>
+              </label>
+              <button id="btn-gb-print" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-xs font-semibold" title="Imprimir cuaderno en A4 horizontal">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                <span class="hidden sm:inline">A4</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- KPIs -->
+          <div id="gb-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+          <!-- Banner de alerta de pesos si no suman 100% -->
+          <div id="gb-weight-warning" class="no-print hidden rounded-xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+            <span id="gb-weight-warning-text"></span>
+            <button type="button" data-go-view="weights" class="font-bold underline hover:opacity-80">Ajustar pesos</button>
+          </div>
+
+          <!-- Aviso modo demo -->
+          <div id="demo-banner" class="no-print hidden rounded-xl border border-sky-200 dark:border-sky-500/30 bg-sky-50/70 dark:bg-sky-500/10 px-4 py-2.5 text-xs text-sky-900 dark:text-sky-200 flex flex-wrap items-center justify-between gap-2">
+            <span><strong>Datos de ejemplo anónimos</strong> (<code>EP3-01</code>–<code>EP3-06</code>) para probar el cálculo proporcional, la trazabilidad y el importador CSV. Tus cambios reales se guardarán en local (y en tu nube si inicias sesión).</span>
+            <button id="btn-clear-demo" type="button" class="font-bold text-sky-800 dark:text-sky-300 underline hover:opacity-80">Vaciar ejemplos</button>
+          </div>
+
+          <!-- Tabla interactiva -->
+          <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 no-print">
+              <div class="text-xs text-slate-600 dark:text-zinc-300">
+                Haz clic en <strong>cualquier celda</strong> para ver su desglose exacto (CSV / manual / fecha) o añadir una nota. <span class="text-slate-400">Vacío (<code class="font-mono">—</code>) = sin dato · <code class="font-mono">0,00</code> = cero real.</span>
+              </div>
+              <div id="gb-legend-alerts" class="flex items-center gap-3 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Datos pendientes</span>
+                <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span> Salto llamativo</span>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table id="gradebook-table" class="gradebook-table w-full text-sm border-collapse">
+                <thead id="gradebook-thead"></thead>
+                <tbody id="gradebook-tbody"></tbody>
+                <tfoot id="gradebook-tfoot"></tfoot>
+              </table>
+            </div>
+          </div>
+
+          <!-- Botonera rápida al pie -->
+          <div class="no-print flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-gb-add-manual-batch" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 font-semibold">
+                <svg class="w-3.5 h-3.5 text-teal-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                Carga rápida de examen / columna
+              </button>
+              <button id="btn-gb-manage-group" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 font-semibold">
+                Editar grupo / códigos
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-gb-copy-tsv" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 font-semibold">
+                Copiar TSV
+              </button>
+              <button id="btn-gb-download-csv" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-teal-200 dark:border-teal-500/30 bg-teal-50 dark:bg-teal-500/10 hover:bg-teal-100 dark:hover:bg-teal-500/20 text-teal-800 dark:text-teal-200 font-semibold">
+                Descargar CSV consolidado
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- VISTA 2: IMPORTADOR GUIADO DE CSV                              -->
+        <!-- ============================================================== -->
+        <section id="view-import" class="hidden space-y-5">
+          <!-- Paso 1: Subir o pegar CSV -->
+          <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold">1. Cargar CSV o pegar texto</h2>
+                <p class="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                  Reconoce automáticamente los CSV de <strong>Cuadernos</strong>, <strong>Dictados</strong>, <strong>Expresión</strong>, <strong>Lectura</strong> y <strong>Proyectos</strong> (UTF-8 con/sin BOM; separador <code>,</code>, <code>;</code> o tabulador).
+                </p>
+              </div>
+              <button id="btn-load-sample-csv" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-teal-200 dark:border-teal-500/30 bg-teal-50 dark:bg-teal-500/10 hover:bg-teal-100 dark:hover:bg-teal-500/20 text-teal-800 dark:text-teal-200 text-xs font-semibold">
+                Cargar CSV sintético de prueba
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div class="lg:col-span-5">
+                <label id="csv-dropzone" for="csv-file-input" class="h-full min-h-[140px] flex flex-col items-center justify-center text-center gap-2 p-5 rounded-2xl border-2 border-dashed border-slate-300 dark:border-zinc-700 hover:border-teal-500 dark:hover:border-teal-400 bg-slate-50/70 dark:bg-zinc-950/60 cursor-pointer transition-colors">
+                  <svg class="w-8 h-8 text-teal-600 dark:text-teal-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                  <div class="text-xs font-bold text-slate-700 dark:text-zinc-200">Arrastra un archivo <code>.csv</code> o haz clic</div>
+                  <div class="text-[11px] text-slate-500 dark:text-zinc-400">Lectura 100% local en tu navegador</div>
+                  <input id="csv-file-input" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" class="hidden" />
+                </label>
+              </div>
+              <div class="lg:col-span-7 flex flex-col gap-2">
+                <label for="csv-paste-area" class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">O pega aquí el contenido CSV / TSV</label>
+                <textarea id="csv-paste-area" rows="5" placeholder="Ejemplo: Código Alumno;Nota /10;Tipo;Trimestre&#10;EP3-01;8,50;Fluidez;T1" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 p-3 text-xs font-mono leading-relaxed"></textarea>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div id="csv-file-meta" class="text-[11px] text-slate-500 dark:text-zinc-400">Ningún archivo cargado todavía.</div>
+                  <div class="flex items-center gap-2">
+                    <button id="btn-clear-csv" type="button" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-zinc-800">Limpiar</button>
+                    <button id="btn-parse-csv" type="button" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-sm">Analizar CSV</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Paso 2 + 3: Escudo RGPD, Mapeo y Vista Previa obligatoria -->
+          <div id="csv-wizard-panel" class="hidden space-y-4">
+            <!-- Banner de app detectada -->
+            <div id="csv-detected-banner" class="rounded-2xl border border-teal-200 dark:border-teal-500/30 bg-teal-50/70 dark:bg-teal-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs"></div>
+
+            <!-- Escudo RGPD -->
+            <div id="csv-privacy-warning" class="hidden rounded-2xl border-2 border-amber-400 dark:border-amber-500/70 bg-amber-50 dark:bg-amber-500/10 p-4 space-y-3"></div>
+
+            <!-- Asistente de mapeo -->
+            <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm p-4 sm:p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-base font-bold">2. Asistente de mapeo y destino</h2>
+                <div class="flex items-center gap-2 text-xs">
+                  <label for="imp-sep" class="font-semibold text-slate-500 dark:text-zinc-400">Separador:</label>
+                  <select id="imp-sep" class="rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-2.5 py-1 text-xs font-semibold">
+                    <option value=";">Punto y coma (;)</option>
+                    <option value=",">Coma (,)</option>
+                    <option value="\t">Tabulador (TSV)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div>
+                  <label for="imp-col-code" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Columna Código *</label>
+                  <select id="imp-col-code" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-semibold"></select>
+                </div>
+                <div>
+                  <label for="imp-col-score" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Columna Nota *</label>
+                  <select id="imp-col-score" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-semibold"></select>
+                </div>
+                <div>
+                  <label for="imp-scale" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Escala de origen</label>
+                  <select id="imp-scale" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-semibold">
+                    <option value="0-10">0 – 10 (directa)</option>
+                    <option value="0-4">0 – 4 (convierte ×2,5)</option>
+                    <option value="0-100">0 – 100% (convierte ÷10)</option>
+                    <option value="custom">Personalizada…</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="imp-dedup" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Si un código se repite</label>
+                  <select id="imp-dedup" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-semibold">
+                    <option value="average">Usar la media del CSV</option>
+                    <option value="last">Usar la última fila</option>
+                    <option value="max">Usar la nota más alta</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Escala personalizada -->
+              <div id="imp-custom-scale-row" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                <div>
+                  <label for="imp-scale-min" class="block text-[11px] font-bold text-slate-500 mb-1">Mínimo origen</label>
+                  <input id="imp-scale-min" type="number" step="any" value="0" class="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-bold" />
+                </div>
+                <div>
+                  <label for="imp-scale-max" class="block text-[11px] font-bold text-slate-500 mb-1">Máximo origen</label>
+                  <input id="imp-scale-max" type="number" step="any" value="5" class="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-xs font-bold" />
+                </div>
+                <div class="flex items-end text-[11px] text-slate-500 dark:text-zinc-400 pb-1.5">
+                  Fórmula: <code class="ml-1 font-mono">(v − mín) / (máx − mín) × 10</code>
+                </div>
+              </div>
+
+              <!-- Filtro opcional (Modalidad / Tipo) -->
+              <div id="imp-filter-row" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+                <div>
+                  <label for="imp-filter-col" class="block text-[11px] font-bold text-slate-500 mb-1">Filtrar por columna (opcional)</label>
+                  <select id="imp-filter-col" class="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold"></select>
+                </div>
+                <div>
+                  <label for="imp-filter-val" class="block text-[11px] font-bold text-slate-500 mb-1">Solo filas con valor</label>
+                  <select id="imp-filter-val" class="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold"></select>
+                </div>
+                <div class="sm:col-span-2 flex items-end text-[11px] text-slate-500 dark:text-zinc-400 pb-1.5">
+                  <span>Útil en CSV de <strong>Expresión</strong> (Oral vs Escrita) o <strong>Lectura</strong> (Fluidez vs Comprensión).</span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1 border-t border-slate-100 dark:border-zinc-800">
+                <div>
+                  <label for="imp-target-group" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Grupo destino</label>
+                  <select id="imp-target-group" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-semibold"></select>
+                </div>
+                <div>
+                  <label for="imp-target-subject" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Asignatura destino</label>
+                  <select id="imp-target-subject" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-semibold"></select>
+                </div>
+                <div>
+                  <label for="imp-target-category" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Categoría destino</label>
+                  <select id="imp-target-category" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-semibold"></select>
+                </div>
+                <div>
+                  <label for="imp-target-term" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Trimestre destino</label>
+                  <select id="imp-target-term" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-semibold">
+                    <option value="T1">T1</option>
+                    <option value="T2">T2</option>
+                    <option value="T3">T3</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="sm:col-span-2">
+                  <label for="imp-label" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 mb-1">Etiqueta de trazabilidad</label>
+                  <input id="imp-label" type="text" placeholder="Ej. Dictados T1 · Noviembre" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-medium" />
+                </div>
+                <div class="sm:col-span-2 flex flex-wrap items-end gap-3 pb-1.5 text-xs">
+                  <label class="inline-flex items-center gap-2 cursor-pointer font-medium">
+                    <input id="imp-add-new-codes" type="checkbox" checked class="rounded accent-teal-600 w-3.5 h-3.5" />
+                    Añadir códigos nuevos al grupo
+                  </label>
+                  <label class="inline-flex items-center gap-2 cursor-pointer font-medium">
+                    <input id="imp-replace-batch" type="checkbox" class="rounded accent-teal-600 w-3.5 h-3.5" />
+                    Reemplazar previas de esta categoría/app
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Paso 3: Resumen y Vista Previa -->
+            <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm p-4 sm:p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-base font-bold">3. Vista previa obligatoria antes de importar</h2>
+                <div class="flex items-center gap-2">
+                  <button id="btn-cancel-import" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-zinc-800">Cancelar</button>
+                  <button id="btn-confirm-import" type="button" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">Confirmar e importar</button>
+                </div>
+              </div>
+
+              <div id="imp-summary-stats" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"></div>
+              <div id="imp-discrepancies" class="hidden space-y-1.5"></div>
+
+              <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-zinc-800">
+                <table class="w-full text-xs">
+                  <thead class="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400">
+                    <tr>
+                      <th class="text-left px-3 py-2 font-bold">Código</th>
+                      <th class="text-right px-3 py-2 font-bold">Origen</th>
+                      <th class="text-right px-3 py-2 font-bold">Convertida /10</th>
+                      <th class="text-left px-3 py-2 font-bold">Estado / Trazabilidad</th>
+                    </tr>
+                  </thead>
+                  <tbody id="imp-preview-tbody" class="divide-y divide-slate-100 dark:divide-zinc-800"></tbody>
+                </table>
+              </div>
+              <div id="imp-ignored-box" class="hidden rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 p-3 text-xs space-y-1"></div>
+            </div>
+          </div>
+
+          <!-- Historial de lotes importados -->
+          <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-bold">Historial de importaciones</h2>
+              <span class="text-[11px] text-slate-500 dark:text-zinc-400">Puedes deshacer cualquier lote completo</span>
+            </div>
+            <div id="import-history-list" class="space-y-2"></div>
+          </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- VISTA 3: PESOS Y PERFILES                                      -->
+        <!-- ============================================================== -->
+        <section id="view-weights" class="hidden space-y-5">
+          <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold">Perfiles de asignatura y ponderaciones</h2>
+                <p class="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">Alineados con los bloques del <em>Spanish Tracker</em> de <strong>Reports</strong>. Edita nombres, pesos en % y reglas de recálculo.</p>
+              </div>
+              <div id="weights-subject-tabs" class="inline-flex rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 p-0.5"></div>
+            </div>
+
+            <!-- Indicador de suma de pesos -->
+            <div id="weights-sum-card" class="rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3"></div>
+
+            <!-- Reglas de cálculo -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <label class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950 cursor-pointer">
+                <input id="w-recalc-toggle" type="checkbox" class="mt-0.5 rounded accent-teal-600 w-4 h-4" />
+                <div>
+                  <div class="text-xs font-bold">Recalcular proporcionalmente cuando falte una evidencia</div>
+                  <div class="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">Recomendado. Si un alumno no tiene dato (<code>null</code>) en una categoría, su peso se redistribuye entre las demás para no penalizar como un <code>0</code>.</div>
+                </div>
+              </label>
+
+              <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950">
+                <div>
+                  <div class="text-xs font-bold">Umbral de alerta por salto</div>
+                  <div class="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">Avisa si la media cambia ≥ X puntos respecto al trimestre previo.</div>
+                </div>
+                <input id="w-jump-threshold" type="number" step="0.25" min="0.5" max="5" class="w-20 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-sm font-bold text-center tabular-nums" />
+              </div>
+            </div>
+
+            <!-- Tabla de categorías -->
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs">
+                <thead>
+                  <tr class="text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800">
+                    <th class="text-left py-2 pr-3 font-bold">Categoría</th>
+                    <th class="text-left py-2 pr-3 font-bold w-44">Bloque Reports</th>
+                    <th class="text-right py-2 pr-3 font-bold w-28">Peso (%)</th>
+                    <th class="text-left py-2 pr-3 font-bold w-36 hidden sm:table-cell">Barra</th>
+                    <th class="text-right py-2 font-bold w-20">Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="weights-tbody" class="divide-y divide-slate-100 dark:divide-zinc-800"></tbody>
+              </table>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-w-add-cat" type="button" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-zinc-800">+ Añadir categoría</button>
+                <button id="btn-w-balance" type="button" class="px-3 py-2 rounded-xl border border-teal-200 dark:border-teal-500/30 bg-teal-50 dark:bg-teal-500/10 text-teal-800 dark:text-teal-200 text-xs font-semibold hover:bg-teal-100 dark:hover:bg-teal-500/20">Equilibrar a 100%</button>
+              </div>
+              <button id="btn-w-reset" type="button" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800">Restaurar perfil por defecto</button>
+            </div>
+          </div>
+
+          <!-- Gestión de grupos y códigos -->
+          <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold">Grupos y códigos anónimos</h2>
+                <p class="text-xs text-slate-500 dark:text-zinc-400">Gestiona tus clases sin guardar nombres personales.</p>
+              </div>
+              <button id="btn-w-new-group" type="button" class="px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">+ Crear grupo</button>
+            </div>
+            <div id="groups-manage-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          </div>
+        </section>
+
+        <!-- ============================================================== -->
+        <!-- VISTA 4: ANALÍTICA Y REPORTS                                   -->
+        <!-- ============================================================== -->
+        <section id="view-analytics" class="hidden space-y-5">
+          <!-- Filtros de contexto replicados para comodidad -->
+          <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+            <div id="analytics-context-label" class="text-xs font-semibold text-slate-700 dark:text-zinc-200"></div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-an-copy-tsv" type="button" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-xs font-semibold">Copiar TSV (Sheets)</button>
+              <button id="btn-an-download-csv" type="button" class="px-3 py-1.5 rounded-xl border border-teal-200 dark:border-teal-500/30 bg-teal-50 dark:bg-teal-500/10 text-teal-800 dark:text-teal-200 text-xs font-semibold hover:bg-teal-100">Descargar CSV (BOM)</button>
+            </div>
+          </div>
+
+          <!-- Gráficas Chart.js -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm p-4 sm:p-5 space-y-3">
+              <div>
+                <h2 class="text-sm font-bold">Distribución del grupo (Art. 22.2)</h2>
+                <p class="text-[11px] text-slate-500 dark:text-zinc-400">Número de alumnos con media en IN, SU, BI, NT y SB.</p>
+              </div>
+              <div class="chart-box">
+                <canvas id="chart-distribution"></canvas>
+                <div id="chart-distribution-fallback" class="hidden h-full flex items-center justify-center text-xs text-slate-400">Gráfica no disponible sin conexión a CDN.</div>
+              </div>
+            </div>
+
+            <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm p-4 sm:p-5 space-y-3">
+              <div>
+                <h2 class="text-sm font-bold">Media del grupo por destreza / categoría</h2>
+                <p class="text-[11px] text-slate-500 dark:text-zinc-400">Comparativa sobre 10 usando únicamente alumnos con dato (sin penalizar huecos).</p>
+              </div>
+              <div class="chart-box">
+                <canvas id="chart-categories"></canvas>
+                <div id="chart-categories-fallback" class="hidden h-full flex items-center justify-center text-xs text-slate-400">Gráfica no disponible sin conexión a CDN.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Exportador para Reports -->
+          <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold">Exportación directa para Reports</h2>
+                <p class="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">Solo se incluyen códigos anónimos. El modo <strong>TSV Tracker Reports</strong> encaja directamente en <em>Pegar filas del Tracker</em> de la app <code>reports/</code>.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="rep-mode" class="rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-1.5 text-xs font-semibold">
+                  <option value="block">Bloque resumen cualitativo</option>
+                  <option value="tracker_tsv">TSV Tracker de Reports</option>
+                </select>
+                <select id="rep-student" class="rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-1.5 text-xs font-semibold"></select>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <label class="inline-flex items-center gap-2 cursor-pointer font-medium text-slate-700 dark:text-zinc-300">
+                <input id="rep-include-formula" type="checkbox" checked class="rounded accent-teal-600 w-3.5 h-3.5" />
+                Incluir desglose por categorías y nota % en el bloque resumen
+              </label>
+              <button id="btn-copy-reports-output" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm">
+                Copiar para Reports
+              </button>
+            </div>
+
+            <textarea id="rep-output" rows="10" readonly class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 p-3 text-xs font-mono leading-relaxed"></textarea>
+          </div>
+
+          <!-- Backup JSON -->
+          <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-sm p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold">Copia de seguridad y restauración JSON</h2>
+              <p class="text-[11px] text-slate-500 dark:text-zinc-400">Guarda grupos, perfiles de pesos, evidencias e historial de lotes. Nunca incluye claves privadas.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-export-json" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700 text-xs font-semibold">Descargar JSON</button>
+              <label class="px-3.5 py-2 rounded-xl border border-teal-200 dark:border-teal-500/30 bg-teal-50 dark:bg-teal-500/10 hover:bg-teal-100 text-teal-800 dark:text-teal-200 text-xs font-semibold cursor-pointer">
+                Restaurar JSON
+                <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- DRAWER DE TRAZABILIDAD (DESGLOSE EXACTO DE ALUMNO / CELDA)           -->
+  <!-- ==================================================================== -->
+  <div id="modal-trace" class="fixed inset-0 z-50 hidden">
+    <div data-close-modal="modal-trace" class="fixed inset-0 bg-black/50 backdrop-blur-[2px]"></div>
+    <div class="drawer-panel fixed right-0 top-0 bottom-0 w-full max-w-xl bg-white dark:bg-zinc-900 border-l border-slate-200 dark:border-zinc-800 shadow-2xl flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-zinc-800 flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="trace-title" class="text-base font-bold truncate">Trazabilidad</h3>
+          <p id="trace-subtitle" class="text-xs text-slate-500 dark:text-zinc-400 truncate"></p>
+        </div>
+        <button data-close-modal="modal-trace" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800" aria-label="Cerrar panel">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="trace-body" class="flex-1 overflow-y-auto p-5 space-y-5"></div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL: NOTA MANUAL / CARGA RÁPIDA DE GRUPO                           -->
+  <!-- ==================================================================== -->
+  <div id="modal-manual" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div data-close-modal="modal-manual" class="fixed inset-0 bg-black/50 backdrop-blur-[2px]"></div>
+    <div class="relative z-10 w-full max-w-xl max-h-[90vh] bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-3">
+        <h3 class="text-base font-bold">Añadir nota manual</h3>
+        <button data-close-modal="modal-manual" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800" aria-label="Cerrar">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="px-5 pt-3 flex gap-2 border-b border-slate-100 dark:border-zinc-800 pb-3">
+        <button type="button" data-manual-tab="single" class="manual-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold">Un alumno</button>
+        <button type="button" data-manual-tab="batch" class="manual-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold">Carga rápida de grupo</button>
+      </div>
+
+      <form id="form-manual" class="flex-1 overflow-y-auto p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="man-category" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Categoría</label>
+            <select id="man-category" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-semibold"></select>
+          </div>
+          <div>
+            <label for="man-label" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Concepto / Prueba</label>
+            <input id="man-label" type="text" placeholder="Ej. Control Tema 3" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-medium" />
+          </div>
+        </div>
+
+        <div id="man-single-fields" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="man-student" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Código alumno</label>
+              <select id="man-student" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-semibold"></select>
+            </div>
+            <div>
+              <label for="man-score" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Nota (0–10)</label>
+              <input id="man-score" type="number" step="0.05" min="0" max="10" placeholder="Ej. 7.50 (0 es válido)" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-bold tabular-nums" />
+            </div>
+          </div>
+          <div>
+            <label for="man-note" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Justificación / nota (opcional)</label>
+            <textarea id="man-note" rows="2" placeholder="Ej. Recuperación oral o detalle de corrección" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 p-2.5 text-xs"></textarea>
+          </div>
+        </div>
+
+        <div id="man-batch-fields" class="hidden space-y-2">
+          <p class="text-[11px] text-slate-500 dark:text-zinc-400">Deja en blanco para mantener sin dato (<code>null</code>). Escribe <code>0</code> si la calificación real fue cero.</p>
+          <div id="man-batch-rows" class="divide-y divide-slate-100 dark:divide-zinc-800 rounded-xl border border-slate-200 dark:border-zinc-800 max-h-64 overflow-y-auto"></div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
+          <button data-close-modal="modal-manual" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-semibold">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">Guardar nota</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL: CREAR / EDITAR GRUPO                                          -->
+  <!-- ==================================================================== -->
+  <div id="modal-group" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div data-close-modal="modal-group" class="fixed inset-0 bg-black/50 backdrop-blur-[2px]"></div>
+    <form id="form-group" class="relative z-10 w-full max-w-md bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-group-title" class="text-base font-bold">Nuevo grupo</h3>
+        <button data-close-modal="modal-group" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800" aria-label="Cerrar">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <input id="grp-id" type="hidden" />
+      <div class="grid grid-cols-3 gap-3">
+        <div class="col-span-2">
+          <label for="grp-name" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Nombre del grupo</label>
+          <input id="grp-name" type="text" required placeholder="Ej. 3º EP · A" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-xs font-semibold" />
+        </div>
+        <div>
+          <label for="grp-grade" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Nivel</label>
+          <select id="grp-grade" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 px-2.5 py-2 text-xs font-semibold">
+            <option value="1º EP">1º EP</option>
+            <option value="2º EP">2º EP</option>
+            <option value="3º EP" selected>3º EP</option>
+            <option value="4º EP">4º EP</option>
+            <option value="5º EP">5º EP</option>
+            <option value="6º EP">6º EP</option>
+            <option value="Otro">Otro</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label for="grp-codes" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Códigos anónimos (uno por línea o separados por comas)</label>
+        <textarea id="grp-codes" rows="5" placeholder="EP3-01&#10;EP3-02&#10;EP3-03" class="w-full rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 p-3 text-xs font-mono"></textarea>
+        <div id="grp-privacy-warn" class="hidden mt-1.5 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-900 dark:text-amber-200"></div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button data-close-modal="modal-group" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-semibold">Cancelar</button>
+        <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">Guardar grupo</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL: NUBE / FIREBASE (medias_app/{userId})                         -->
+  <!-- ==================================================================== -->
+  <div id="modal-cloud" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div data-close-modal="modal-cloud" class="fixed inset-0 bg-black/50 backdrop-blur-[2px]"></div>
+    <div class="relative z-10 w-full max-w-md bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold">Sincronización en la nube</h3>
+        <button data-close-modal="modal-cloud" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800" aria-label="Cerrar">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="cloud-status-box" class="rounded-xl border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 p-3 text-xs leading-relaxed"></div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-cloud-signin" type="button" class="flex-1 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">Conectar con Google</button>
+        <button id="btn-cloud-signout" type="button" class="hidden flex-1 px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-semibold">Desconectar</button>
+      </div>
+      <details class="rounded-xl border border-slate-200 dark:border-zinc-800 p-3 text-xs">
+        <summary class="font-semibold cursor-pointer text-slate-600 dark:text-zinc-300">Usar configuración Firebase personalizada (opcional)</summary>
+        <div class="mt-2.5 space-y-2">
+          <textarea id="firebase-config-input" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full rounded-lg border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 p-2 text-[11px] font-mono"></textarea>
+          <div class="flex gap-2">
+            <button id="btn-save-fb-config" type="button" class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-semibold">Guardar JSON</button>
+            <button id="btn-clear-fb-config" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 text-xs font-semibold">Quitar</button>
+          </div>
+        </div>
+      </details>
+      <p class="text-[11px] text-slate-500 dark:text-zinc-400">
+        Aislamiento total: los datos se guardan en <code>medias_app/{userId}</code>. Nunca subas nombres reales de alumnado (RGPD).
+      </p>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL: CONFIRMACIÓN                                                  -->
+  <!-- ==================================================================== -->
+  <div id="modal-confirm" class="fixed inset-0 z-[70] hidden items-center justify-center p-4">
+    <div data-close-modal="modal-confirm" class="fixed inset-0 bg-black/50 backdrop-blur-[2px]"></div>
+    <div class="relative z-10 w-full max-w-sm bg-white dark:bg-zinc-900 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-2xl p-5 space-y-3">
+      <h3 id="confirm-title" class="text-sm font-bold">Confirmar acción</h3>
+      <p id="confirm-message" class="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="confirm-cancel" type="button" class="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-semibold">Cancelar</button>
+        <button id="confirm-ok" type="button" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

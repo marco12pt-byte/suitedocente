@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "SuiteDocente · Alumnado y apoyos",
+  "short_name": "Alumnado",
+  "description": "Gestor compartido de códigos anónimos de alumnado, grupos y etiquetas funcionales de apoyo para SuiteDocente.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6fb",
+  "theme_color": "#1e3a8a",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

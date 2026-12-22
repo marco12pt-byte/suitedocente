@@ -88,6 +88,57 @@
       max-width: 62ch;
     }
 
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      margin-bottom: 12px;
+    }
+
+    .hero-top .brand {
+      margin-bottom: 0;
+    }
+
+    .core-utility-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .core-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 36px;
+      padding: 0 13px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid #bfdbfe;
+      color: var(--primary);
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-decoration: none;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+      transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
+    }
+
+    .core-link:hover,
+    .core-link:focus-visible {
+      background: var(--primary-soft);
+      border-color: var(--primary-light);
+      transform: translateY(-1px);
+      outline: none;
+    }
+
+    .core-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
     main {
       flex: 1;
     }
@@ -312,9 +363,18 @@
 <body>
   <div class="page">
     <header class="hero">
-      <div class="brand">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <span>SuiteDocente · LOMLOE</span>
+      <div class="hero-top">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>SuiteDocente · LOMLOE</span>
+        </div>
+        <div class="core-utility-bar">
+          <span id="coreSummaryBadge" class="core-meta" hidden></span>
+          <a class="core-link" href="./alumnado/">
+            <span aria-hidden="true">🗂️</span>
+            <span>Alumnado único y apoyos</span>
+          </a>
+        </div>
       </div>
       <h1>Herramientas docentes</h1>
       <p class="subtitle">
@@ -491,5 +551,24 @@
       <span>Sin claves privadas ni nombres reales de alumnado en el código</span>
     </footer>
   </div>
+  <script type="module">
+    import { loadCoreData, getActiveGroups } from './shared/core-store.js';
+    try {
+      const hasLocalCore = window.localStorage.getItem('core_datos') !== null;
+      const badge = document.getElementById('coreSummaryBadge');
+      if (badge && hasLocalCore) {
+        const core = loadCoreData();
+        const groups = getActiveGroups(core).length;
+        const students = core.students.filter(s => s.active !== false).length;
+        const backupText = core.lastGlobalBackupAt
+          ? ` · Copia ${new Date(core.lastGlobalBackupAt).toLocaleDateString('es-ES')}`
+          : '';
+        badge.textContent = `${groups} grupos · ${students} códigos${backupText}`;
+        badge.hidden = false;
+      }
+    } catch {
+      // Sin acceso a localStorage: portada sigue intacta
+    }
+  </script>
 </body>
 </html>

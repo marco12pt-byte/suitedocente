@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>SuiteDocente · Alumnado y apoyos</title>
+  <meta name="description" content="Gestor compartido de códigos anónimos de alumnado, grupos y etiquetas funcionales de apoyo para SuiteDocente (RGPD).">
+  <meta name="theme-color" content="#1e3a8a">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="page-header">
+      <div class="page-title-block">
+        <h1>Alumnado único y apoyos</h1>
+        <p>Listado centralizado de códigos anónimos, grupos y etiquetas funcionales de apoyo compartido (<code>core_app</code>).</p>
+      </div>
+
+      <div class="header-controls">
+        <div class="term-pills" role="group" aria-label="Trimestre activo">
+          <button type="button" class="term-btn" data-term="T1">T1</button>
+          <button type="button" class="term-btn" data-term="T2">T2</button>
+          <button type="button" class="term-btn" data-term="T3">T3</button>
+        </div>
+        <span id="syncStatus" class="status-pill" aria-live="polite">
+          <span id="syncDot" class="status-dot" aria-hidden="true"></span>
+          <span id="syncText">Modo local aislado</span>
+        </span>
+        <button id="btnAuth" type="button" class="btn btn-soft btn-sm">Iniciar sesión Google</button>
+        <button id="btnExportJson" type="button" class="btn btn-sm">Exportar JSON</button>
+        <label class="btn btn-sm" for="inputImportJson" style="cursor:pointer;">
+          Importar JSON
+          <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden">
+        </label>
+      </div>
+    </header>
+
+    <div class="rgpd-banner" role="note">
+      <span><strong>RGPD:</strong> usa únicamente códigos anónimos (ej. <code>EP3-01</code>) y etiquetas funcionales/pedagógicas (sin nombres ni diagnósticos clínicos).</span>
+      <span id="backupMeta" class="backup-meta">Última copia: sin registrar</span>
+    </div>
+
+    <div class="tool-tabs no-print" role="tablist" aria-label="Secciones de gestión">
+      <button type="button" class="tool-tab active" role="tab" aria-selected="true" data-tab="roster">Listado y apoyos</button>
+      <button type="button" class="tool-tab" role="tab" aria-selected="false" data-tab="bulk">Pegar lista / CSV</button>
+      <button type="button" class="tool-tab" role="tab" aria-selected="false" data-tab="apps">Traer desde apps (solo lectura)</button>
+      <button type="button" class="tool-tab" role="tab" aria-selected="false" data-tab="catalog">Catálogo de etiquetas</button>
+    </div>
+
+    <div class="layout">
+      <aside class="panel" aria-label="Grupos">
+        <div class="panel-head">
+          <h2>Grupos</h2>
+          <button id="btnNewGroup" type="button" class="btn btn-primary btn-sm">+ Grupo</button>
+        </div>
+        <div id="groupList" class="group-list"></div>
+        <div class="group-actions">
+          <button id="btnEditGroup" type="button" class="btn btn-sm">Editar</button>
+          <button id="btnToggleGroup" type="button" class="btn btn-sm">Archivar</button>
+          <button id="btnDeleteGroup" type="button" class="btn btn-danger btn-sm">Eliminar</button>
+        </div>
+      </aside>
+
+      <main class="panel">
+        <!-- Vista 1: Listado y apoyos -->
+        <section id="tab-roster" class="tab-panel">
+          <div class="panel-head">
+            <div>
+              <h2 id="activeGroupTitle">Grupo</h2>
+              <span id="activeGroupMeta" class="muted"></span>
+            </div>
+            <button id="btnPrintRoster" type="button" class="btn btn-sm no-print">Imprimir resumen</button>
+          </div>
+
+          <div id="supportSummary" class="summary-strip" aria-label="Resumen de apoyos del grupo"></div>
+
+          <form id="quickAddForm" class="quick-add" autocomplete="off">
+            <input id="quickCodeInput" type="text" placeholder="Nuevo código anónimo (ej. EP3-03)" aria-label="Código anónimo">
+            <button type="submit" class="btn btn-primary">Añadir código</button>
+            <div id="quickCodeWarning" class="inline-warning hidden" role="alert"></div>
+          </form>
+
+          <div class="toolbar">
+            <input id="searchStudent" type="search" placeholder="Buscar código o nota..." aria-label="Buscar alumnado" style="flex:1; min-width:160px;">
+            <select id="filterTag" aria-label="Filtrar por etiqueta de apoyo">
+              <option value="all">Todas las etiquetas</option>
+              <option value="__with__">Con algún apoyo</option>
+              <option value="__none__">Sin apoyos asignados</option>
+            </select>
+            <label class="muted" style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+              <input id="showInactiveStudents" type="checkbox"> Ver archivados
+            </label>
+          </div>
+
+          <div id="studentList" class="student-list"></div>
+        </section>
+
+        <!-- Vista 2: Importación masiva (pegar lista o CSV) -->
+        <section id="tab-bulk" class="tab-panel hidden">
+          <div class="panel-head">
+            <h2>Importar códigos en masa</h2>
+            <span class="muted">Destino: <strong id="bulkTargetGroup">—</strong></span>
+          </div>
+          <p class="muted" style="margin-top:0;">
+            Pega una lista (un código por línea o separados por <code>;</code>, <code>,</code> o tabulador) o carga un archivo CSV/TXT. Verás una vista previa obligatoria antes de guardar.
+          </p>
+          <textarea id="bulkTextInput" placeholder="EP3-01&#10;EP3-02&#10;EP3-03&#10;EP3-04"></textarea>
+          <div class="toolbar" style="margin-top:10px;">
+            <label class="btn btn-sm" for="bulkFileInput" style="cursor:pointer;">
+              Cargar CSV / TXT
+              <input id="bulkFileInput" type="file" accept=".csv,.txt,text/csv,text/plain" class="hidden">
+            </label>
+            <button id="btnBulkPreview" type="button" class="btn btn-primary btn-sm">Generar vista previa</button>
+            <button id="btnBulkClear" type="button" class="btn btn-sm">Limpiar</button>
+          </div>
+          <div id="bulkPreviewArea"></div>
+        </section>
+
+        <!-- Vista 3: Escaneo de solo lectura desde apps existentes -->
+        <section id="tab-apps" class="tab-panel hidden">
+          <div class="panel-head">
+            <h2>Traer códigos desde tus apps (solo lectura)</h2>
+            <button id="btnScanApps" type="button" class="btn btn-primary btn-sm">Buscar en mis apps</button>
+          </div>
+          <p class="muted" style="margin-top:0;">
+            Lee en <strong>solo lectura</strong> los datos de <code>cuadernos</code>, <code>dictados</code>, <code>expresion</code>, <code>lectura</code>, <code>diario</code>, <code>proyectos</code> y <code>reports</code> (caché local y nube si iniciaste sesión). No modifica ninguna de esas apps.
+          </p>
+          <div id="scanSourcesStatus" class="muted" style="margin-bottom:10px;"></div>
+          <div id="scanPreviewArea"></div>
+        </section>
+
+        <!-- Vista 4: Catálogo editable de etiquetas funcionales -->
+        <section id="tab-catalog" class="tab-panel hidden">
+          <div class="panel-head">
+            <h2>Catálogo de etiquetas funcionales</h2>
+          </div>
+          <p class="muted" style="margin-top:0;">
+            Define etiquetas exclusivamente pedagógicas y de acceso (sin términos médicos ni diagnósticos clínicos).
+          </p>
+          <div id="catalogList" class="catalog-list"></div>
+
+          <form id="tagForm" class="quick-add" autocomplete="off">
+            <input id="tagIdInput" type="hidden">
+            <input id="tagLabelInput" type="text" placeholder="Nombre de etiqueta (ej. Esquema guiado)" required>
+            <input id="tagColorInput" type="color" value="#2563eb" title="Color discreto" aria-label="Color de etiqueta" style="width:52px; padding:4px;">
+            <input id="tagDescInput" type="text" placeholder="Descripción breve de uso en clase" style="flex:2;">
+            <button type="submit" class="btn btn-primary">Guardar etiqueta</button>
+            <button id="btnTagCancel" type="button" class="btn hidden">Cancelar</button>
+          </form>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal crear/editar grupo -->
+  <div id="groupModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="groupModalTitle">
+    <div class="modal-card">
+      <h3 id="groupModalTitle">Nuevo grupo</h3>
+      <form id="groupForm" class="form-grid">
+        <input id="groupIdField" type="hidden">
+        <label>
+          Nombre del grupo
+          <input id="groupNameField" type="text" placeholder="Ej. 3º EP · A" required>
+        </label>
+        <label>
+          Curso (opcional)
+          <select id="groupCourseField">
+            <option value="">Sin especificar</option>
+            <option value="1º EP">1º EP</option>
+            <option value="2º EP">2º EP</option>
+            <option value="3º EP">3º EP</option>
+            <option value="4º EP">4º EP</option>
+            <option value="5º EP">5º EP</option>
+            <option value="6º EP">6º EP</option>
+          </select>
+        </label>
+        <label>
+          Etiqueta interna opcional (ej. Y2, Y6, A)
+          <input id="groupLabelField" type="text" placeholder="Ej. Y2" maxlength="24">
+        </label>
+        <div class="modal-actions">
+          <button id="btnCancelGroupModal" type="button" class="btn">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar grupo</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

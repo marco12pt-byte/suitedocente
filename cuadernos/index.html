@@ -16,6 +16,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <link rel="stylesheet" href="../shared/charts-theme.css">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -105,29 +106,70 @@
       <div class="print-only-footer" id="printFooter"></div>
     </section>
 
+    <!-- Banda KPI compacta del curso activo -->
+    <section class="sd-kpi-strip no-print" id="cuadernosKpiStrip" aria-label="Indicadores clave del curso activo"></section>
+
+    <!-- Progresión temporal por alumno y grupo -->
+    <section class="card chart-card progression-card no-print" id="cardProgression" aria-label="Progresión temporal del cuaderno">
+      <div class="sd-chart-head">
+        <div>
+          <h3>Progresión temporal real (por alumno y por grupo)</h3>
+          <p>Evolución cronológica de cortes guardados compatibles en escala y rúbrica. Nunca mezcla 4 y 5 niveles ni sustituye «sin dato» por 0.</p>
+        </div>
+        <div class="prog-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="btnSaveRevision" title="Guardar una foto fechada de las notas actuales del curso">Guardar corte</button>
+          <button type="button" class="btn btn-sm" id="btnManageRevisions" title="Ver o eliminar cortes guardados">Cortes (<span id="revisionsCountBadge">0</span>)</button>
+        </div>
+      </div>
+      <div class="sd-analytics-filters prog-filters">
+        <div class="sd-filter-field">
+          <label for="progStudentSelect">Código de alumno</label>
+          <select id="progStudentSelect"></select>
+        </div>
+        <div class="sd-filter-field">
+          <label for="progTermSelect">Trimestre</label>
+          <select id="progTermSelect">
+            <option value="all">Todos (T1–T3)</option>
+            <option value="T1">1.º Trimestre (T1)</option>
+            <option value="T2">2.º Trimestre (T2)</option>
+            <option value="T3">3.º Trimestre (T3)</option>
+          </select>
+        </div>
+        <div class="prog-compat-slot" id="progCompatNote"></div>
+      </div>
+      <div class="sd-chart-box-lg">
+        <canvas id="chartProgression"></canvas>
+        <div class="sd-chart-empty" id="emptyProgression"></div>
+        <div class="chart-fallback" id="fallbackProgression">Gráfica disponible al recuperar conexión con Chart.js.</div>
+      </div>
+    </section>
+
     <!-- Gráficas comparativas -->
     <section class="charts-grid" aria-label="Gráficas comparativas">
-      <div class="card chart-card">
+      <div class="card chart-card sd-chart-card">
         <h3>Comparativa entre cursos</h3>
         <p>Nota media (0–10) y porcentaje de alumnado evaluado por pestaña.</p>
         <div class="chart-box">
           <canvas id="chartCourses"></canvas>
+          <div class="sd-chart-empty" id="emptyCourses"></div>
           <div class="chart-fallback" id="fallbackCourses">Gráfica disponible al recuperar conexión con Chart.js.</div>
         </div>
       </div>
-      <div class="card chart-card">
+      <div class="card chart-card sd-chart-card">
         <h3>Perfil por criterios</h3>
         <p>Media del curso frente al alumno seleccionado (diagnóstico formativo).</p>
         <div class="chart-box">
           <canvas id="chartCriteria"></canvas>
+          <div class="sd-chart-empty" id="emptyCriteria"></div>
           <div class="chart-fallback" id="fallbackCriteria">Gráfica disponible al recuperar conexión con Chart.js.</div>
         </div>
       </div>
-      <div class="card chart-card">
+      <div class="card chart-card sd-chart-card">
         <h3>Distribución de calificaciones</h3>
         <p>Franjas oficiales Art. 22.2 del curso activo (SB a IN).</p>
         <div class="chart-box">
           <canvas id="chartDistribution"></canvas>
+          <div class="sd-chart-empty" id="emptyDistribution"></div>
           <div class="chart-fallback" id="fallbackDistribution">Gráfica disponible al recuperar conexión con Chart.js.</div>
         </div>
       </div>
@@ -438,6 +480,46 @@
       </div>
       <div class="modal-footer">
         <button type="button" class="btn" data-close="modalCloud">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Cortes / revisiones de progresión -->
+  <div class="modal-backdrop" id="modalRevisions" role="dialog" aria-modal="true" aria-labelledby="modalRevisionsTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modalRevisionsTitle">Cortes de evaluación para progresión</h2>
+        <button type="button" class="modal-close" data-close="modalRevisions">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="notice-box">
+          Cada corte guarda una foto fechada de las puntuaciones actuales del curso junto con la escala (4/5 niveles) y firma de criterios. Al trazar tendencias solo se comparan cortes compatibles.
+        </div>
+        <div class="revision-form-grid">
+          <div class="field">
+            <label for="revLabelInput">Etiqueta del corte</label>
+            <input type="text" class="input" id="revLabelInput" placeholder="Ej.: Revisión T1 · Oct">
+          </div>
+          <div class="field">
+            <label for="revDateInput">Fecha</label>
+            <input type="date" class="input" id="revDateInput">
+          </div>
+          <div class="field">
+            <label for="revTermInput">Trimestre</label>
+            <select class="input" id="revTermInput">
+              <option value="T1">T1</option>
+              <option value="T2">T2</option>
+              <option value="T3">T3</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end;">
+          <button type="button" class="btn btn-primary btn-sm" id="btnConfirmSaveRevision">Guardar foto de notas actuales</button>
+        </div>
+        <div class="revisions-list" id="revisionsList"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close="modalRevisions">Cerrar</button>
       </div>
     </div>
   </div>

@@ -3,6 +3,24 @@ import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase
 import { openCutoutModal } from '../shared/recortables.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
 import {
+  CHART_LAYERS,
+  baseChartOptions,
+  computeTrend,
+  createBarDataset,
+  createLineDataset,
+  createRefLineDataset,
+  formatDecimal,
+  formatShortDate as fmtChartDate,
+  getChartTheme,
+  getOfficialBandCode,
+  isValidScore,
+  meanOrNull,
+  renderKpiStrip,
+  sdReferencePlugin,
+  setChartEmptyState,
+  toDateKey
+} from '../shared/charts-theme.js';
+import {
   fetchCoreDataForApp,
   getActiveGroups,
   getStudentsByGroup,
@@ -785,6 +803,69 @@ function sanitizeStudent(st, idx, levelCount = 4) {
   };
 }
 
+function computeCourseRubricSignature(course) {
+  const lvl = Number(course && course.levelCount) === 5 ? 5 : 4;
+  const crits = Array.isArray(course && course.criteria) ? course.criteria : [];
+  const sigParts = crits.map(c => `${c.id}:${Number(c.weight) || 0}`).join('|');
+  return `L${lvl}::${sigParts}`;
+}
+
+function sanitizeRevisions(rawRevs, courseFallback) {
+  if (!Array.isArray(rawRevs)) return [];
+  const seen = new Set();
+  return rawRevs
+    .filter(r => r && typeof r === 'object')
+    .map((r, idx) => {
+      const id = (typeof r.id === 'string' && r.id.trim()) ? r.id.trim() : generateId(`rev${idx}`);
+      const levelCount = Number(r.levelCount) === 5 ? 5 : 4;
+      const term = ['T1', 'T2', 'T3'].includes(r.term) ? r.term : 'T1';
+      const dateStr = (typeof r.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date))
+        ? r.date
+        : toDateKey(Date.now());
+      const criteriaSnapshot = Array.isArray(r.criteriaSnapshot) && r.criteriaSnapshot.length
+        ? r.criteriaSnapshot.map((c, ci) => ({
+            id: (c && typeof c.id === 'string' && c.id.trim()) ? c.id.trim() : `c${ci + 1}`,
+            title: (c && typeof c.title === 'string' && c.title.trim()) ? c.title.trim() : `Criterio ${ci + 1}`,
+            weight: Number.isFinite(Number(c && c.weight)) ? Number(c.weight) : 0
+          }))
+        : (Array.isArray(courseFallback && courseFallback.criteria)
+            ? courseFallback.criteria.map(c => ({ id: c.id, title: c.title, weight: Number(c.weight) || 0 }))
+            : []);
+      const studentScores = {};
+      if (r.studentScores && typeof r.studentScores === 'object') {
+        Object.entries(r.studentScores).forEach(([sid, scMap]) => {
+          if (!scMap || typeof scMap !== 'object') return;
+          const clean = {};
+          Object.entries(scMap).forEach(([cid, val]) => {
+            const num = Number(val);
+            if ([1, 2, 3, 4, 5].includes(num)) clean[cid] = Math.min(num, levelCount);
+          });
+          studentScores[sid] = clean;
+        });
+      }
+      const rubricSignature = (typeof r.rubricSignature === 'string' && r.rubricSignature.trim())
+        ? r.rubricSignature.trim()
+        : `L${levelCount}::${criteriaSnapshot.map(c => `${c.id}:${c.weight}`).join('|')}`;
+      return {
+        id,
+        label: (typeof r.label === 'string' && r.label.trim()) ? r.label.trim() : `Corte ${idx + 1}`,
+        date: dateStr,
+        term,
+        levelCount,
+        rubricSignature,
+        criteriaSnapshot,
+        studentScores,
+        createdAt: typeof r.createdAt === 'string' ? r.createdAt : new Date().toISOString()
+      };
+    })
+    .filter(r => {
+      if (seen.has(r.id)) return false;
+      seen.add(r.id);
+      return true;
+    })
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.createdAt).localeCompare(String(b.createdAt)));
+}
+
 // Idempotente: compatible con datos v1, v2, v3 y v4 sin perder evaluaciones previas
 function migrarDatos(raw) {
   if (!raw || typeof raw !== 'object') return createDefaultState();
@@ -805,6 +886,7 @@ function migrarDatos(raw) {
           || (Array.isArray(course && course.criteria) && course.criteria[0] && Array.isArray(course.criteria[0].levels) && course.criteria[0].levels.length === 5)
           ? 5
           : 4;
+        const criteria = sanitizeCriteria(course && course.criteria, cycle, inferredLevels, subject);
         const rawStudents = Array.isArray(course && course.students) ? course.students : [];
         return {
           id: (course && typeof course.id === 'string' && course.id) ? course.id : generateId(`curso${idx}`),
@@ -812,8 +894,9 @@ function migrarDatos(raw) {
           cycle,
           subject,
           levelCount: inferredLevels,
-          criteria: sanitizeCriteria(course && course.criteria, cycle, inferredLevels, subject),
-          students: rawStudents.map((s, sIdx) => sanitizeStudent(s, sIdx, inferredLevels))
+          criteria,
+          students: rawStudents.map((s, sIdx) => sanitizeStudent(s, sIdx, inferredLevels)),
+          revisions: sanitizeRevisions(course && course.revisions, { criteria, levelCount: inferredLevels })
         };
       })
     : base.courses;
@@ -934,6 +1017,9 @@ let searchTerm = '';
 let chartCourses = null;
 let chartCriteria = null;
 let chartDistribution = null;
+let chartProgression = null;
+let progStudentFilter = 'active';
+let progTermFilter = 'all';
 
 const aiState = {
   files: [],
@@ -1364,158 +1450,470 @@ function renderResultsTable() {
   document.getElementById('resultsSummaryMeta').textContent = `${evaluatedCount} de ${course.students.length} evaluados`;
 }
 
+function getCompatibleRevisions(course, termFilter = 'all') {
+  const sig = computeCourseRubricSignature(course);
+  const allRevs = Array.isArray(course && course.revisions) ? course.revisions : [];
+  const compatible = [];
+  let incompatibleCount = 0;
+  allRevs.forEach(rev => {
+    if (termFilter !== 'all' && rev.term !== termFilter) return;
+    if (rev.rubricSignature === sig && Number(rev.levelCount) === getCourseLevelCount(course)) {
+      compatible.push(rev);
+    } else {
+      incompatibleCount++;
+    }
+  });
+  compatible.sort((a, b) => a.date.localeCompare(b.date) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+  return { compatible, incompatibleCount, totalCount: allRevs.length };
+}
+
+function computeRevisionScore(rev, studentId) {
+  const scMap = rev && rev.studentScores && rev.studentScores[studentId];
+  if (!scMap || typeof scMap !== 'object') return null;
+  const lvl = Number(rev.levelCount) === 5 ? 5 : 4;
+  const scale = LEVEL_SCALES[lvl];
+  const crits = Array.isArray(rev.criteriaSnapshot) ? rev.criteriaSnapshot : [];
+  let weighted = 0;
+  let wSum = 0;
+  crits.forEach(c => {
+    const raw = scMap[c.id];
+    const w = Number(c.weight) || 0;
+    if (!raw || w <= 0) return;
+    const pts = scale.points[Math.min(Number(raw), lvl)];
+    if (!isValidScore(pts)) return;
+    weighted += pts * w;
+    wSum += w;
+  });
+  if (wSum <= 0) return null;
+  return Number((weighted / wSum).toFixed(2));
+}
+
+function computeRevisionGroupMean(rev, courseStudents) {
+  const ids = Array.isArray(courseStudents) && courseStudents.length
+    ? courseStudents.map(s => s.id)
+    : Object.keys((rev && rev.studentScores) || {});
+  const vals = ids.map(id => computeRevisionScore(rev, id)).filter(isValidScore);
+  return { mean: meanOrNull(vals, 2), count: vals.length };
+}
+
+function populateProgressionControls(course, activeSt) {
+  const stuSel = document.getElementById('progStudentSelect');
+  const termSel = document.getElementById('progTermSelect');
+  const revBadge = document.getElementById('revisionsCountBadge');
+  if (revBadge) revBadge.textContent = String((course.revisions || []).length);
+  if (termSel && termSel.value !== progTermFilter) termSel.value = progTermFilter;
+  if (!stuSel) return;
+
+  const opts = [
+    { value: 'group', label: 'Solo media del grupo' },
+    { value: 'active', label: activeSt ? `Alumno activo · ${activeSt.name}` : 'Alumno activo' },
+    ...course.students.map(s => ({ value: s.id, label: s.name }))
+  ];
+  const validValues = new Set(opts.map(o => o.value));
+  if (!validValues.has(progStudentFilter)) {
+    progStudentFilter = activeSt ? 'active' : 'group';
+  }
+  stuSel.innerHTML = '';
+  opts.forEach(o => {
+    const opt = document.createElement('option');
+    opt.value = o.value;
+    opt.textContent = o.label;
+    stuSel.appendChild(opt);
+  });
+  stuSel.value = progStudentFilter;
+}
+
+function renderRevisionsList() {
+  const listEl = document.getElementById('revisionsList');
+  if (!listEl) return;
+  const course = getActiveCourse();
+  const sig = computeCourseRubricSignature(course);
+  const revs = Array.isArray(course.revisions) ? course.revisions.slice().reverse() : [];
+  if (!revs.length) {
+    listEl.innerHTML = '<div class="notice-box" style="margin:0;">Aún no hay cortes guardados en este curso. Pulsa «Guardar foto de notas actuales» al finalizar cada revisión.</div>';
+    return;
+  }
+  listEl.innerHTML = '';
+  revs.forEach(rev => {
+    const isCompat = rev.rubricSignature === sig && Number(rev.levelCount) === getCourseLevelCount(course);
+    const gm = computeRevisionGroupMean(rev, course.students);
+    const row = document.createElement('div');
+    row.className = 'revision-item';
+    const meta = document.createElement('div');
+    meta.className = 'revision-item-meta';
+    const title = document.createElement('strong');
+    title.textContent = `${rev.label} · ${rev.term} (${fmtChartDate(rev.date)})`;
+    const sub = document.createElement('span');
+    sub.textContent = `Escala ${rev.levelCount} niv. · Media ${formatDecimal(gm.mean, 2)}/10 · ${gm.count} eval.${isCompat ? '' : ' · Rúbrica distinta'}`;
+    meta.appendChild(title);
+    meta.appendChild(sub);
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-danger btn-sm';
+    delBtn.textContent = 'Eliminar';
+    delBtn.addEventListener('click', () => {
+      if (!confirm(`¿Eliminar el corte "${rev.label}"?`)) return;
+      course.revisions = (course.revisions || []).filter(r => r.id !== rev.id);
+      persistState();
+      renderRevisionsList();
+      renderCharts();
+      showToast('Corte eliminado.');
+    });
+    row.appendChild(meta);
+    row.appendChild(delBtn);
+    listEl.appendChild(row);
+  });
+}
+
 function renderCharts() {
   const hasChart = typeof window.Chart !== 'undefined';
-  ['Courses', 'Criteria', 'Distribution'].forEach(key => {
-    document.getElementById(`fallback${key}`).style.display = hasChart ? 'none' : 'block';
-    document.getElementById(`chart${key}`).style.display = hasChart ? 'block' : 'none';
+  ['Courses', 'Criteria', 'Distribution', 'Progression'].forEach(key => {
+    const fb = document.getElementById(`fallback${key}`);
+    const cv = document.getElementById(`chart${key}`);
+    const em = document.getElementById(`empty${key}`);
+    if (fb) fb.style.display = hasChart ? 'none' : 'block';
+    if (!hasChart) {
+      if (cv) cv.style.display = 'none';
+      if (em) em.style.display = 'none';
+    }
   });
-  if (!hasChart) return;
 
+  const theme = getChartTheme();
   const course = getActiveCourse();
   const lvlCount = getCourseLevelCount(course);
   const scale = getCourseScale(course);
   const activeSt = course.students.find(s => s.id === activeStudentId) || null;
+  populateProgressionControls(course, activeSt);
 
+  // KPI strip del curso activo (siempre visible incluso sin CDN de Chart.js)
+  const studentScores = course.students.map(s => computeStudentScore(s, course.criteria, lvlCount));
+  const numericScores = studentScores.map(r => r.score).filter(isValidScore);
+  const evaluatedCount = studentScores.filter(r => r.answered > 0).length;
+  const totalStudents = course.students.length;
+  const pendingCount = Math.max(0, totalStudents - evaluatedCount);
+  const evaluatedPct = totalStudents ? Math.round((evaluatedCount / totalStudents) * 100) : 0;
+  const groupMean = meanOrNull(numericScores, 2);
+  const bandCode = getOfficialBandCode(groupMean);
+
+  const { compatible: compatRevs, incompatibleCount } = getCompatibleRevisions(course, progTermFilter);
+  const revGroupMeans = compatRevs.map(r => computeRevisionGroupMean(r, course.students).mean);
+  const trend = computeTrend(revGroupMeans, { unit: 'pts', decimals: 1 });
+
+  renderKpiStrip(document.getElementById('cuadernosKpiStrip'), [
+    {
+      label: 'Media del grupo',
+      value: isValidScore(groupMean) ? `${formatDecimal(groupMean, 2)}` : '—',
+      badge: bandCode !== '—' ? bandCode : null,
+      badgeType: !isValidScore(groupMean) ? 'muted' : (groupMean >= 7 ? 'up' : (groupMean >= 5 ? 'flat' : 'down')),
+      sub: `${numericScores.length} con nota calculada (0–10)`
+    },
+    {
+      label: 'Alumnado evaluado',
+      value: `${evaluatedPct}%`,
+      sub: `${evaluatedCount} de ${totalStudents} códigos`
+    },
+    {
+      label: 'Tendencia',
+      value: trend.text,
+      badge: trend.status === 'insufficient' ? '≥2 cortes' : null,
+      badgeType: trend.status === 'up' ? 'up' : (trend.status === 'down' ? 'down' : (trend.status === 'flat' ? 'flat' : 'muted')),
+      sub: trend.subtext,
+      valueColor: trend.status === 'up' ? theme.secondary : (trend.status === 'down' ? theme.bandColors.IN : undefined)
+    },
+    {
+      label: 'Pendientes / cortes',
+      value: String(pendingCount),
+      sub: `${(course.revisions || []).length} cortes guardados (${lvlCount} niv.)`
+    }
+  ]);
+
+  if (!hasChart) return;
+
+  // 1. Progresión temporal por alumno y grupo
+  const compatNoteEl = document.getElementById('progCompatNote');
+  if (compatNoteEl) {
+    if (incompatibleCount > 0) {
+      compatNoteEl.innerHTML = `<div class="sd-compat-note is-warn">Se excluyen ${incompatibleCount} corte(s) con escala o rúbrica distinta para no mezclar resultados incompatibles.</div>`;
+    } else if (compatRevs.length > 0) {
+      compatNoteEl.innerHTML = `<div class="sd-compat-note">Escala activa: ${lvlCount} niveles · ${compatRevs.length} corte(s) compatible(s).</div>`;
+    } else {
+      compatNoteEl.innerHTML = `<div class="sd-compat-note">Escala activa: ${lvlCount} niveles. Guarda cortes para ver la evolución.</div>`;
+    }
+  }
+
+  const progCanvas = document.getElementById('chartProgression');
+  const progEmpty = document.getElementById('emptyProgression');
+  const targetStudent = progStudentFilter === 'group'
+    ? null
+    : (progStudentFilter === 'active'
+        ? activeSt
+        : course.students.find(s => s.id === progStudentFilter) || null);
+
+  const progLabels = compatRevs.map(r => `${r.label} (${fmtChartDate(r.date)})`);
+  const progGroupData = compatRevs.map(r => computeRevisionGroupMean(r, course.students).mean);
+  const progStudentData = targetStudent
+    ? compatRevs.map(r => computeRevisionScore(r, targetStudent.id))
+    : null;
+  const validGroupPts = progGroupData.filter(isValidScore).length;
+  const validStudentPts = progStudentData ? progStudentData.filter(isValidScore).length : 0;
+
+  if (chartProgression) {
+    chartProgression.destroy();
+    chartProgression = null;
+  }
+
+  if (compatRevs.length < 2 || validGroupPts < 2) {
+    setChartEmptyState(progCanvas, progEmpty, {
+      title: 'Se necesitan al menos 2 evaluaciones para trazar la tendencia',
+      text: 'Usa «Guardar corte» al completar cada revisión del cuaderno. Los cortes solo se comparan si comparten escala (4/5 niveles) y criterios.'
+    });
+  } else if (targetStudent && validStudentPts === 0) {
+    setChartEmptyState(progCanvas, progEmpty, {
+      title: `Sin datos registrados para ${targetStudent.name}`,
+      text: 'Este código aún no tiene puntuaciones en los cortes compatibles seleccionados.'
+    });
+  } else {
+    setChartEmptyState(progCanvas, progEmpty, null);
+    const datasets = [];
+    if (targetStudent) {
+      datasets.push(createLineDataset({
+        label: targetStudent.name,
+        data: progStudentData,
+        color: theme.primary,
+        order: CHART_LAYERS.LINE_PRIMARY
+      }));
+      datasets.push(createRefLineDataset({
+        label: 'Media del grupo',
+        data: progGroupData,
+        color: theme.ref,
+        order: CHART_LAYERS.LINE_REFERENCE
+      }));
+    } else {
+      datasets.push(createLineDataset({
+        label: 'Media del grupo (0–10)',
+        data: progGroupData,
+        color: theme.primary,
+        order: CHART_LAYERS.LINE_PRIMARY
+      }));
+    }
+    chartProgression = new Chart(progCanvas, {
+      type: 'line',
+      data: { labels: progLabels, datasets },
+      plugins: [sdReferencePlugin],
+      options: baseChartOptions(theme, {
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { color: theme.tick, font: { size: 10.5 } }
+          },
+          y: {
+            min: 0,
+            max: 10,
+            title: { display: true, text: 'Nota (0–10)', color: theme.muted, font: { size: 11 } },
+            ticks: { color: theme.tick },
+            grid: { color: theme.grid }
+          }
+        },
+        plugins: {
+          sdReference: {
+            lines: [{ axis: 'y', value: 5, color: theme.threshold, label: 'SU (5,0)' }]
+          },
+          tooltip: {
+            callbacks: {
+              label(ctx) {
+                const v = ctx.parsed.y;
+                if (!isValidScore(v)) return `${ctx.dataset.label}: Sin dato`;
+                return `${ctx.dataset.label}: ${formatDecimal(v, 2)} / 10 (${getOfficialBandCode(v)})`;
+              }
+            }
+          }
+        }
+      })
+    });
+  }
+
+  // 2. Comparativa entre cursos (null-safe: nunca convierte sin dato en 0)
+  const coursesCanvas = document.getElementById('chartCourses');
+  const coursesEmpty = document.getElementById('emptyCourses');
   const courseLabels = appState.courses.map(c => c.name);
   const courseAvgs = appState.courses.map(c => {
     const cLvls = getCourseLevelCount(c);
-    const scores = c.students.map(s => computeStudentScore(s, c.criteria, cLvls).score).filter(v => v !== null);
-    return scores.length ? Number((scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(2)) : 0;
+    const scores = c.students.map(s => computeStudentScore(s, c.criteria, cLvls).score).filter(isValidScore);
+    return meanOrNull(scores, 2);
   });
   const courseCompletion = appState.courses.map(c => {
-    if (!c.students.length) return 0;
+    if (!c.students.length) return null;
     const cLvls = getCourseLevelCount(c);
     const ev = c.students.filter(s => computeStudentScore(s, c.criteria, cLvls).answered > 0).length;
     return Math.round((ev / c.students.length) * 100);
   });
 
-  if (chartCourses) chartCourses.destroy();
-  chartCourses = new Chart(document.getElementById('chartCourses'), {
-    type: 'bar',
-    data: {
-      labels: courseLabels,
-      datasets: [
-        {
-          label: 'Nota media (0–10)',
-          data: courseAvgs,
-          backgroundColor: '#2563eb',
-          borderRadius: 6,
-          maxBarThickness: 38,
-          yAxisID: 'y',
-          order: 2
-        },
-        {
-          label: '% Evaluado',
-          data: courseCompletion,
-          type: 'line',
-          borderColor: '#059669',
-          backgroundColor: '#059669',
-          borderWidth: 2.5,
-          fill: false,
-          tension: 0.25,
-          pointRadius: 5,
-          pointHoverRadius: 7,
-          pointBackgroundColor: '#059669',
-          pointBorderColor: '#ffffff',
-          pointBorderWidth: 2,
-          clip: false,
-          yAxisID: 'y1',
-          order: 1
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      layout: { padding: { top: 8, right: 4, bottom: 2, left: 2 } },
-      scales: {
-        x: {
-          grid: { display: false },
-          ticks: {
-            maxRotation: 25,
-            minRotation: 0,
-            autoSkip: false,
-            padding: 4,
-            font: { size: 10 },
-            callback(value) {
-              const lbl = this.getLabelForValue(value);
-              if (typeof lbl !== 'string') return lbl;
-              const isNarrow = this.chart && this.chart.width < 460;
-              if (isNarrow) {
-                const parenIdx = lbl.indexOf('(');
-                if (parenIdx > 0) return lbl.slice(0, parenIdx).trim();
+  if (chartCourses) {
+    chartCourses.destroy();
+    chartCourses = null;
+  }
+  if (!appState.courses.length) {
+    setChartEmptyState(coursesCanvas, coursesEmpty, 'No hay cursos configurados.');
+  } else {
+    setChartEmptyState(coursesCanvas, coursesEmpty, null);
+    chartCourses = new Chart(coursesCanvas, {
+      type: 'bar',
+      data: {
+        labels: courseLabels,
+        datasets: [
+          createBarDataset({
+            label: 'Nota media (0–10)',
+            data: courseAvgs,
+            backgroundColor: theme.primary,
+            maxBarThickness: 38,
+            yAxisID: 'y',
+            order: CHART_LAYERS.BAR_PRIMARY
+          }),
+          createLineDataset({
+            label: '% Evaluado',
+            data: courseCompletion,
+            color: theme.secondary,
+            yAxisID: 'y1',
+            order: CHART_LAYERS.LINE_PRIMARY,
+            pointRadius: 5
+          })
+        ]
+      },
+      plugins: [sdReferencePlugin],
+      options: baseChartOptions(theme, {
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: {
+              color: theme.tick,
+              maxRotation: 25,
+              minRotation: 0,
+              autoSkip: false,
+              padding: 4,
+              font: { size: 10 },
+              callback(value) {
+                const lbl = this.getLabelForValue(value);
+                if (typeof lbl !== 'string') return lbl;
+                const isNarrow = this.chart && this.chart.width < 460;
+                if (isNarrow) {
+                  const parenIdx = lbl.indexOf('(');
+                  if (parenIdx > 0) return lbl.slice(0, parenIdx).trim();
+                  const dotIdx = lbl.indexOf('·');
+                  if (dotIdx > 0) {
+                    const first = lbl.slice(0, dotIdx).trim();
+                    return first.length > 10 ? `${first.slice(0, 9)}…` : first;
+                  }
+                  return lbl.length > 10 ? `${lbl.slice(0, 9)}…` : lbl;
+                }
+                if (lbl.length <= 18) return lbl;
                 const dotIdx = lbl.indexOf('·');
                 if (dotIdx > 0) {
-                  const first = lbl.slice(0, dotIdx).trim();
-                  return first.length > 10 ? `${first.slice(0, 9)}…` : first;
+                  const left = lbl.slice(0, dotIdx).trim();
+                  const right = lbl.slice(dotIdx + 1).trim();
+                  const shortLeft = left.length > 22 ? `${left.slice(0, 21)}…` : left;
+                  return [shortLeft, right];
                 }
-                return lbl.length > 10 ? `${lbl.slice(0, 9)}…` : lbl;
+                return `${lbl.slice(0, 21)}…`;
               }
-              if (lbl.length <= 18) return lbl;
-              const dotIdx = lbl.indexOf('·');
-              if (dotIdx > 0) {
-                const left = lbl.slice(0, dotIdx).trim();
-                const right = lbl.slice(dotIdx + 1).trim();
-                const shortLeft = left.length > 22 ? `${left.slice(0, 21)}…` : left;
-                return [shortLeft, right];
+            }
+          },
+          y: { min: 0, max: 10, title: { display: true, text: 'Nota', color: theme.muted }, ticks: { color: theme.tick }, grid: { color: theme.grid } },
+          y1: { min: 0, max: 100, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '%', color: theme.muted }, ticks: { color: theme.tick } }
+        },
+        plugins: {
+          sdReference: { lines: [{ axis: 'y', value: 5, color: theme.threshold }] },
+          tooltip: {
+            callbacks: {
+              title: (items) => (items.length ? courseLabels[items[0].dataIndex] : ''),
+              label(ctx) {
+                const v = ctx.parsed.y;
+                if (!isValidScore(v)) return `${ctx.dataset.label}: Sin dato`;
+                return ctx.dataset.yAxisID === 'y1'
+                  ? `${ctx.dataset.label}: ${Math.round(v)}%`
+                  : `${ctx.dataset.label}: ${formatDecimal(v, 2)} / 10`;
               }
-              return `${lbl.slice(0, 21)}…`;
             }
           }
-        },
-        y: { min: 0, max: 10, title: { display: true, text: 'Nota' } },
-        y1: { min: 0, max: 100, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '%' } }
-      },
-      plugins: {
-        legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 11 } } },
-        tooltip: {
-          callbacks: {
-            title: (items) => (items.length ? courseLabels[items[0].dataIndex] : '')
-          }
         }
-      }
-    }
-  });
+      })
+    });
+  }
 
+  // 3. Perfil por criterios (null-safe)
+  const critCanvas = document.getElementById('chartCriteria');
+  const critEmpty = document.getElementById('emptyCriteria');
   const critLabels = course.criteria.map((c, i) => `C${i + 1} (${c.weight}%)`);
   const classCritAvgs = course.criteria.map(c => {
     const vals = course.students
       .map(s => {
         const raw = s.scores[c.id];
         if (!raw) return null;
-        return scale.points[Math.min(raw, lvlCount)] || null;
+        return scale.points[Math.min(raw, lvlCount)] ?? null;
       })
-      .filter(v => v !== null);
-    return vals.length ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2)) : 0;
+      .filter(isValidScore);
+    return meanOrNull(vals, 2);
   });
   const studentCritVals = course.criteria.map(c => {
-    if (!activeSt || !activeSt.scores[c.id]) return 0;
-    return scale.points[Math.min(activeSt.scores[c.id], lvlCount)] || 0;
+    if (!activeSt || !activeSt.scores[c.id]) return null;
+    return scale.points[Math.min(activeSt.scores[c.id], lvlCount)] ?? null;
   });
+  const hasAnyCritData = classCritAvgs.some(isValidScore) || studentCritVals.some(isValidScore);
 
-  if (chartCriteria) chartCriteria.destroy();
-  chartCriteria = new Chart(document.getElementById('chartCriteria'), {
-    type: 'bar',
-    data: {
-      labels: critLabels,
-      datasets: [
-        { label: 'Media clase', data: classCritAvgs, backgroundColor: '#94a3b8', borderRadius: 5 },
-        { label: activeSt ? activeSt.name : 'Alumnado', data: studentCritVals, backgroundColor: '#1d4ed8', borderRadius: 5 }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: { y: { min: 0, max: 10 } },
-      plugins: { legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 11 } } } }
-    }
-  });
+  if (chartCriteria) {
+    chartCriteria.destroy();
+    chartCriteria = null;
+  }
+  if (!hasAnyCritData) {
+    setChartEmptyState(critCanvas, critEmpty, 'Evalúa al menos un criterio para comparar el perfil de clase.');
+  } else {
+    setChartEmptyState(critCanvas, critEmpty, null);
+    chartCriteria = new Chart(critCanvas, {
+      type: 'bar',
+      data: {
+        labels: critLabels,
+        datasets: [
+          createBarDataset({
+            label: 'Media clase',
+            data: classCritAvgs,
+            backgroundColor: theme.ref,
+            maxBarThickness: 28,
+            order: CHART_LAYERS.BAR_SECONDARY
+          }),
+          createBarDataset({
+            label: activeSt ? activeSt.name : 'Alumnado',
+            data: studentCritVals,
+            backgroundColor: theme.primary,
+            maxBarThickness: 28,
+            order: CHART_LAYERS.BAR_PRIMARY
+          })
+        ]
+      },
+      plugins: [sdReferencePlugin],
+      options: baseChartOptions(theme, {
+        scales: {
+          x: { grid: { display: false }, ticks: { color: theme.tick, font: { size: 10.5 } } },
+          y: { min: 0, max: 10, ticks: { color: theme.tick }, grid: { color: theme.grid } }
+        },
+        plugins: {
+          sdReference: { lines: [{ axis: 'y', value: 5, color: theme.threshold }] },
+          tooltip: {
+            callbacks: {
+              label(ctx) {
+                const v = ctx.parsed.y;
+                return isValidScore(v) ? `${ctx.dataset.label}: ${formatDecimal(v, 2)} / 10` : `${ctx.dataset.label}: Sin dato`;
+              }
+            }
+          }
+        }
+      })
+    });
+  }
 
+  // 4. Distribución oficial Art. 22.2
+  const distCanvas = document.getElementById('chartDistribution');
+  const distEmpty = document.getElementById('emptyDistribution');
   const counts = { sob: 0, not: 0, bie: 0, suf: 0, ins: 0 };
-  course.students.forEach(s => {
-    const sc = computeStudentScore(s, course.criteria, lvlCount).score;
-    if (sc === null) return;
+  numericScores.forEach(sc => {
     if (sc >= 9) counts.sob++;
     else if (sc >= 7) counts.not++;
     else if (sc >= 6) counts.bie++;
@@ -1523,25 +1921,43 @@ function renderCharts() {
     else counts.ins++;
   });
 
-  if (chartDistribution) chartDistribution.destroy();
-  chartDistribution = new Chart(document.getElementById('chartDistribution'), {
-    type: 'doughnut',
-    data: {
-      labels: ['Sobresaliente · SB (9–10)', 'Notable · NT (7–8,9)', 'Bien · BI (6–6,9)', 'Suficiente · SU (5–5,9)', 'Insuficiente · IN (<5)'],
-      datasets: [{
-        data: [counts.sob, counts.not, counts.bie, counts.suf, counts.ins],
-        backgroundColor: ['#059669', '#2563eb', '#0ea5e9', '#d97706', '#dc2626'],
-        borderWidth: 2,
-        borderColor: '#ffffff'
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      cutout: '58%',
-      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10.5 } } } }
-    }
-  });
+  if (chartDistribution) {
+    chartDistribution.destroy();
+    chartDistribution = null;
+  }
+  if (!numericScores.length) {
+    setChartEmptyState(distCanvas, distEmpty, 'Aún no hay calificaciones en este curso para mostrar la distribución IN–SB.');
+  } else {
+    setChartEmptyState(distCanvas, distEmpty, null);
+    chartDistribution = new Chart(distCanvas, {
+      type: 'doughnut',
+      data: {
+        labels: ['SB (9–10)', 'NT (7–8,9)', 'BI (6–6,9)', 'SU (5–5,9)', 'IN (<5)'],
+        datasets: [{
+          data: [counts.sob, counts.not, counts.bie, counts.suf, counts.ins],
+          backgroundColor: [theme.bandColors.SB, theme.bandColors.NT, theme.bandColors.BI, theme.bandColors.SU, theme.bandColors.IN],
+          borderWidth: 2,
+          borderColor: theme.surface
+        }]
+      },
+      options: baseChartOptions(theme, {
+        interaction: { mode: 'nearest', intersect: true },
+        cutout: '58%',
+        plugins: {
+          legend: { labels: { boxWidth: 10, font: { size: 10.5 } } },
+          tooltip: {
+            callbacks: {
+              label(ctx) {
+                const n = Number(ctx.raw) || 0;
+                const pct = numericScores.length ? Math.round((n / numericScores.length) * 100) : 0;
+                return `${ctx.label}: ${n} (${pct}%)`;
+              }
+            }
+          }
+        }
+      })
+    });
+  }
 }
 
 function renderAll() {
@@ -3037,6 +3453,79 @@ function bindEvents() {
     renderCloudModal();
     showToast('Configuración personalizada eliminada.');
   });
+
+  // Controles de progresión y cortes fechados
+  const progStuSel = document.getElementById('progStudentSelect');
+  if (progStuSel) {
+    progStuSel.addEventListener('change', e => {
+      progStudentFilter = e.target.value;
+      renderCharts();
+    });
+  }
+  const progTermSel = document.getElementById('progTermSelect');
+  if (progTermSel) {
+    progTermSel.addEventListener('change', e => {
+      progTermFilter = e.target.value;
+      renderCharts();
+    });
+  }
+  const openRevsModal = () => {
+    const course = getActiveCourse();
+    const dateInput = document.getElementById('revDateInput');
+    const labelInput = document.getElementById('revLabelInput');
+    if (dateInput && !dateInput.value) dateInput.value = toDateKey(Date.now());
+    if (labelInput) labelInput.value = `Corte ${(course.revisions || []).length + 1}`;
+    renderRevisionsList();
+    openModal('modalRevisions');
+  };
+  const btnSaveRev = document.getElementById('btnSaveRevision');
+  if (btnSaveRev) btnSaveRev.addEventListener('click', openRevsModal);
+  const btnManageRev = document.getElementById('btnManageRevisions');
+  if (btnManageRev) btnManageRev.addEventListener('click', openRevsModal);
+  const btnConfirmRev = document.getElementById('btnConfirmSaveRevision');
+  if (btnConfirmRev) {
+    btnConfirmRev.addEventListener('click', () => {
+      const course = getActiveCourse();
+      const lvlCount = getCourseLevelCount(course);
+      const label = (document.getElementById('revLabelInput').value || '').trim() || `Corte ${(course.revisions || []).length + 1}`;
+      const date = document.getElementById('revDateInput').value || toDateKey(Date.now());
+      const term = document.getElementById('revTermInput').value || 'T1';
+      const studentScores = {};
+      let withAny = 0;
+      course.students.forEach(s => {
+        const sc = {};
+        Object.entries(s.scores || {}).forEach(([cid, v]) => {
+          const n = Number(v);
+          if ([1, 2, 3, 4, 5].includes(n)) sc[cid] = Math.min(n, lvlCount);
+        });
+        if (Object.keys(sc).length > 0) {
+          studentScores[s.id] = sc;
+          withAny++;
+        }
+      });
+      if (withAny === 0) {
+        showToast('Evalúa al menos a un alumno antes de guardar un corte.', 'warn');
+        return;
+      }
+      if (!Array.isArray(course.revisions)) course.revisions = [];
+      course.revisions.push({
+        id: generateId('rev'),
+        label,
+        date,
+        term,
+        levelCount: lvlCount,
+        rubricSignature: computeCourseRubricSignature(course),
+        criteriaSnapshot: course.criteria.map(c => ({ id: c.id, title: c.title, weight: Number(c.weight) || 0 })),
+        studentScores,
+        createdAt: new Date().toISOString()
+      });
+      course.revisions.sort((a, b) => a.date.localeCompare(b.date) || String(a.createdAt).localeCompare(String(b.createdAt)));
+      persistState();
+      renderRevisionsList();
+      renderCharts();
+      showToast(`Corte «${label}» guardado (${withAny} códigos).`, 'success');
+    });
+  }
 }
 
 // =====================================================================

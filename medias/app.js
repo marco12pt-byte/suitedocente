@@ -9,6 +9,22 @@ import {
   renderSupportChipsHtml
 } from '../shared/core-bridge.js';
 import { extractGradesFromSuiteApp, readSuiteAppDoc } from '../shared/cross-reader.js';
+import {
+  CHART_LAYERS,
+  baseChartOptions,
+  computeTrend,
+  createBarDataset,
+  createLineDataset,
+  createRefLineDataset,
+  formatDecimal,
+  getChartTheme,
+  getOfficialBandCode,
+  isValidScore,
+  meanOrNull,
+  renderKpiStrip,
+  sdReferencePlugin,
+  setChartEmptyState
+} from '../shared/charts-theme.js';
 
 const DIRECT_SYNC_APPS = [
   { slug: 'cuadernos', label: 'Cuadernos' },
@@ -596,7 +612,8 @@ const ui = {
   manualTab: 'single', // single | batch
   traceStudentCode: null,
   traceCategoryId: null,
-  charts: { dist: null, cats: null },
+  analyticsStudent: 'all',
+  charts: { dist: null, cats: null, prog: null },
   importDraft: null // estado temporal del asistente CSV (NO se persiste)
 };
 
@@ -2629,13 +2646,54 @@ function renderWeightsView() {
   `).join('');
 }
 
+function formatSourceAppLabel(src) {
+  const map = {
+    cuadernos: 'Cuadernos',
+    dictados: 'Dictados',
+    expresion: 'Expresión',
+    lectura: 'Lectura',
+    proyectos: 'Proyectos',
+    manual: 'Manual',
+    generico: 'CSV'
+  };
+  return map[src] || src || '—';
+}
+
 function renderAnalyticsView() {
   const group = getActiveGroup();
   const subject = getActiveSubject();
   const codes = getAllCodesForGroup(group);
-  const summaries = codes.map((code) => computeStudentSummary(group.id, subject, state.activeTerm, code));
 
-  $('analytics-context-label').textContent = `${group.name} · ${subject.name} · ${state.activeTerm} (${codes.length} códigos)`;
+  // Sincronizar filtros inline
+  const gSel = $('an-group-select');
+  const subSel = $('an-subject-select');
+  const termSel = $('an-term-select');
+  const stuSel = $('an-student-select');
+  if (gSel) {
+    gSel.innerHTML = state.groups.map((g) => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
+    gSel.value = group.id;
+  }
+  if (subSel) {
+    subSel.innerHTML = state.subjects.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join('');
+    subSel.value = subject.id;
+  }
+  if (termSel) termSel.value = state.activeTerm;
+  if (ui.analyticsStudent !== 'all' && !codes.includes(ui.analyticsStudent)) {
+    ui.analyticsStudent = 'all';
+  }
+  if (stuSel) {
+    stuSel.innerHTML = `<option value="all">Todo el grupo (${codes.length})</option>` +
+      codes.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    stuSel.value = ui.analyticsStudent;
+  }
+
+  const summaries = codes.map((code) => computeStudentSummary(group.id, subject, state.activeTerm, code));
+  const selectedStudent = ui.analyticsStudent !== 'all' ? ui.analyticsStudent : null;
+  const studentSummary = selectedStudent ? summaries.find((s) => s.code === selectedStudent) || null : null;
+
+  $('analytics-context-label').textContent = selectedStudent
+    ? `${group.name} · ${subject.name} · ${state.activeTerm} · Código ${selectedStudent} frente al grupo`
+    : `${group.name} · ${subject.name} · ${state.activeTerm} (${codes.length} códigos)`;
 
   // Selector alumno en export Reports
   const repSel = $('rep-student');
@@ -2644,6 +2702,116 @@ function renderAnalyticsView() {
     codes.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
   repSel.value = prevVal === 'all' || codes.includes(prevVal) ? prevVal : 'all';
   updateReportsPreview();
+
+  // Resúmenes por trimestre (T1, T2, T3) para progresión y tendencia
+  const TERMS = ['T1', 'T2', 'T3'];
+  const termStats = TERMS.map((t) => {
+    const tSums = codes.map((code) => computeStudentSummary(group.id, subject, t, code));
+    const vals = tSums.map((s) => s.weightedAvg).filter(isValidScore);
+    const groupMean = meanOrNull(vals, 2);
+    const stuSum = selectedStudent ? tSums.find((s) => s.code === selectedStudent) || null : null;
+    const stuVal = stuSum && isValidScore(stuSum.weightedAvg) ? stuSum.weightedAvg : null;
+    const evalPct = codes.length ? Math.round((vals.length / codes.length) * 100) : 0;
+    return { term: t, groupMean, stuVal, evalCount: vals.length, totalCodes: codes.length, evalPct, stuSum };
+  });
+
+  const activeTermStat = termStats.find((ts) => ts.term === state.activeTerm) || termStats[0];
+  const validTermVals = summaries.map((s) => s.weightedAvg).filter(isValidScore);
+  const focusAvg = selectedStudent ? (studentSummary && isValidScore(studentSummary.weightedAvg) ? studentSummary.weightedAvg : null) : meanOrNull(validTermVals, 2);
+  const focusBand = getOfficialBandCode(focusAvg);
+  const evaluatedCount = validTermVals.length;
+  const evaluatedPct = codes.length ? Math.round((evaluatedCount / codes.length) * 100) : 0;
+  const pendingCount = Math.max(0, codes.length - evaluatedCount);
+  const termEvs = state.evidences.filter((e) => e.groupId === group.id && e.subjectId === subject.id && e.term === state.activeTerm && (!selectedStudent || e.studentCode === selectedStudent));
+  const jumpCount = summaries.filter((s) => s.hasJumpAlert).length;
+
+  const trendSeries = termStats.map((ts) => (selectedStudent ? ts.stuVal : ts.groupMean));
+  const trend = computeTrend(trendSeries, { unit: 'pts', decimals: 1 });
+  const theme = getChartTheme();
+
+  renderKpiStrip($('medias-kpi-strip'), [
+    {
+      label: selectedStudent ? `Media ${selectedStudent}` : 'Media ponderada global',
+      value: isValidScore(focusAvg) ? formatDecimal(focusAvg, 2) : '—',
+      badge: focusBand !== '—' ? focusBand : null,
+      badgeType: !isValidScore(focusAvg) ? 'muted' : (focusAvg >= 7 ? 'up' : (focusAvg >= 5 ? 'flat' : 'down')),
+      sub: selectedStudent && studentSummary
+        ? `${studentSummary.presentWeight}% del peso cubierto (${studentSummary.missingCats.length} pend.)`
+        : `${evaluatedCount} de ${codes.length} códigos con media (${state.activeTerm})`
+    },
+    {
+      label: 'Alumnado evaluado',
+      value: `${evaluatedPct}%`,
+      sub: `${pendingCount} código(s) sin dato global`
+    },
+    {
+      label: 'Tendencia T1–T3',
+      value: trend.text,
+      badge: trend.status === 'insufficient' ? '≥2 evals.' : null,
+      badgeType: trend.status === 'up' ? 'up' : (trend.status === 'down' ? 'down' : (trend.status === 'flat' ? 'flat' : 'muted')),
+      sub: trend.subtext,
+      valueColor: trend.status === 'up' ? theme.secondary : (trend.status === 'down' ? theme.bandColors.IN : undefined)
+    },
+    {
+      label: 'Evidencias / saltos',
+      value: String(termEvs.length),
+      badge: jumpCount > 0 ? `${jumpCount} alerta(s)` : null,
+      badgeType: jumpCount > 0 ? 'down' : 'muted',
+      sub: `Umbral de salto: ±${formatDecimal(Number(subject.jumpThreshold) || 1.5, 1)} pts`
+    }
+  ]);
+
+  const progDesc = $('medias-prog-desc');
+  if (progDesc) {
+    progDesc.textContent = selectedStudent
+      ? `Media ponderada de ${selectedStudent} frente a la media del grupo (línea discontinua) en T1–T3.`
+      : 'Media ponderada global del grupo (línea por delante) y % alumnado evaluado (barras) en T1–T3.';
+  }
+
+  // Fuentes por categoría en el trimestre activo (para tooltips y tabla de trazabilidad)
+  const catMeta = subject.categories.map((c) => {
+    const vals = summaries.map((s) => s.catResults[c.id].score).filter(isValidScore);
+    const groupMean = meanOrNull(vals, 2);
+    const stuScore = studentSummary && isValidScore(studentSummary.catResults[c.id].score) ? studentSummary.catResults[c.id].score : null;
+    const sources = Array.from(new Set(
+      state.evidences
+        .filter((e) => e.groupId === group.id && e.subjectId === subject.id && e.term === state.activeTerm && e.categoryId === c.id)
+        .map((e) => formatSourceAppLabel(e.sourceApp))
+    ));
+    return { cat: c, groupMean, count: vals.length, total: codes.length, stuScore, sources };
+  });
+
+  // Tabla compacta de trazabilidad
+  const traceEl = $('analytics-traceability');
+  if (traceEl) {
+    traceEl.innerHTML = (
+      '<table class="w-full text-xs border-collapse">' +
+        '<thead><tr class="border-b border-slate-200 dark:border-zinc-700 text-left text-slate-500 dark:text-zinc-400">' +
+          '<th class="py-2 pr-3 font-bold">Destreza / Categoría</th>' +
+          '<th class="py-2 px-2 text-right font-bold">Peso</th>' +
+          '<th class="py-2 px-2 text-right font-bold">Media grupo</th>' +
+          '<th class="py-2 px-2 text-right font-bold">Cobertura</th>' +
+          (selectedStudent ? `<th class="py-2 px-2 text-right font-bold">${escapeHtml(selectedStudent)}</th><th class="py-2 px-2 text-right font-bold">Δ grupo</th>` : '') +
+          '<th class="py-2 pl-2 font-bold">Fuentes</th>' +
+        '</tr></thead><tbody>' +
+        catMeta.map((m) => {
+          const delta = (selectedStudent && isValidScore(m.stuScore) && isValidScore(m.groupMean)) ? m.stuScore - m.groupMean : null;
+          const deltaTxt = delta === null ? '—' : `${delta > 0 ? '+' : (delta < 0 ? '−' : '')}${Math.abs(delta).toFixed(2).replace('.', ',')}`;
+          const deltaCls = delta === null ? 'text-slate-400' : (delta > 0.05 ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : (delta < -0.05 ? 'text-rose-600 dark:text-rose-400 font-semibold' : 'text-slate-500'));
+          return (
+            '<tr class="border-b border-slate-100 dark:border-zinc-800/80">' +
+              `<td class="py-2 pr-3 font-semibold">${escapeHtml(m.cat.name)}</td>` +
+              `<td class="py-2 px-2 text-right tabular-nums">${m.cat.weight}%</td>` +
+              `<td class="py-2 px-2 text-right tabular-nums">${isValidScore(m.groupMean) ? `${formatDecimal(m.groupMean, 2)} (${getOfficialBandCode(m.groupMean)})` : 'Sin dato'}</td>` +
+              `<td class="py-2 px-2 text-right tabular-nums">${m.count}/${m.total}</td>` +
+              (selectedStudent ? `<td class="py-2 px-2 text-right tabular-nums font-semibold">${isValidScore(m.stuScore) ? formatDecimal(m.stuScore, 2) : 'Sin dato'}</td><td class="py-2 px-2 text-right tabular-nums ${deltaCls}">${deltaTxt}</td>` : '') +
+              `<td class="py-2 pl-2 text-slate-500 dark:text-zinc-400">${m.sources.length ? escapeHtml(m.sources.join(', ')) : '—'}</td>` +
+            '</tr>'
+          );
+        }).join('') +
+        '</tbody></table>'
+    );
+  }
 
   // Gráficas Chart.js
   if (typeof window.Chart === 'undefined') {
@@ -2655,74 +2823,174 @@ function renderAnalyticsView() {
   }
   $('chart-distribution-fallback').classList.add('hidden');
   $('chart-categories-fallback').classList.add('hidden');
-  $('chart-distribution').classList.remove('hidden');
-  $('chart-categories').classList.remove('hidden');
 
-  const dark = Boolean(state.config.darkMode);
-  const tickColor = dark ? '#a1a1aa' : '#475569';
-  const gridColor = dark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)';
+  // 1. Progresión global T1–T3
+  const progCanvas = $('chart-progression');
+  const progEmpty = $('chart-progression-empty');
+  if (ui.charts.prog) { ui.charts.prog.destroy(); ui.charts.prog = null; }
+  const validTermsCount = termStats.filter((ts) => isValidScore(selectedStudent ? ts.stuVal : ts.groupMean)).length;
+  if (progCanvas) {
+    if (validTermsCount < 2) {
+      setChartEmptyState(progCanvas, progEmpty, {
+        title: 'Se necesitan al menos 2 evaluaciones para trazar la tendencia',
+        text: 'Importa o añade evidencias en al menos dos trimestres (T1–T3) para ver la evolución real.'
+      });
+    } else {
+      setChartEmptyState(progCanvas, progEmpty, null);
+      const labels = ['1ª Eval. (T1)', '2ª Eval. (T2)', '3ª Eval. (T3)'];
+      const datasets = selectedStudent
+        ? [
+            createLineDataset({ label: selectedStudent, data: termStats.map((t) => t.stuVal), color: theme.primary, yAxisID: 'y', order: CHART_LAYERS.LINE_PRIMARY }),
+            createRefLineDataset({ label: 'Media del grupo', data: termStats.map((t) => t.groupMean), color: theme.ref, yAxisID: 'y', order: CHART_LAYERS.LINE_REFERENCE })
+          ]
+        : [
+            createBarDataset({ label: '% alumnado evaluado', data: termStats.map((t) => t.evalCount > 0 ? t.evalPct : null), backgroundColor: theme.secondarySoft, borderColor: theme.secondary, borderWidth: 1, maxBarThickness: 38, yAxisID: 'y1', order: CHART_LAYERS.BAR_PRIMARY }),
+            createLineDataset({ label: 'Media ponderada global', data: termStats.map((t) => t.groupMean), color: theme.primary, yAxisID: 'y', order: CHART_LAYERS.LINE_PRIMARY })
+          ];
 
-  // Distribución Art. 22.2
-  const bands = { IN: 0, SU: 0, BI: 0, NT: 0, SB: 0 };
+      ui.charts.prog = new window.Chart(progCanvas, {
+        type: 'bar',
+        data: { labels, datasets },
+        plugins: [sdReferencePlugin],
+        options: baseChartOptions(theme, {
+          scales: {
+            x: { ticks: { color: theme.tick, font: { weight: 'bold' } }, grid: { display: false } },
+            y: { min: 0, max: 10, title: { display: true, text: 'Nota (0–10)', color: theme.muted }, ticks: { color: theme.tick }, grid: { color: theme.grid } },
+            ...(selectedStudent ? {} : { y1: { min: 0, max: 100, position: 'right', title: { display: true, text: '% eval.', color: theme.muted }, ticks: { color: theme.tick }, grid: { drawOnChartArea: false } } })
+          },
+          plugins: {
+            sdReference: { lines: [{ axis: 'y', value: 5, color: theme.threshold, label: 'SU (5,0)' }] },
+            tooltip: {
+              callbacks: {
+                afterTitle(items) {
+                  const ts = termStats[items[0].dataIndex];
+                  if (!ts) return '';
+                  if (selectedStudent && ts.stuSum) return `Cobertura: ${ts.stuSum.presentWeight}% · Pendientes: ${ts.stuSum.missingCats.length}`;
+                  return `Evaluados: ${ts.evalCount}/${ts.totalCodes} (${ts.evalPct}%)`;
+                },
+                label(ctx) {
+                  const v = ctx.parsed.y;
+                  if (!isValidScore(v)) return `${ctx.dataset.label}: Sin dato`;
+                  return ctx.dataset.yAxisID === 'y1'
+                    ? `${ctx.dataset.label}: ${Math.round(v)}%`
+                    : `${ctx.dataset.label}: ${formatDecimal(v, 2)} / 10 (${getOfficialBandCode(v)})`;
+                }
+              }
+            }
+          }
+        })
+      });
+    }
+  }
+
+  // 2. Distribución Art. 22.2 (con códigos anónimos y %)
+  const distCanvas = $('chart-distribution');
+  const distEmpty = $('chart-distribution-empty');
+  const bandOrder = ['IN', 'SU', 'BI', 'NT', 'SB'];
+  const bandLabels = ['IN (<5)', 'SU (5–5,9)', 'BI (6–6,9)', 'NT (7–8,9)', 'SB (9–10)'];
+  const bandCodes = { IN: [], SU: [], BI: [], NT: [], SB: [] };
   summaries.forEach((s) => {
-    if (bands[s.official.code] !== undefined) bands[s.official.code]++;
+    if (bandCodes[s.official.code]) bandCodes[s.official.code].push(s.code);
   });
 
-  if (ui.charts.dist) ui.charts.dist.destroy();
-  ui.charts.dist = new window.Chart($('chart-distribution'), {
-    type: 'bar',
-    data: {
-      labels: ['IN (<5)', 'SU (5–5,9)', 'BI (6–6,9)', 'NT (7–8,9)', 'SB (9–10)'],
-      datasets: [{
-        label: 'Alumnos',
-        data: [bands.IN, bands.SU, bands.BI, bands.NT, bands.SB],
-        backgroundColor: ['#f43f5e', '#f59e0b', '#0ea5e9', '#14b8a6', '#10b981'],
-        borderRadius: 8
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { ticks: { color: tickColor }, grid: { display: false } },
-        y: { beginAtZero: true, ticks: { stepSize: 1, color: tickColor }, grid: { color: gridColor } }
-      }
-    }
-  });
+  if (ui.charts.dist) { ui.charts.dist.destroy(); ui.charts.dist = null; }
+  if (!evaluatedCount) {
+    setChartEmptyState(distCanvas, distEmpty, 'No hay medias calculadas en este trimestre para mostrar la distribución IN–SB.');
+  } else {
+    setChartEmptyState(distCanvas, distEmpty, null);
+    ui.charts.dist = new window.Chart(distCanvas, {
+      type: 'bar',
+      data: {
+        labels: bandLabels,
+        datasets: [createBarDataset({
+          label: 'Alumnos',
+          data: bandOrder.map((b) => bandCodes[b].length),
+          backgroundColor: bandOrder.map((b) => theme.bandColors[b]),
+          borderRadius: 8,
+          maxBarThickness: 44,
+          order: CHART_LAYERS.BAR_PRIMARY
+        })]
+      },
+      options: baseChartOptions(theme, {
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label(ctx) {
+                const n = Number(ctx.parsed.y) || 0;
+                const pct = evaluatedCount ? Math.round((n / evaluatedCount) * 100) : 0;
+                return `${n} alumno(s) (${pct}%)`;
+              },
+              afterLabel(ctx) {
+                const b = bandOrder[ctx.dataIndex];
+                const list = bandCodes[b] || [];
+                if (!list.length) return '';
+                const sample = list.slice(0, 6).join(', ');
+                return list.length > 6 ? `${sample} (+${list.length - 6} más)` : sample;
+              }
+            }
+          }
+        },
+        scales: {
+          x: { ticks: { color: theme.tick, font: { weight: 'bold' } }, grid: { display: false } },
+          y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0, color: theme.tick }, grid: { color: theme.grid } }
+        }
+      })
+    });
+  }
 
-  // Comparativa por categoría
-  const catLabels = subject.categories.map((c) => c.name);
-  const catAvgs = subject.categories.map((c) => {
-    const vals = summaries.map((s) => s.catResults[c.id].score).filter((v) => v !== null);
-    return vals.length ? round2(vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
-  });
+  // 3. Comparativa por categoría (null-safe: NUNCA convierte sin dato en 0)
+  const catCanvas = $('chart-categories');
+  const catEmpty = $('chart-categories-empty');
+  if (ui.charts.cats) { ui.charts.cats.destroy(); ui.charts.cats = null; }
+  const hasAnyCat = catMeta.some((m) => isValidScore(m.groupMean) || isValidScore(m.stuScore));
 
-  if (ui.charts.cats) ui.charts.cats.destroy();
-  ui.charts.cats = new window.Chart($('chart-categories'), {
-    type: 'bar',
-    data: {
-      labels: catLabels,
-      datasets: [{
-        label: 'Media (/10)',
-        data: catAvgs,
-        backgroundColor: 'rgba(13, 148, 136, 0.78)',
-        borderColor: '#0f766e',
-        borderWidth: 1,
-        borderRadius: 8
-      }]
-    },
-    options: {
-      indexAxis: 'y',
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { min: 0, max: 10, ticks: { color: tickColor }, grid: { color: gridColor } },
-        y: { ticks: { color: tickColor }, grid: { display: false } }
-      }
-    }
-  });
+  if (!hasAnyCat) {
+    setChartEmptyState(catCanvas, catEmpty, 'Aún no hay evidencias registradas por destreza en este trimestre.');
+  } else {
+    setChartEmptyState(catCanvas, catEmpty, null);
+    const datasets = selectedStudent
+      ? [
+          createBarDataset({ label: selectedStudent, data: catMeta.map((m) => m.stuScore), backgroundColor: theme.primary, maxBarThickness: 22, order: CHART_LAYERS.BAR_PRIMARY }),
+          createBarDataset({ label: 'Media del grupo', data: catMeta.map((m) => m.groupMean), backgroundColor: theme.ref, maxBarThickness: 22, order: CHART_LAYERS.BAR_SECONDARY })
+        ]
+      : [
+          createBarDataset({ label: 'Media del grupo (/10)', data: catMeta.map((m) => m.groupMean), backgroundColor: theme.oral, maxBarThickness: 24, order: CHART_LAYERS.BAR_PRIMARY })
+        ];
+
+    ui.charts.cats = new window.Chart(catCanvas, {
+      type: 'bar',
+      data: {
+        labels: catMeta.map((m) => `${m.cat.name} (${m.cat.weight}%)`),
+        datasets
+      },
+      plugins: [sdReferencePlugin],
+      options: baseChartOptions(theme, {
+        indexAxis: 'y',
+        plugins: {
+          legend: { display: Boolean(selectedStudent) },
+          sdReference: { lines: [{ axis: 'x', value: 5, color: theme.threshold, label: 'SU' }] },
+          tooltip: {
+            callbacks: {
+              label(ctx) {
+                const v = ctx.parsed.x;
+                return isValidScore(v) ? `${ctx.dataset.label}: ${formatDecimal(v, 2)} / 10` : `${ctx.dataset.label}: Sin dato`;
+              },
+              afterLabel(ctx) {
+                const m = catMeta[ctx.dataIndex];
+                const srcTxt = m.sources.length ? m.sources.join(', ') : 'Sin fuentes';
+                return `Peso: ${m.cat.weight}% · n=${m.count}/${m.total} · ${srcTxt}`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: { min: 0, max: 10, ticks: { color: theme.tick }, grid: { color: theme.grid } },
+          y: { ticks: { color: theme.text, font: { size: 10.5 } }, grid: { display: false } }
+        }
+      })
+    });
+  }
 }
 
 function updateReportsPreview() {
@@ -3388,6 +3656,34 @@ function bindEvents() {
     const ok = await copyTextToClipboard(buildTsvString());
     showToast(ok ? 'Tabla TSV copiada para Excel/Sheets.' : 'No se pudo copiar.', ok ? 'success' : 'error');
   });
+  if ($('an-group-select')) {
+    $('an-group-select').addEventListener('change', (e) => {
+      state.activeGroupId = e.target.value;
+      ui.analyticsStudent = 'all';
+      saveState({ touchUpdatedAt: false });
+      renderAll();
+    });
+  }
+  if ($('an-subject-select')) {
+    $('an-subject-select').addEventListener('change', (e) => {
+      state.activeSubjectId = e.target.value;
+      saveState({ touchUpdatedAt: false });
+      renderAll();
+    });
+  }
+  if ($('an-term-select')) {
+    $('an-term-select').addEventListener('change', (e) => {
+      state.activeTerm = e.target.value;
+      saveState({ touchUpdatedAt: false });
+      renderAll();
+    });
+  }
+  if ($('an-student-select')) {
+    $('an-student-select').addEventListener('change', (e) => {
+      ui.analyticsStudent = e.target.value;
+      renderAnalyticsView();
+    });
+  }
   $('btn-an-download-csv').addEventListener('click', () => {
     const group = getActiveGroup();
     const subject = getActiveSubject();

@@ -13,6 +13,7 @@ Módulos ES reutilizables (HTML/CSS/JS puro, sin paso de compilación) compartid
 | `core-bridge.js` | Puente reutilizable para las apps: lectura segura de `core_app` (local + nube solo lectura), chips discretos de apoyo (ocultos al imprimir), aviso de copias DUA en lectura y modal de vista previa *«Sincronizar con Alumnado único»*. |
 | `cross-reader.js` | Lector cruzado de **estricto solo lectura** para leer notas normalizadas (`0–10`, `null` ≠ `0`) desde `cuadernos`, `dictados`, `expresion`, `lectura` y `proyectos` (en `medias/`) y apuntes recientes desde `diario/` (en `reports/`). |
 | `app-switcher.js` + `app-switcher.css` | Barra superior discreta y táctil para saltar entre apps, volver a portada y abrir `/alumnado/`. Oculta automáticamente en `@media print`. |
+| `charts-theme.js` + `charts-theme.css` | Tema semántico claro/oscuro, helpers `null`-safe (`meanOrNull`, `computeTrend`), orden de capas (`LINE_PRIMARY` > `LINE_REFERENCE` > `BAR_*`), KPIs, estados vacíos y plugin `sdReference` (`beforeDatasetsDraw`) para Chart.js 4.4.3. |
 
 ## Cómo integrarlos en una app (cuando se decida migrarla)
 

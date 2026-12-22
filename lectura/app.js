@@ -3,6 +3,24 @@ import { openCutoutModal } from '../shared/recortables.js';
 import { renderRubricMatrixTable, renderRubricEditorMatrix } from '../shared/rubric-matrix.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
 import {
+  CHART_LAYERS,
+  baseChartOptions,
+  computeTrend,
+  createBarDataset,
+  createLineDataset,
+  createRefLineDataset,
+  formatDecimal,
+  formatShortDate,
+  getChartTheme,
+  getOfficialBandCode,
+  isValidScore,
+  meanOrNull,
+  renderKpiStrip,
+  sdReferencePlugin,
+  setChartEmptyState,
+  toDateKey
+} from '../shared/charts-theme.js';
+import {
   fetchCoreDataForApp,
   getActiveGroups,
   getAdaptedReadingNotice,
@@ -1045,7 +1063,8 @@ let rubricSaveTimer = null;
 
 const charts = {
   fluidez: null,
-  comprension: null
+  comprension: null,
+  compTrend: null
 };
 
 // ============================================================================
@@ -2712,178 +2731,395 @@ function populateHistoryFilterSelects() {
   }
 }
 
+function isTimedFluidez(e) {
+  return Boolean(e && Number(e.wordsRead) > 0 && Number(e.elapsedSeconds) > 0);
+}
+
+function getFluidezNetPpm(e) {
+  return isTimedFluidez(e) && isValidScore(Number(e.netPpm)) ? Number(e.netPpm) : null;
+}
+
+function getFluidezAccuracy(e) {
+  return isTimedFluidez(e) && isValidScore(Number(e.accuracyPct)) ? Number(e.accuracyPct) : null;
+}
+
+function getKnownLecturaCodes() {
+  const groups = Array.isArray(state.syncedGroups) ? state.syncedGroups : [];
+  const filteredGroups = groups.filter((g) => {
+    if (ui.histGrade !== 'all' && g.grade !== ui.histGrade) return false;
+    if (ui.histGroup !== 'all') {
+      const gn = String(g.name || '').toUpperCase();
+      if (!gn.includes(ui.histGroup)) return false;
+    }
+    return true;
+  });
+  const set = new Set();
+  filteredGroups.forEach((g) => (g.codes || []).forEach((c) => set.add(String(c).toUpperCase())));
+  return set;
+}
+
+function getLecturaGroupBase(type) {
+  return state.evaluations.filter((e) => {
+    if (e.type !== type) return false;
+    if (ui.histGrade !== 'all' && e.grade !== ui.histGrade) return false;
+    if (ui.histGroup !== 'all' && (e.group || '') !== ui.histGroup) return false;
+    if (ui.histTerm !== 'all' && (e.term || '') !== ui.histTerm) return false;
+    return true;
+  });
+}
+
 function renderHistoryKPIs(fluidezList, compList) {
   const box = $('hist-kpis');
   if (!box) return;
-  const avg = (arr, fn) => (arr.length ? arr.reduce((s, x) => s + (Number(fn(x)) || 0), 0) / arr.length : 0);
+  const theme = getChartTheme();
+  const knownCodes = getKnownLecturaCodes();
 
   if (ui.histType === 'comprension') {
-    const litVals = compList.map((e) => e.levelScores?.literal).filter((v) => typeof v === 'number');
-    const infVals = compList.map((e) => e.levelScores?.inferencial).filter((v) => typeof v === 'number');
-    const criVals = compList.map((e) => e.levelScores?.critica).filter((v) => typeof v === 'number');
-    const noteAvg = avg(compList, (e) => e.totalGrade);
-    box.innerHTML = `
-      <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-        <div class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Nota media Comprensión</div>
-        <div class="text-3xl font-black tabular-nums mt-1 text-indigo-600 dark:text-indigo-400">${noteAvg.toFixed(2)}</div>
-        <div class="text-[11px] text-slate-500">${compList.length} reg. · ${getOfficialGrade(noteAvg).code}</div>
-      </div>
-      <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-        <div class="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Media Literal</div>
-        <div class="text-3xl font-black tabular-nums mt-1 text-emerald-600 dark:text-emerald-400">${litVals.length ? avg(litVals, (x) => x).toFixed(1) : '—'}</div>
-        <div class="text-[11px] text-slate-500">sobre 10 (n=${litVals.length})</div>
-      </div>
-      <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-        <div class="text-xs font-semibold text-sky-700 dark:text-sky-400">Media Inferencial</div>
-        <div class="text-3xl font-black tabular-nums mt-1 text-sky-600 dark:text-sky-400">${infVals.length ? avg(infVals, (x) => x).toFixed(1) : '—'}</div>
-        <div class="text-[11px] text-slate-500">sobre 10 (n=${infVals.length})</div>
-      </div>
-      <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-        <div class="text-xs font-semibold text-violet-700 dark:text-violet-400">Media Crítica</div>
-        <div class="text-3xl font-black tabular-nums mt-1 text-violet-600 dark:text-violet-400">${criVals.length ? avg(criVals, (x) => x).toFixed(1) : '—'}</div>
-        <div class="text-[11px] text-slate-500">sobre 10 (n=${criVals.length})</div>
-      </div>
-    `;
+    const groupBase = getLecturaGroupBase('comprension');
+    const gradeVals = compList.map((e) => (isValidScore(e.totalGrade) ? e.totalGrade : null)).filter(isValidScore);
+    const meanGrade = meanOrNull(gradeVals, 2);
+    const allCodes = new Set([...knownCodes, ...groupBase.map((e) => String(e.studentCode || '').toUpperCase())]);
+    const evalCodes = new Set(groupBase.map((e) => String(e.studentCode || '').toUpperCase()));
+    const pct = allCodes.size ? Math.round((evalCodes.size / allCodes.size) * 100) : 0;
+
+    const byDate = new Map();
+    compList.slice().sort((a, b) => (a.date || 0) - (b.date || 0)).forEach((e) => {
+      const dk = toDateKey(e.date);
+      if (!dk) return;
+      if (!byDate.has(dk)) byDate.set(dk, []);
+      if (isValidScore(e.totalGrade)) byDate.get(dk).push(e.totalGrade);
+    });
+    const trend = computeTrend(Array.from(byDate.values()).map((arr) => meanOrNull(arr, 2)), { unit: 'pts', decimals: 1 });
+    const band = getOfficialBandCode(meanGrade);
+
+    renderKpiStrip(box, [
+      {
+        label: 'Media Comprensión',
+        value: isValidScore(meanGrade) ? formatDecimal(meanGrade, 2) : '—',
+        badge: band !== '—' ? band : null,
+        badgeType: !isValidScore(meanGrade) ? 'muted' : (meanGrade >= 7 ? 'up' : (meanGrade >= 5 ? 'flat' : 'down')),
+        sub: `${gradeVals.length} eval. sobre 10`,
+        valueColor: theme.escrita
+      },
+      {
+        label: 'Alumnado evaluado',
+        value: `${pct}%`,
+        sub: `${evalCodes.size} de ${allCodes.size} códigos`
+      },
+      {
+        label: 'Tendencia',
+        value: trend.text,
+        badge: trend.status === 'insufficient' ? '≥2 fechas' : null,
+        badgeType: trend.status === 'up' ? 'up' : (trend.status === 'down' ? 'down' : (trend.status === 'flat' ? 'flat' : 'muted')),
+        sub: trend.subtext,
+        valueColor: trend.status === 'up' ? theme.secondary : (trend.status === 'down' ? theme.bandColors.IN : undefined)
+      },
+      {
+        label: 'Registros / pendientes',
+        value: `${compList.length}`,
+        sub: `${Math.max(0, allCodes.size - evalCodes.size)} código(s) sin comprensión`
+      }
+    ]);
   } else {
-    const netAvg = avg(fluidezList, (e) => e.netPpm);
-    const accAvg = avg(fluidezList, (e) => e.accuracyPct);
-    const noteAvg = avg(fluidezList, (e) => e.totalGrade);
-    box.innerHTML = `
-      <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-        <div class="text-xs font-semibold text-slate-500 dark:text-zinc-400">PPM netas medias</div>
-        <div class="text-3xl font-black tabular-nums mt-1 text-violet-600 dark:text-violet-400">${Math.round(netAvg)}</div>
-        <div class="text-[11px] text-slate-500">palabras netas/min</div>
-      </div>
-      <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-        <div class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Precisión media</div>
-        <div class="text-3xl font-black tabular-nums mt-1 text-emerald-600 dark:text-emerald-400">${fluidezList.length ? `${accAvg.toFixed(1).replace('.', ',')}%` : '—'}</div>
-        <div class="text-[11px] text-slate-500">objetivo ≥95%</div>
-      </div>
-      <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-        <div class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Nota media Fluidez</div>
-        <div class="text-3xl font-black tabular-nums mt-1 text-slate-800 dark:text-zinc-100">${noteAvg.toFixed(2)}</div>
-        <div class="text-[11px] text-slate-500">Art. 22.2 · ${getOfficialGrade(noteAvg).code}</div>
-      </div>
-      <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-        <div class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Registros filtrados</div>
-        <div class="text-3xl font-black tabular-nums mt-1 text-indigo-600 dark:text-indigo-400">${ui.histType === 'all' ? fluidezList.length + compList.length : fluidezList.length}</div>
-        <div class="text-[11px] text-slate-500">${ui.histType === 'all' ? `${fluidezList.length} Fluidez · ${compList.length} Comp.` : 'Solo Fluidez (voz alta)'}</div>
-      </div>
-    `;
+    const groupBase = getLecturaGroupBase('fluidez');
+    const netVals = fluidezList.map(getFluidezNetPpm).filter(isValidScore);
+    const accVals = fluidezList.map(getFluidezAccuracy).filter(isValidScore);
+    const netAvg = meanOrNull(netVals, 0);
+    const accAvg = meanOrNull(accVals, 1);
+
+    const allCodes = new Set([...knownCodes, ...groupBase.map((e) => String(e.studentCode || '').toUpperCase())]);
+    const evalCodes = new Set(groupBase.map((e) => String(e.studentCode || '').toUpperCase()));
+    const pct = allCodes.size ? Math.round((evalCodes.size / allCodes.size) * 100) : 0;
+
+    const byDate = new Map();
+    fluidezList.slice().sort((a, b) => (a.date || 0) - (b.date || 0)).forEach((e) => {
+      const dk = toDateKey(e.date);
+      const np = getFluidezNetPpm(e);
+      if (!dk || !isValidScore(np)) return;
+      if (!byDate.has(dk)) byDate.set(dk, []);
+      byDate.get(dk).push(np);
+    });
+    const trend = computeTrend(Array.from(byDate.values()).map((arr) => meanOrNull(arr, 1)), { unit: 'PPM', decimals: 0, flatThreshold: 1 });
+
+    renderKpiStrip(box, [
+      {
+        label: 'PPM netas medias',
+        value: isValidScore(netAvg) ? `${Math.round(netAvg)}` : '—',
+        sub: isValidScore(accAvg) ? `Precisión media: ${formatDecimal(accAvg, 1)}%` : 'Sin lecturas cronometradas',
+        valueColor: theme.ppm
+      },
+      {
+        label: 'Alumnado evaluado',
+        value: `${pct}%`,
+        sub: `${evalCodes.size} de ${allCodes.size} códigos (fluidez)`
+      },
+      {
+        label: 'Tendencia PPM',
+        value: trend.text,
+        badge: trend.status === 'insufficient' ? '≥2 fechas' : null,
+        badgeType: trend.status === 'up' ? 'up' : (trend.status === 'down' ? 'down' : (trend.status === 'flat' ? 'flat' : 'muted')),
+        sub: trend.subtext,
+        valueColor: trend.status === 'up' ? theme.secondary : (trend.status === 'down' ? theme.bandColors.IN : undefined)
+      },
+      {
+        label: 'Registros / pendientes',
+        value: `${ui.histType === 'all' ? fluidezList.length + compList.length : fluidezList.length}`,
+        sub: ui.histType === 'all'
+          ? `${fluidezList.length} fluidez · ${compList.length} comp.`
+          : `${Math.max(0, allCodes.size - evalCodes.size)} código(s) pendientes`
+      }
+    ]);
   }
 }
 
 function renderHistoryCharts(fluidezList, compList) {
   if (typeof window.Chart === 'undefined') return;
-  const isDark = Boolean(state.config.darkMode);
-  const tickColor = isDark ? '#a1a1aa' : '#475569';
-  const gridColor = isDark ? 'rgba(63,63,70,0.5)' : 'rgba(203,213,225,0.6)';
+  const theme = getChartTheme();
 
-  // Gráfica 1: Fluidez (PPM netas, brutas y % Precisión)
+  // Gráfica 1: Fluidez (PPM netas + % precisión en doble eje ordenado + franja orientativa del curso)
   const fCanvas = $('chart-fluidez');
   const fEmpty = $('chart-fluidez-empty');
+  const fRangeNote = $('fluidez-range-note');
+  const fDesc = $('fluidez-chart-desc');
   if (charts.fluidez) { charts.fluidez.destroy(); charts.fluidez = null; }
-  if (!fluidezList.length) {
-    fCanvas.classList.add('hidden');
-    fEmpty.classList.remove('hidden');
-    fEmpty.classList.add('flex');
-  } else {
-    fCanvas.classList.remove('hidden');
-    fEmpty.classList.add('hidden');
-    fEmpty.classList.remove('flex');
-    const ordered = fluidezList.slice().sort((a, b) => (a.date || 0) - (b.date || 0));
-    const labels = ordered.map((e) => `${new Date(e.date).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' })} ${e.studentCode}`);
-    charts.fluidez = new window.Chart(fCanvas, {
-      type: 'line',
-      data: {
-        labels,
-        datasets: [
-          {
-            label: 'PPM netas',
-            data: ordered.map((e) => Number(e.netPpm) || 0),
-            borderColor: '#7c3aed',
-            backgroundColor: 'rgba(124,58,237,0.16)',
-            tension: 0.25,
-            fill: true,
-            yAxisID: 'y'
-          },
-          {
-            label: 'PPM brutas',
-            data: ordered.map((e) => Number(e.grossPpm) || 0),
-            borderColor: '#94a3b8',
-            borderDash: [4, 4],
-            tension: 0.25,
-            fill: false,
-            yAxisID: 'y'
-          },
-          {
-            label: '% Precisión',
-            data: ordered.map((e) => Number(e.accuracyPct) || 0),
-            borderColor: '#10b981',
-            tension: 0.25,
-            fill: false,
-            yAxisID: 'y1'
-          }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { labels: { color: tickColor, font: { size: 11 } } } },
-        scales: {
-          x: { ticks: { color: tickColor, font: { size: 10 } }, grid: { color: gridColor } },
-          y: { position: 'left', beginAtZero: true, title: { display: true, text: 'PPM', color: tickColor }, ticks: { color: tickColor }, grid: { color: gridColor } },
-          y1: { position: 'right', min: 50, max: 100, title: { display: true, text: '%', color: '#10b981' }, ticks: { color: '#10b981' }, grid: { drawOnChartArea: false } }
-        }
-      }
-    });
+
+  const timedFluidez = fluidezList.filter(isTimedFluidez).sort((a, b) => (a.date || 0) - (b.date || 0));
+  const uniqueGrades = Array.from(new Set(timedFluidez.map((e) => e.grade).filter(Boolean)));
+  const singleGrade = ui.histGrade !== 'all' ? ui.histGrade : (uniqueGrades.length === 1 ? uniqueGrades[0] : null);
+  const ppmBand = singleGrade && state.ppmRanges && state.ppmRanges[singleGrade] ? state.ppmRanges[singleGrade] : null;
+
+  if (fRangeNote) {
+    if (ppmBand) {
+      fRangeNote.textContent = `Rango ${singleGrade}: ${ppmBand.min}–${ppmBand.max} PPM`;
+    } else if (uniqueGrades.length > 1) {
+      fRangeNote.textContent = 'Filtra por curso para ver el rango orientativo';
+    } else {
+      fRangeNote.textContent = '';
+    }
+  }
+  if (fDesc) {
+    fDesc.textContent = ui.histStudent !== 'all'
+      ? `PPM netas y precisión de ${ui.histStudent} frente a la media del grupo (discontinua).`
+      : 'Media por fecha del grupo (sin unir alumnos distintos como una sola línea).';
   }
 
-  // Gráfica 2: Comprensión (perfil medio Literal / Inferencial / Crítica)
+  const groupFluidezByDate = new Map();
+  getLecturaGroupBase('fluidez').filter(isTimedFluidez).forEach((e) => {
+    const dk = toDateKey(e.date);
+    if (!dk) return;
+    if (!groupFluidezByDate.has(dk)) groupFluidezByDate.set(dk, []);
+    groupFluidezByDate.get(dk).push(e);
+  });
+
+  if (ui.histStudent !== 'all') {
+    const dateKeys = Array.from(new Set(timedFluidez.map((e) => toDateKey(e.date)).filter(Boolean))).sort();
+    if (dateKeys.length < 2) {
+      setChartEmptyState(fCanvas, fEmpty, {
+        title: timedFluidez.length === 0 ? 'Sin lecturas cronometradas de Fluidez' : 'Se necesitan al menos 2 evaluaciones para trazar la tendencia',
+        text: timedFluidez.length === 0
+          ? 'Registra una lectura con tiempo y palabras leídas (sin convertir «sin dato» en 0).'
+          : `Solo hay 1 fecha cronometrada para ${ui.histStudent}. Añade una segunda sesión.`
+      });
+    } else {
+      setChartEmptyState(fCanvas, fEmpty, null);
+      const labels = dateKeys.map((dk) => formatShortDate(dk));
+      const studentPpm = dateKeys.map((dk) => meanOrNull(timedFluidez.filter((e) => toDateKey(e.date) === dk).map(getFluidezNetPpm), 1));
+      const studentAcc = dateKeys.map((dk) => meanOrNull(timedFluidez.filter((e) => toDateKey(e.date) === dk).map(getFluidezAccuracy), 1));
+      const groupPpm = dateKeys.map((dk) => meanOrNull((groupFluidezByDate.get(dk) || []).map(getFluidezNetPpm), 1));
+      const minAcc = Math.min(50, ...studentAcc.filter(isValidScore).map((v) => Math.max(0, Math.floor(v / 10) * 10 - 10)));
+
+      charts.fluidez = new window.Chart(fCanvas, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            createLineDataset({ label: `${ui.histStudent} · PPM netas`, data: studentPpm, color: theme.ppm, yAxisID: 'y', order: CHART_LAYERS.LINE_PRIMARY }),
+            createRefLineDataset({ label: 'Media grupo (PPM)', data: groupPpm, color: theme.ref, yAxisID: 'y', order: CHART_LAYERS.LINE_REFERENCE }),
+            createLineDataset({ label: '% Precisión', data: studentAcc, color: theme.acc, yAxisID: 'y1', order: CHART_LAYERS.LINE_REFERENCE, pointRadius: 4 })
+          ]
+        },
+        plugins: [sdReferencePlugin],
+        options: baseChartOptions(theme, {
+          plugins: {
+            sdReference: ppmBand
+              ? { bands: [{ scaleID: 'y', min: ppmBand.min, max: ppmBand.max, label: `Orientativo ${ppmBand.min}–${ppmBand.max} PPM`, fillColor: theme.thresholdSoft, borderColor: theme.threshold }] }
+              : {},
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const v = ctx.parsed.y;
+                  if (!isValidScore(v)) return `${ctx.dataset.label}: Sin dato`;
+                  return ctx.dataset.yAxisID === 'y1' ? `${ctx.dataset.label}: ${formatDecimal(v, 1)}%` : `${ctx.dataset.label}: ${formatDecimal(v, 0)} PPM`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { color: theme.tick, font: { size: 10.5 } }, grid: { display: false } },
+            y: { position: 'left', beginAtZero: true, title: { display: true, text: 'PPM netas', color: theme.muted }, ticks: { color: theme.tick }, grid: { color: theme.grid } },
+            y1: { position: 'right', min: minAcc, max: 100, title: { display: true, text: '% Precisión', color: theme.acc }, ticks: { color: theme.acc }, grid: { drawOnChartArea: false } }
+          }
+        })
+      });
+    }
+  } else {
+    const dateKeys = Array.from(new Set(timedFluidez.map((e) => toDateKey(e.date)).filter(Boolean))).sort();
+    if (dateKeys.length < 2) {
+      setChartEmptyState(fCanvas, fEmpty, {
+        title: timedFluidez.length === 0 ? 'Sin lecturas cronometradas de Fluidez' : 'Se necesitan al menos 2 fechas para trazar la tendencia',
+        text: 'Las lecturas cronometradas se agrupan por fecha para calcular la evolución real del grupo.'
+      });
+    } else {
+      setChartEmptyState(fCanvas, fEmpty, null);
+      const labels = dateKeys.map((dk) => formatShortDate(dk));
+      const groupPpm = dateKeys.map((dk) => meanOrNull(timedFluidez.filter((e) => toDateKey(e.date) === dk).map(getFluidezNetPpm), 1));
+      const groupAcc = dateKeys.map((dk) => meanOrNull(timedFluidez.filter((e) => toDateKey(e.date) === dk).map(getFluidezAccuracy), 1));
+      const counts = dateKeys.map((dk) => timedFluidez.filter((e) => toDateKey(e.date) === dk).length);
+      const minAcc = Math.min(50, ...groupAcc.filter(isValidScore).map((v) => Math.max(0, Math.floor(v / 10) * 10 - 10)));
+
+      charts.fluidez = new window.Chart(fCanvas, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            createLineDataset({ label: 'PPM netas (media grupo)', data: groupPpm, color: theme.ppm, yAxisID: 'y', order: CHART_LAYERS.LINE_PRIMARY }),
+            createLineDataset({ label: '% Precisión (media grupo)', data: groupAcc, color: theme.acc, yAxisID: 'y1', order: CHART_LAYERS.LINE_REFERENCE, borderDash: [5, 4], pointRadius: 4 })
+          ]
+        },
+        plugins: [sdReferencePlugin],
+        options: baseChartOptions(theme, {
+          plugins: {
+            sdReference: ppmBand
+              ? { bands: [{ scaleID: 'y', min: ppmBand.min, max: ppmBand.max, label: `Orientativo ${ppmBand.min}–${ppmBand.max} PPM`, fillColor: theme.thresholdSoft, borderColor: theme.threshold }] }
+              : {},
+            tooltip: {
+              callbacks: {
+                title: (items) => `${labels[items[0].dataIndex]} · n=${counts[items[0].dataIndex]} lectura(s)`,
+                label: (ctx) => {
+                  const v = ctx.parsed.y;
+                  if (!isValidScore(v)) return `${ctx.dataset.label}: Sin dato`;
+                  return ctx.dataset.yAxisID === 'y1' ? `${ctx.dataset.label}: ${formatDecimal(v, 1)}%` : `${ctx.dataset.label}: ${formatDecimal(v, 0)} PPM`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { color: theme.tick, font: { size: 10.5 } }, grid: { display: false } },
+            y: { position: 'left', beginAtZero: true, title: { display: true, text: 'PPM netas', color: theme.muted }, ticks: { color: theme.tick }, grid: { color: theme.grid } },
+            y1: { position: 'right', min: minAcc, max: 100, title: { display: true, text: '% Precisión', color: theme.acc }, ticks: { color: theme.acc }, grid: { drawOnChartArea: false } }
+          }
+        })
+      });
+    }
+  }
+
+  // Gráfica 2: Comprensión (perfil Literal / Inferencial / Crítica, null-safe)
   const cCanvas = $('chart-comprension');
   const cEmpty = $('chart-comp-empty');
   const modSum = $('comp-modality-summary');
   if (charts.comprension) { charts.comprension.destroy(); charts.comprension = null; }
+  const groupCompBase = getLecturaGroupBase('comprension');
+
   if (!compList.length) {
-    cCanvas.classList.add('hidden');
-    cEmpty.classList.remove('hidden');
-    cEmpty.classList.add('flex');
+    setChartEmptyState(cCanvas, cEmpty, 'Sin registros de Comprensión con los filtros actuales.');
     if (modSum) modSum.textContent = '';
   } else {
-    cCanvas.classList.remove('hidden');
-    cEmpty.classList.add('hidden');
-    cEmpty.classList.remove('flex');
-    const meanOf = (key) => {
-      const vals = compList.map((e) => e.levelScores?.[key]).filter((v) => typeof v === 'number');
-      return vals.length ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2)) : 0;
-    };
+    const meanOf = (list, key) => meanOrNull(list.map((e) => e.levelScores?.[key]), 2);
+    const focusDims = [meanOf(compList, 'literal'), meanOf(compList, 'inferencial'), meanOf(compList, 'critica')];
+    const groupDims = [meanOf(groupCompBase, 'literal'), meanOf(groupCompBase, 'inferencial'), meanOf(groupCompBase, 'critica')];
+
     const voz = compList.filter((e) => e.readingMode !== 'silenciosa');
     const sil = compList.filter((e) => e.readingMode === 'silenciosa');
     if (modSum) {
-      const m = (arr) => arr.length ? (arr.reduce((s, e) => s + (e.totalGrade || 0), 0) / arr.length).toFixed(1) : '—';
+      const m = (arr) => formatDecimal(meanOrNull(arr.map((e) => e.totalGrade), 1), 1);
       modSum.innerHTML = `Voz alta: <b>${m(voz)}</b> (n=${voz.length})<br>Silenciosa: <b>${m(sil)}</b> (n=${sil.length})`;
     }
-    charts.comprension = new window.Chart(cCanvas, {
-      type: 'bar',
-      data: {
-        labels: ['Literal', 'Inferencial', 'Crítica / Valorativa'],
-        datasets: [{
-          label: 'Media (/10)',
-          data: [meanOf('literal'), meanOf('inferencial'), meanOf('critica')],
-          backgroundColor: ['#10b981', '#0ea5e9', '#7c3aed'],
-          borderRadius: 8
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-          x: { ticks: { color: tickColor, font: { weight: 'bold' } }, grid: { display: false } },
-          y: { beginAtZero: true, max: 10, ticks: { color: tickColor }, grid: { color: gridColor } }
-        }
+
+    if (!focusDims.some(isValidScore)) {
+      setChartEmptyState(cCanvas, cEmpty, 'Las evaluaciones de Comprensión aún no tienen puntuaciones por dimensión.');
+    } else {
+      setChartEmptyState(cCanvas, cEmpty, null);
+      const datasets = ui.histStudent !== 'all'
+        ? [
+            createBarDataset({ label: ui.histStudent, data: focusDims, backgroundColor: [theme.acc, theme.prod, theme.ppm], maxBarThickness: 34, order: CHART_LAYERS.BAR_PRIMARY }),
+            createBarDataset({ label: 'Media del grupo', data: groupDims, backgroundColor: theme.ref, maxBarThickness: 34, order: CHART_LAYERS.BAR_SECONDARY })
+          ]
+        : [
+            createBarDataset({ label: 'Media del grupo (/10)', data: focusDims, backgroundColor: [theme.acc, theme.prod, theme.ppm], maxBarThickness: 42, order: CHART_LAYERS.BAR_PRIMARY })
+          ];
+
+      charts.comprension = new window.Chart(cCanvas, {
+        type: 'bar',
+        data: {
+          labels: ['Literal', 'Inferencial', 'Crítica / Valorativa'],
+          datasets
+        },
+        plugins: [sdReferencePlugin],
+        options: baseChartOptions(theme, {
+          plugins: {
+            legend: { display: ui.histStudent !== 'all' },
+            sdReference: { lines: [{ axis: 'y', value: 5, color: theme.threshold, label: 'SU (5,0)' }] },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => isValidScore(ctx.parsed.y) ? `${ctx.dataset.label}: ${formatDecimal(ctx.parsed.y, 2)} / 10` : `${ctx.dataset.label}: Sin dato`
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { color: theme.text, font: { weight: 'bold' } }, grid: { display: false } },
+            y: { beginAtZero: true, max: 10, ticks: { color: theme.tick }, grid: { color: theme.grid } }
+          }
+        })
+      });
+    }
+  }
+
+  // Gráfica 3: Progresión temporal de Comprensión (Literal, Inferencial, Crítica)
+  const ctCanvas = $('chart-comprension-trend');
+  const ctEmpty = $('chart-comp-trend-empty');
+  if (charts.compTrend) { charts.compTrend.destroy(); charts.compTrend = null; }
+  if (ctCanvas) {
+    const dateKeys = Array.from(new Set(compList.map((e) => toDateKey(e.date)).filter(Boolean))).sort();
+    if (dateKeys.length < 2) {
+      setChartEmptyState(ctCanvas, ctEmpty, {
+        title: 'Se necesitan al menos 2 evaluaciones para trazar la tendencia',
+        text: 'Registra evaluaciones de Comprensión en al menos dos fechas para comparar Literal, Inferencial y Crítica.'
+      });
+    } else {
+      const labels = dateKeys.map((dk) => formatShortDate(dk));
+      const litSeries = dateKeys.map((dk) => meanOrNull(compList.filter((e) => toDateKey(e.date) === dk).map((e) => e.levelScores?.literal), 2));
+      const infSeries = dateKeys.map((dk) => meanOrNull(compList.filter((e) => toDateKey(e.date) === dk).map((e) => e.levelScores?.inferencial), 2));
+      const criSeries = dateKeys.map((dk) => meanOrNull(compList.filter((e) => toDateKey(e.date) === dk).map((e) => e.levelScores?.critica), 2));
+      const datasets = [
+        createLineDataset({ label: 'Literal', data: litSeries, color: theme.acc, order: CHART_LAYERS.LINE_PRIMARY }),
+        createLineDataset({ label: 'Inferencial', data: infSeries, color: theme.prod, order: CHART_LAYERS.LINE_PRIMARY }),
+        createLineDataset({ label: 'Crítica', data: criSeries, color: theme.ppm, order: CHART_LAYERS.LINE_PRIMARY })
+      ];
+      if (ui.histStudent !== 'all') {
+        const groupGlobal = dateKeys.map((dk) => meanOrNull(groupCompBase.filter((e) => toDateKey(e.date) === dk).map((e) => e.totalGrade), 2));
+        datasets.push(createRefLineDataset({ label: 'Media global grupo', data: groupGlobal, color: theme.ref, order: CHART_LAYERS.LINE_REFERENCE }));
       }
-    });
+      setChartEmptyState(ctCanvas, ctEmpty, null);
+      charts.compTrend = new window.Chart(ctCanvas, {
+        type: 'line',
+        data: { labels, datasets },
+        plugins: [sdReferencePlugin],
+        options: baseChartOptions(theme, {
+          scales: {
+            x: { ticks: { color: theme.tick, font: { size: 10.5 } }, grid: { display: false } },
+            y: { min: 0, max: 10, ticks: { stepSize: 2, color: theme.tick }, grid: { color: theme.grid } }
+          },
+          plugins: {
+            sdReference: { lines: [{ axis: 'y', value: 5, color: theme.threshold, label: 'SU' }] },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => isValidScore(ctx.parsed.y) ? `${ctx.dataset.label}: ${formatDecimal(ctx.parsed.y, 2)} / 10` : `${ctx.dataset.label}: Sin dato`
+              }
+            }
+          }
+        })
+      });
+    }
   }
 }
 

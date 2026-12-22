@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'diario-';
-const CACHE_NAME = 'diario-v3';
+const CACHE_NAME = 'diario-v4';
 
 const ASSETS = [
   './',
@@ -16,7 +16,9 @@ const ASSETS = [
   '../shared/core-store.js',
   '../shared/core-bridge.js',
   '../shared/app-switcher.js',
-  '../shared/app-switcher.css'
+  '../shared/app-switcher.css',
+  '../shared/charts-theme.js',
+  '../shared/charts-theme.css'
 ];
 
 self.addEventListener('install', (event) => {

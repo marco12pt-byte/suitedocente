@@ -1,0 +1,381 @@
+/* =====================================================================
+   SuiteDocente · Tema compartido de analítica y gráficas (Chart.js)
+   Variables semánticas adaptables a modo claro / oscuro y @media print.
+   ===================================================================== */
+
+:root {
+  --sd-chart-surface: #ffffff;
+  --sd-chart-surface-alt: #f8fafc;
+  --sd-chart-border: #dbe3f0;
+  --sd-chart-text: #0f172a;
+  --sd-chart-muted: #64748b;
+  --sd-chart-grid: rgba(15, 23, 42, 0.08);
+  --sd-chart-tick: #475569;
+
+  --sd-chart-primary: #2563eb;
+  --sd-chart-primary-soft: rgba(37, 99, 235, 0.14);
+  --sd-chart-secondary: #059669;
+  --sd-chart-secondary-soft: rgba(5, 150, 105, 0.14);
+  --sd-chart-accent: #7c3aed;
+  --sd-chart-accent-soft: rgba(124, 58, 237, 0.14);
+  --sd-chart-ref: #64748b;
+  --sd-chart-threshold: #d97706;
+  --sd-chart-threshold-soft: rgba(217, 119, 6, 0.12);
+
+  /* Bandas oficiales Art. 22.2 */
+  --sd-band-in: #e11d48;
+  --sd-band-su: #d97706;
+  --sd-band-bi: #0ea5e9;
+  --sd-band-nt: #2563eb;
+  --sd-band-sb: #059669;
+
+  /* Colores semánticos por dominio */
+  --sd-oral: #0d9488;
+  --sd-escrita: #4f46e5;
+  --sd-prod: #0284c7;
+  --sd-coop: #059669;
+  --sd-ppm: #7c3aed;
+  --sd-acc: #10b981;
+  --sd-pos: #10b981;
+  --sd-neu: #78716c;
+  --sd-att: #e11d48;
+
+  /* Badges de tendencia */
+  --sd-trend-up-bg: #ecfdf5;
+  --sd-trend-up-fg: #047857;
+  --sd-trend-up-bd: #a7f3d0;
+  --sd-trend-down-bg: #fff1f2;
+  --sd-trend-down-fg: #be123c;
+  --sd-trend-down-bd: #fecdd3;
+  --sd-trend-flat-bg: #f1f5f9;
+  --sd-trend-flat-fg: #475569;
+  --sd-trend-flat-bd: #cbd5e1;
+}
+
+html.dark {
+  --sd-chart-surface: #18181b;
+  --sd-chart-surface-alt: #27272a;
+  --sd-chart-border: #3f3f46;
+  --sd-chart-text: #f4f4f5;
+  --sd-chart-muted: #a1a1aa;
+  --sd-chart-grid: rgba(244, 244, 245, 0.09);
+  --sd-chart-tick: #cbd5e1;
+
+  --sd-chart-primary: #60a5fa;
+  --sd-chart-primary-soft: rgba(96, 165, 250, 0.18);
+  --sd-chart-secondary: #34d399;
+  --sd-chart-secondary-soft: rgba(52, 211, 153, 0.18);
+  --sd-chart-accent: #a78bfa;
+  --sd-chart-accent-soft: rgba(167, 139, 250, 0.18);
+  --sd-chart-ref: #94a3b8;
+  --sd-chart-threshold: #fbbf24;
+  --sd-chart-threshold-soft: rgba(251, 191, 36, 0.16);
+
+  --sd-band-in: #fb7185;
+  --sd-band-su: #fbbf24;
+  --sd-band-bi: #38bdf8;
+  --sd-band-nt: #60a5fa;
+  --sd-band-sb: #34d399;
+
+  --sd-oral: #2dd4bf;
+  --sd-escrita: #818cf8;
+  --sd-prod: #38bdf8;
+  --sd-coop: #34d399;
+  --sd-ppm: #a78bfa;
+  --sd-acc: #34d399;
+  --sd-pos: #34d399;
+  --sd-neu: #a8a29e;
+  --sd-att: #fb7185;
+
+  --sd-trend-up-bg: rgba(16, 185, 129, 0.15);
+  --sd-trend-up-fg: #6ee7b7;
+  --sd-trend-up-bd: rgba(52, 211, 153, 0.35);
+  --sd-trend-down-bg: rgba(244, 63, 94, 0.15);
+  --sd-trend-down-fg: #fda4af;
+  --sd-trend-down-bd: rgba(251, 113, 133, 0.35);
+  --sd-trend-flat-bg: rgba(148, 163, 184, 0.14);
+  --sd-trend-flat-fg: #cbd5e1;
+  --sd-trend-flat-bd: rgba(148, 163, 184, 0.32);
+}
+
+/* Banda KPI compacta */
+.sd-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 1024px) {
+  .sd-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 360px) {
+  .sd-kpi-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sd-kpi-card {
+  background: var(--sd-chart-surface);
+  border: 1px solid var(--sd-chart-border);
+  border-radius: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.sd-kpi-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sd-chart-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sd-kpi-value-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.sd-kpi-value {
+  font-size: 1.45rem;
+  line-height: 1.15;
+  font-weight: 800;
+  color: var(--sd-chart-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.sd-kpi-sub {
+  font-size: 0.72rem;
+  color: var(--sd-chart-muted);
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.sd-trend-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0.22rem 0.48rem;
+  border-radius: 9999px;
+  border: 1px solid var(--sd-trend-flat-bd);
+  background: var(--sd-trend-flat-bg);
+  color: var(--sd-trend-flat-fg);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sd-trend-badge.is-up {
+  background: var(--sd-trend-up-bg);
+  color: var(--sd-trend-up-fg);
+  border-color: var(--sd-trend-up-bd);
+}
+
+.sd-trend-badge.is-down {
+  background: var(--sd-trend-down-bg);
+  color: var(--sd-trend-down-fg);
+  border-color: var(--sd-trend-down-bd);
+}
+
+.sd-trend-badge.is-flat {
+  background: var(--sd-trend-flat-bg);
+  color: var(--sd-trend-flat-fg);
+  border-color: var(--sd-trend-flat-bd);
+}
+
+.sd-trend-badge.is-muted {
+  background: transparent;
+  color: var(--sd-chart-muted);
+  border-color: var(--sd-chart-border);
+}
+
+/* Tarjetas de gráfica y estado vacío elegante */
+.sd-chart-card {
+  background: var(--sd-chart-surface);
+  border: 1px solid var(--sd-chart-border);
+  border-radius: 0.875rem;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+
+.sd-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.sd-chart-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--sd-chart-text);
+  line-height: 1.25;
+}
+
+.sd-chart-desc {
+  margin: 0.12rem 0 0;
+  font-size: 0.74rem;
+  color: var(--sd-chart-muted);
+  line-height: 1.35;
+}
+
+.sd-chart-box {
+  position: relative;
+  width: 100%;
+  height: 16.5rem;
+  min-width: 0;
+}
+
+.sd-chart-box-sm {
+  position: relative;
+  width: 100%;
+  height: 14.5rem;
+  min-width: 0;
+}
+
+.sd-chart-box-lg {
+  position: relative;
+  width: 100%;
+  height: 19rem;
+  min-width: 0;
+}
+
+.sd-chart-empty {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.35rem;
+  width: 100%;
+  height: 100%;
+  min-height: 11rem;
+  padding: 1.15rem;
+  border: 1px dashed var(--sd-chart-border);
+  border-radius: 0.65rem;
+  background: var(--sd-chart-surface-alt);
+  color: var(--sd-chart-muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  box-sizing: border-box;
+}
+
+.sd-chart-empty strong {
+  color: var(--sd-chart-text);
+  font-size: 0.82rem;
+}
+
+/* Barra compacta de filtros analíticos */
+.sd-analytics-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.65rem;
+  background: var(--sd-chart-surface);
+  border: 1px solid var(--sd-chart-border);
+  border-radius: 0.75rem;
+  padding: 0.7rem 0.85rem;
+}
+
+.sd-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  min-width: 8.5rem;
+  flex: 1 1 9.5rem;
+  max-width: 16rem;
+}
+
+.sd-filter-field label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--sd-chart-muted);
+}
+
+.sd-filter-field select,
+.sd-filter-field input {
+  width: 100%;
+  font-size: 0.8rem;
+  padding: 0.42rem 0.6rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--sd-chart-border);
+  background: var(--sd-chart-surface-alt);
+  color: var(--sd-chart-text);
+  min-height: 2.15rem;
+  box-sizing: border-box;
+}
+
+.sd-compat-note {
+  font-size: 0.74rem;
+  color: var(--sd-trend-flat-fg);
+  background: var(--sd-trend-flat-bg);
+  border: 1px solid var(--sd-trend-flat-bd);
+  border-radius: 0.55rem;
+  padding: 0.45rem 0.7rem;
+  line-height: 1.35;
+}
+
+.sd-compat-note.is-warn {
+  color: var(--sd-trend-down-fg);
+  background: var(--sd-trend-down-bg);
+  border-color: var(--sd-trend-down-bd);
+}
+
+@media (max-width: 640px) {
+  .sd-filter-field {
+    min-width: calc(50% - 0.35rem);
+    max-width: none;
+  }
+  .sd-chart-box {
+    height: 15.5rem;
+  }
+  .sd-chart-box-lg {
+    height: 16.5rem;
+  }
+}
+
+/* Impresión A4: siempre fondos claros, alto contraste y sin cortar tarjetas */
+@media print {
+  :root,
+  html.dark {
+    --sd-chart-surface: #ffffff !important;
+    --sd-chart-surface-alt: #ffffff !important;
+    --sd-chart-border: #000000 !important;
+    --sd-chart-text: #000000 !important;
+    --sd-chart-muted: #334155 !important;
+    --sd-chart-grid: rgba(0, 0, 0, 0.15) !important;
+    --sd-chart-tick: #000000 !important;
+  }
+
+  .sd-kpi-card,
+  .sd-chart-card,
+  .sd-analytics-filters {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 1px solid #000000 !important;
+    box-shadow: none !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}

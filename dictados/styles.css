@@ -139,6 +139,7 @@ textarea:focus-visible {
   #floating-score-bar,
   #toast-container,
   #ai-drawer,
+  .modal-backdrop,
   .no-print {
     display: none !important;
   }

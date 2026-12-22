@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'proyectos-';
-const CACHE_NAME = 'proyectos-v5';
+const CACHE_NAME = 'proyectos-v6';
 
 const ASSETS = [
   './',
@@ -19,7 +19,9 @@ const ASSETS = [
   '../shared/app-switcher.js',
   '../shared/app-switcher.css',
   '../shared/rubric-matrix.css',
-  '../shared/rubric-matrix.js'
+  '../shared/rubric-matrix.js',
+  '../shared/charts-theme.js',
+  '../shared/charts-theme.css'
 ];
 
 self.addEventListener('install', (event) => {

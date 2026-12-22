@@ -3,6 +3,24 @@ import { openCutoutModal } from '../shared/recortables.js';
 import { renderRubricMatrixTable, renderRubricEditorMatrix } from '../shared/rubric-matrix.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
 import {
+  CHART_LAYERS,
+  baseChartOptions,
+  computeTrend,
+  createBarDataset,
+  createLineDataset,
+  createRefLineDataset,
+  formatDecimal,
+  formatShortDate,
+  getChartTheme,
+  getOfficialBandCode,
+  isValidScore,
+  meanOrNull,
+  renderKpiStrip,
+  sdReferencePlugin,
+  setChartEmptyState,
+  toDateKey
+} from '../shared/charts-theme.js';
+import {
   fetchCoreDataForApp,
   getActiveGroups,
   getStudentsByGroup,
@@ -736,7 +754,7 @@ const ui = {
   },
   aiAbortController: null,
   aiPreview: null,
-  charts: { teams: null, students: null, criteria: null }
+  charts: { teams: null, students: null, criteria: null, progression: null, roles: null }
 };
 
 let lastRemotePrivateAi = null;
@@ -2179,24 +2197,75 @@ function renderAnalyticsView() {
   const evals = getFilteredEvaluations();
   const memberRows = getFilteredMemberRows(evals);
 
-  // KPIs
-  const prods = memberRows.map((r) => r.res.productGrade).filter((v) => v !== null);
-  const works = memberRows.map((r) => r.res.teamworkGrade).filter((v) => v !== null);
-  const finals = memberRows.map((r) => r.res.finalGrade).filter((v) => v !== null);
-  const avg = (arr) => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
-  const pAvg = avg(prods);
-  const wAvg = avg(works);
-  const fAvg = avg(finals);
-  const gapsCount = memberRows.filter((r) => r.res.productGrade !== null && r.res.teamworkGrade !== null && Math.abs(r.res.productGrade - r.res.teamworkGrade) >= 1.5).length;
+  // KPIs compactos (respetando null vs 0)
+  const theme = getChartTheme();
+  const prods = memberRows.map((r) => r.res.productGrade).filter(isValidScore);
+  const works = memberRows.map((r) => r.res.teamworkGrade).filter(isValidScore);
+  const finals = memberRows.map((r) => r.res.finalGrade).filter(isValidScore);
+  const pAvg = meanOrNull(prods, 2);
+  const wAvg = meanOrNull(works, 2);
+  const fAvg = meanOrNull(finals, 2);
+  const gapsCount = memberRows.filter((r) => isValidScore(r.res.productGrade) && isValidScore(r.res.teamworkGrade) && Math.abs(r.res.productGrade - r.res.teamworkGrade) >= 1.5).length;
 
-  $('kpi-product').textContent = pAvg !== null ? `${formatNumEs(pAvg)} / 10` : '—';
-  $('kpi-product-sub').textContent = `${evals.length} ${evals.length === 1 ? 'evaluación' : 'evaluaciones'}`;
-  $('kpi-teamwork').textContent = wAvg !== null ? `${formatNumEs(wAvg)} / 10` : '—';
-  $('kpi-teamwork-sub').textContent = `${memberRows.length} registros alumno`;
-  $('kpi-final').textContent = fAvg !== null ? `${formatNumEs(fAvg)} / 10` : '—';
-  $('kpi-final-badge').textContent = fAvg !== null ? `${getOfficialGrade(fAvg).code} · ${getOfficialGrade(fAvg).label}` : 'Art. 22.2';
-  $('kpi-gap').textContent = `${gapsCount}`;
-  $('kpi-gap-sub').textContent = pAvg !== null && wAvg !== null ? `Dif. media: ${formatNumEs(pAvg - wAvg)} pts` : 'Diferencia ≥ 1,5 pts';
+  // Cobertura respecto al pool de alumnos del proyecto activo o de los proyectos filtrados
+  const targetProjects = ui.filters.project && ui.filters.project !== 'all'
+    ? state.projects.filter((p) => p.id === ui.filters.project)
+    : state.projects;
+  const poolCodes = new Set();
+  targetProjects.forEach((p) => (p.studentPool || []).forEach((c) => poolCodes.add(String(c).toUpperCase())));
+  memberRows.forEach((r) => poolCodes.add(String(r.member.code || '').toUpperCase()));
+  const evalCodes = new Set(memberRows.map((r) => String(r.member.code || '').toUpperCase()));
+  const evalPct = poolCodes.size ? Math.round((evalCodes.size / poolCodes.size) * 100) : 0;
+
+  // Tendencia por fecha de evaluación (solo dentro de la misma firma si hay varias)
+  const sigBuckets = new Map();
+  evals.forEach((ev) => {
+    const sig = ev.rubricSnapshot.signature || computeRubricSignature(ev.rubricSnapshot.product, ev.rubricSnapshot.teamwork);
+    const list = sigBuckets.get(sig) || [];
+    list.push(ev);
+    sigBuckets.set(sig, list);
+  });
+  const sigKeys = Array.from(sigBuckets.keys());
+  const trendSig = ui.filters.signature && sigBuckets.has(ui.filters.signature) ? ui.filters.signature : (sigKeys[0] || null);
+  const trendEvals = trendSig ? sigBuckets.get(trendSig) : [];
+  const byDateFinal = new Map();
+  trendEvals.slice().sort((a, b) => (a.date || 0) - (b.date || 0)).forEach((ev) => {
+    const dk = toDateKey(ev.date);
+    if (!dk) return;
+    if (!byDateFinal.has(dk)) byDateFinal.set(dk, []);
+    const mRows = memberRows.filter((r) => r.ev.id === ev.id && isValidScore(r.res.finalGrade));
+    mRows.forEach((r) => byDateFinal.get(dk).push(r.res.finalGrade));
+  });
+  const trend = computeTrend(Array.from(byDateFinal.values()).map((arr) => meanOrNull(arr, 2)), { unit: 'pts', decimals: 1 });
+  const fBand = getOfficialBandCode(fAvg);
+
+  renderKpiStrip($('proyectos-kpi-strip'), [
+    {
+      label: 'Media Final',
+      value: isValidScore(fAvg) ? formatDecimal(fAvg, 2) : '—',
+      badge: fBand !== '—' ? fBand : null,
+      badgeType: !isValidScore(fAvg) ? 'muted' : (fAvg >= 7 ? 'up' : (fAvg >= 5 ? 'flat' : 'down')),
+      sub: `Prod: ${formatDecimal(pAvg, 2)} · Coop: ${formatDecimal(wAvg, 2)}`
+    },
+    {
+      label: 'Alumnado evaluado',
+      value: `${evalPct}%`,
+      sub: `${evalCodes.size} de ${poolCodes.size} códigos`
+    },
+    {
+      label: 'Tendencia',
+      value: trend.text,
+      badge: trend.status === 'insufficient' ? '≥2 fechas' : null,
+      badgeType: trend.status === 'up' ? 'up' : (trend.status === 'down' ? 'down' : (trend.status === 'flat' ? 'flat' : 'muted')),
+      sub: trend.subtext,
+      valueColor: trend.status === 'up' ? theme.secondary : (trend.status === 'down' ? theme.bandColors.IN : undefined)
+    },
+    {
+      label: 'Registros / brecha ≥1,5',
+      value: `${evals.length}`,
+      sub: `${gapsCount} con brecha Prod. vs Equipo`
+    }
+  ]);
 
   // Tabla
   $('analytics-table-count').textContent = `${evals.length} registros`;
@@ -2244,77 +2313,9 @@ function renderAnalyticsView() {
 
 function renderActiveCharts(evals, memberRows) {
   if (typeof window.Chart === 'undefined') return;
-  const isDark = Boolean(state.config.darkMode);
-  const textColor = isDark ? '#d4d4d8' : '#334155';
-  const gridColor = isDark ? 'rgba(113,113,122,0.22)' : 'rgba(148,163,184,0.25)';
+  const theme = getChartTheme();
 
-  // 1. Por equipo: Producto vs Trabajo en equipo
-  const teamAgg = new Map();
-  evals.forEach((ev) => {
-    const snap = ev.rubricSnapshot;
-    const p = computeRubricScore(ev.teamProductScores, snap.product);
-    const w = computeRubricScore(ev.teamTeamworkScores, snap.teamwork);
-    const cur = teamAgg.get(ev.teamName) || { p: [], w: [] };
-    if (p !== null) cur.p.push(p);
-    if (w !== null) cur.w.push(w);
-    teamAgg.set(ev.teamName, cur);
-  });
-  const tLabels = Array.from(teamAgg.keys());
-  const avgArr = (a) => a.length ? round2(a.reduce((x, y) => x + y, 0) / a.length) : 0;
-
-  destroyChart('teams');
-  ui.charts.teams = new window.Chart($('chart-teams').getContext('2d'), {
-    type: 'bar',
-    data: {
-      labels: tLabels.length ? tLabels : ['Sin datos'],
-      datasets: [
-        { label: 'Producto final', data: tLabels.length ? tLabels.map((k) => avgArr(teamAgg.get(k).p)) : [0], backgroundColor: 'rgba(2,132,199,0.85)', borderRadius: 6 },
-        { label: 'Trabajo en equipo', data: tLabels.length ? tLabels.map((k) => avgArr(teamAgg.get(k).w)) : [0], backgroundColor: 'rgba(16,185,129,0.85)', borderRadius: 6 }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        y: { min: 0, max: 10, ticks: { color: textColor }, grid: { color: gridColor } },
-        x: { ticks: { color: textColor }, grid: { display: false } }
-      },
-      plugins: { legend: { labels: { color: textColor } } }
-    }
-  });
-
-  // 2. Por alumno (código anónimo)
-  const stuAgg = new Map();
-  memberRows.forEach(({ member, res }) => {
-    const cur = stuAgg.get(member.code) || { p: [], w: [] };
-    if (res.productGrade !== null) cur.p.push(res.productGrade);
-    if (res.teamworkGrade !== null) cur.w.push(res.teamworkGrade);
-    stuAgg.set(member.code, cur);
-  });
-  const sLabels = Array.from(stuAgg.keys()).sort((a, b) => a.localeCompare(b, 'es'));
-
-  destroyChart('students');
-  ui.charts.students = new window.Chart($('chart-students').getContext('2d'), {
-    type: 'bar',
-    data: {
-      labels: sLabels.length ? sLabels : ['Sin datos'],
-      datasets: [
-        { label: 'Producto final', data: sLabels.length ? sLabels.map((k) => avgArr(stuAgg.get(k).p)) : [0], backgroundColor: 'rgba(14,165,233,0.85)', borderRadius: 5 },
-        { label: 'Trabajo en equipo', data: sLabels.length ? sLabels.map((k) => avgArr(stuAgg.get(k).w)) : [0], backgroundColor: 'rgba(5,150,105,0.85)', borderRadius: 5 }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        y: { min: 0, max: 10, ticks: { color: textColor }, grid: { color: gridColor } },
-        x: { ticks: { color: textColor }, grid: { display: false } }
-      },
-      plugins: { legend: { labels: { color: textColor } } }
-    }
-  });
-
-  // 3. Desglose por criterios agrupando estrictamente por rubricSnapshot.signature
+  // Detectar firmas de rubricSnapshot antes de pintar progresión y criterios
   const sigMap = new Map();
   evals.forEach((ev) => {
     const sig = ev.rubricSnapshot.signature || computeRubricSignature(ev.rubricSnapshot.product, ev.rubricSnapshot.teamwork);
@@ -2325,59 +2326,290 @@ function renderActiveCharts(evals, memberRows) {
   const sigs = Array.from(sigMap.keys());
   const sigSel = $('flt-signature');
   const sigWarn = $('signature-warning');
-
   if (sigs.length > 1) {
     sigSel.classList.remove('hidden');
     sigSel.innerHTML = sigs.map((s, i) => `<option value="${escapeHtml(s)}">Estructura ${i + 1}: ${escapeHtml(sigMap.get(s)[0].rubricSnapshot.label || 'Rúbrica')} (${sigMap.get(s).length} ev.)</option>`).join('');
     if (!ui.filters.signature || !sigMap.has(ui.filters.signature)) ui.filters.signature = sigs[0];
     sigSel.value = ui.filters.signature;
     sigWarn.classList.remove('hidden');
-    sigWarn.textContent = `Se han detectado ${sigs.length} estructuras de rúbrica distintas en los filtros actuales. Para no mezclar rúbricas incompatibles, elige una estructura en el selector.`;
+    sigWarn.textContent = `Se han detectado ${sigs.length} estructuras de rúbrica distintas. Para no mezclar escalas incompatibles, progresión y criterios usan solo la seleccionada.`;
   } else {
     sigSel.classList.add('hidden');
     sigWarn.classList.add('hidden');
     ui.filters.signature = sigs[0] || null;
   }
-
   const chosenEvals = ui.filters.signature ? (sigMap.get(ui.filters.signature) || []) : [];
-  let cLabels = [];
-  let cValues = [];
-  let cColors = [];
+  const chosenIds = new Set(chosenEvals.map((e) => e.id));
+  const chosenMemberRows = memberRows.filter((r) => chosenIds.has(r.ev.id));
+
+  // 0. Progresión temporal: Producto final vs Trabajo cooperativo (sin mezclar firmas)
+  const progCanvas = $('chart-progression');
+  const progEmpty = $('empty-progression');
+  destroyChart('progression');
+  if (progCanvas) {
+    const dateKeys = Array.from(new Set(chosenEvals.map((ev) => toDateKey(ev.date)).filter(Boolean))).sort();
+    if (dateKeys.length < 2) {
+      setChartEmptyState(progCanvas, progEmpty, {
+        title: 'Se necesitan al menos 2 evaluaciones para trazar la tendencia',
+        text: 'Registra evaluaciones compatibles (mismo rubricSnapshot) en al menos dos fechas distintas.'
+      });
+    } else {
+      setChartEmptyState(progCanvas, progEmpty, null);
+      const labels = dateKeys.map((dk) => formatShortDate(dk));
+      const pSeries = dateKeys.map((dk) => meanOrNull(chosenMemberRows.filter((r) => toDateKey(r.ev.date) === dk).map((r) => r.res.productGrade), 2));
+      const wSeries = dateKeys.map((dk) => meanOrNull(chosenMemberRows.filter((r) => toDateKey(r.ev.date) === dk).map((r) => r.res.teamworkGrade), 2));
+      const datasets = [
+        createLineDataset({ label: 'Producto final', data: pSeries, color: theme.prod, order: CHART_LAYERS.LINE_PRIMARY }),
+        createLineDataset({ label: 'Trabajo cooperativo', data: wSeries, color: theme.coop, order: CHART_LAYERS.LINE_PRIMARY })
+      ];
+      if (ui.filters.student !== 'all' || ui.filters.team !== 'all') {
+        const allCompatEvals = chosenEvals;
+        const groupFinal = dateKeys.map((dk) => {
+          const vals = [];
+          allCompatEvals.filter((e) => toDateKey(e.date) === dk).forEach((ev) => {
+            (ev.membersSnapshot || []).forEach((m) => {
+              const res = computeMemberResult(m, ev);
+              if (isValidScore(res.finalGrade)) vals.push(res.finalGrade);
+            });
+          });
+          return meanOrNull(vals, 2);
+        });
+        datasets.push(createRefLineDataset({ label: 'Media final del grupo', data: groupFinal, color: theme.ref, order: CHART_LAYERS.LINE_REFERENCE }));
+      }
+      ui.charts.progression = new window.Chart(progCanvas.getContext('2d'), {
+        type: 'line',
+        data: { labels, datasets },
+        plugins: [sdReferencePlugin],
+        options: baseChartOptions(theme, {
+          scales: {
+            y: { min: 0, max: 10, ticks: { color: theme.tick }, grid: { color: theme.grid } },
+            x: { ticks: { color: theme.tick }, grid: { display: false } }
+          },
+          plugins: {
+            sdReference: { lines: [{ axis: 'y', value: 5, color: theme.threshold, label: 'SU (5,0)' }] },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => isValidScore(ctx.parsed.y) ? `${ctx.dataset.label}: ${formatDecimal(ctx.parsed.y, 2)} / 10` : `${ctx.dataset.label}: Sin dato`
+              }
+            }
+          }
+        })
+      });
+    }
+  }
+
+  // 1. Por equipo (agrupado por projectId::teamId, nunca solo por nombre)
+  const teamAgg = new Map();
+  evals.forEach((ev) => {
+    const snap = ev.rubricSnapshot;
+    const p = computeRubricScore(ev.teamProductScores, snap.product);
+    const w = computeRubricScore(ev.teamTeamworkScores, snap.teamwork);
+    const f = (isValidScore(p) && isValidScore(w))
+      ? round2((p * snap.productWeight + w * snap.teamworkWeight) / Math.max(1, snap.productWeight + snap.teamworkWeight))
+      : null;
+    const key = `${ev.projectId || 'p'}::${ev.teamId || ev.teamName}`;
+    const cur = teamAgg.get(key) || { label: ev.teamName, p: [], w: [], f: [] };
+    if (isValidScore(p)) cur.p.push(p);
+    if (isValidScore(w)) cur.w.push(w);
+    if (isValidScore(f)) cur.f.push(f);
+    teamAgg.set(key, cur);
+  });
+  const tEntries = Array.from(teamAgg.values());
+  const teamsCanvas = $('chart-teams');
+  const teamsEmpty = $('empty-teams');
+  destroyChart('teams');
+  if (!tEntries.length) {
+    setChartEmptyState(teamsCanvas, teamsEmpty, 'No hay evaluaciones de equipos con los filtros actuales.');
+  } else {
+    setChartEmptyState(teamsCanvas, teamsEmpty, null);
+    ui.charts.teams = new window.Chart(teamsCanvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: tEntries.map((t) => t.label),
+        datasets: [
+          createBarDataset({ label: 'Producto final', data: tEntries.map((t) => meanOrNull(t.p, 2)), backgroundColor: theme.prod, maxBarThickness: 28, order: CHART_LAYERS.BAR_PRIMARY }),
+          createBarDataset({ label: 'Trabajo cooperativo', data: tEntries.map((t) => meanOrNull(t.w, 2)), backgroundColor: theme.coop, maxBarThickness: 28, order: CHART_LAYERS.BAR_SECONDARY }),
+          createLineDataset({ label: 'Nota final', data: tEntries.map((t) => meanOrNull(t.f, 2)), color: theme.text, pointRadius: 4.5, order: CHART_LAYERS.LINE_PRIMARY })
+        ]
+      },
+      plugins: [sdReferencePlugin],
+      options: baseChartOptions(theme, {
+        scales: {
+          y: { min: 0, max: 10, ticks: { color: theme.tick }, grid: { color: theme.grid } },
+          x: { ticks: { color: theme.tick }, grid: { display: false } }
+        },
+        plugins: {
+          sdReference: { lines: [{ axis: 'y', value: 5, color: theme.threshold, label: 'SU' }] },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => isValidScore(ctx.parsed.y) ? `${ctx.dataset.label}: ${formatDecimal(ctx.parsed.y, 2)} / 10` : `${ctx.dataset.label}: Sin dato`
+            }
+          }
+        }
+      })
+    });
+  }
+
+  // 2. Por alumno (código anónimo)
+  const stuAgg = new Map();
+  memberRows.forEach(({ member, res }) => {
+    const cur = stuAgg.get(member.code) || { p: [], w: [], f: [] };
+    if (isValidScore(res.productGrade)) cur.p.push(res.productGrade);
+    if (isValidScore(res.teamworkGrade)) cur.w.push(res.teamworkGrade);
+    if (isValidScore(res.finalGrade)) cur.f.push(res.finalGrade);
+    stuAgg.set(member.code, cur);
+  });
+  const sLabels = Array.from(stuAgg.keys()).sort((a, b) => a.localeCompare(b, 'es'));
+  const stuCanvas = $('chart-students');
+  const stuEmpty = $('empty-students');
+  destroyChart('students');
+  if (!sLabels.length) {
+    setChartEmptyState(stuCanvas, stuEmpty, 'No hay registros por código anónimo con los filtros actuales.');
+  } else {
+    setChartEmptyState(stuCanvas, stuEmpty, null);
+    ui.charts.students = new window.Chart(stuCanvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: sLabels,
+        datasets: [
+          createBarDataset({ label: 'Producto final', data: sLabels.map((k) => meanOrNull(stuAgg.get(k).p, 2)), backgroundColor: theme.prod, maxBarThickness: 26, order: CHART_LAYERS.BAR_PRIMARY }),
+          createBarDataset({ label: 'Trabajo cooperativo', data: sLabels.map((k) => meanOrNull(stuAgg.get(k).w, 2)), backgroundColor: theme.coop, maxBarThickness: 26, order: CHART_LAYERS.BAR_SECONDARY }),
+          createLineDataset({ label: 'Nota final', data: sLabels.map((k) => meanOrNull(stuAgg.get(k).f, 2)), color: theme.text, pointRadius: 4, order: CHART_LAYERS.LINE_PRIMARY })
+        ]
+      },
+      plugins: [sdReferencePlugin],
+      options: baseChartOptions(theme, {
+        scales: {
+          y: { min: 0, max: 10, ticks: { color: theme.tick }, grid: { color: theme.grid } },
+          x: { ticks: { color: theme.tick }, grid: { display: false } }
+        },
+        plugins: {
+          sdReference: { lines: [{ axis: 'y', value: 5, color: theme.threshold }] },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => isValidScore(ctx.parsed.y) ? `${ctx.dataset.label}: ${formatDecimal(ctx.parsed.y, 2)} / 10` : `${ctx.dataset.label}: Sin dato`
+            }
+          }
+        }
+      })
+    });
+  }
+
+  // 3. Desglose por criterios (usa effective*Scores si hay filtro de alumno y null-safe)
+  const useMemberRows = ui.filters.student !== 'all' && chosenMemberRows.length > 0;
+  let cItems = [];
   if (chosenEvals.length) {
     const refSnap = chosenEvals[0].rubricSnapshot;
     const pMax = refSnap.product.levelLabels.length;
     const tMax = refSnap.teamwork.levelLabels.length;
     refSnap.product.criteria.forEach((c) => {
-      const vals = chosenEvals.map((e) => e.teamProductScores[c.id]).filter((v) => v >= 1).map((v) => (v / pMax) * 10);
-      cLabels.push(`[P] ${c.name}`);
-      cValues.push(vals.length ? avgArr(vals) : 0);
-      cColors.push('rgba(2,132,199,0.85)');
+      const vals = useMemberRows
+        ? chosenMemberRows.map((r) => (r.res.effectiveProductScores && r.res.effectiveProductScores[c.id]) || null).filter((v) => v >= 1).map((v) => (v / pMax) * 10)
+        : chosenEvals.map((e) => e.teamProductScores[c.id]).filter((v) => v >= 1).map((v) => (v / pMax) * 10);
+      cItems.push({ label: `[P] ${c.name}`, media: meanOrNull(vals, 2), count: vals.length, color: theme.prod });
     });
     refSnap.teamwork.criteria.forEach((c) => {
-      const vals = chosenEvals.map((e) => e.teamTeamworkScores[c.id]).filter((v) => v >= 1).map((v) => (v / tMax) * 10);
-      cLabels.push(`[E] ${c.name}`);
-      cValues.push(vals.length ? avgArr(vals) : 0);
-      cColors.push('rgba(16,185,129,0.85)');
+      const vals = useMemberRows
+        ? chosenMemberRows.map((r) => (r.res.effectiveTeamworkScores && r.res.effectiveTeamworkScores[c.id]) || null).filter((v) => v >= 1).map((v) => (v / tMax) * 10)
+        : chosenEvals.map((e) => e.teamTeamworkScores[c.id]).filter((v) => v >= 1).map((v) => (v / tMax) * 10);
+      cItems.push({ label: `[E] ${c.name}`, media: meanOrNull(vals, 2), count: vals.length, color: theme.coop });
+    });
+  }
+  const critCanvas = $('chart-criteria');
+  const critEmpty = $('empty-criteria');
+  destroyChart('criteria');
+  if (!cItems.length || !cItems.some((i) => isValidScore(i.media))) {
+    setChartEmptyState(critCanvas, critEmpty, 'Sin puntuaciones por criterio para la rúbrica seleccionada.');
+  } else {
+    setChartEmptyState(critCanvas, critEmpty, null);
+    ui.charts.criteria = new window.Chart(critCanvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: cItems.map((i) => i.label.length > 26 ? `${i.label.slice(0, 25)}…` : i.label),
+        datasets: [createBarDataset({
+          label: 'Media /10',
+          data: cItems.map((i) => i.media),
+          backgroundColor: cItems.map((i) => i.color),
+          maxBarThickness: 22,
+          order: CHART_LAYERS.BAR_PRIMARY
+        })]
+      },
+      plugins: [sdReferencePlugin],
+      options: baseChartOptions(theme, {
+        indexAxis: 'y',
+        scales: {
+          x: { min: 0, max: 10, ticks: { color: theme.tick }, grid: { color: theme.grid } },
+          y: { ticks: { color: theme.text, font: { size: 10.5 } }, grid: { display: false } }
+        },
+        plugins: {
+          legend: { display: false },
+          sdReference: { lines: [{ axis: 'x', value: 5, color: theme.threshold, label: 'SU' }] },
+          tooltip: {
+            callbacks: {
+              title: (items) => cItems[items[0].dataIndex].label,
+              label: (ctx) => {
+                const it = cItems[ctx.dataIndex];
+                return isValidScore(it.media) ? `${formatDecimal(it.media, 2)} / 10 (n=${it.count})` : 'Sin dato';
+              }
+            }
+          }
+        }
+      })
     });
   }
 
-  destroyChart('criteria');
-  ui.charts.criteria = new window.Chart($('chart-criteria').getContext('2d'), {
-    type: 'bar',
-    data: {
-      labels: cLabels.length ? cLabels : ['Sin datos'],
-      datasets: [{ label: 'Media /10', data: cValues.length ? cValues : [0], backgroundColor: cColors.length ? cColors : ['rgba(148,163,184,0.5)'], borderRadius: 6 }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      scales: {
-        y: { min: 0, max: 10, ticks: { color: textColor }, grid: { color: gridColor } },
-        x: { ticks: { color: textColor, maxRotation: 25, minRotation: 0 }, grid: { display: false } }
-      },
-      plugins: { legend: { display: false } }
-    }
+  // 4. Reparto por rol cooperativo
+  const roleNames = new Map();
+  state.projects.forEach((p) => (p.rolesCatalog || []).forEach((r) => roleNames.set(r.id, r.name)));
+  const roleAgg = new Map();
+  memberRows.forEach(({ member, res }) => {
+    const rId = member.roleId || 'sin_rol';
+    const rName = roleNames.get(rId) || (rId === 'sin_rol' ? 'Sin rol asignado' : rId);
+    const cur = roleAgg.get(rId) || { name: rName, p: [], w: [], f: [], count: 0 };
+    if (isValidScore(res.productGrade)) cur.p.push(res.productGrade);
+    if (isValidScore(res.teamworkGrade)) cur.w.push(res.teamworkGrade);
+    if (isValidScore(res.finalGrade)) cur.f.push(res.finalGrade);
+    cur.count += 1;
+    roleAgg.set(rId, cur);
   });
+  const roleEntries = Array.from(roleAgg.values());
+  const roleCanvas = $('chart-roles');
+  const roleEmpty = $('empty-roles');
+  destroyChart('roles');
+  if (roleCanvas) {
+    if (!roleEntries.length) {
+      setChartEmptyState(roleCanvas, roleEmpty, 'No hay roles cooperativos evaluados con los filtros actuales.');
+    } else {
+      setChartEmptyState(roleCanvas, roleEmpty, null);
+      ui.charts.roles = new window.Chart(roleCanvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: roleEntries.map((r) => r.name),
+          datasets: [
+            createBarDataset({ label: 'Producto', data: roleEntries.map((r) => meanOrNull(r.p, 2)), backgroundColor: theme.prod, maxBarThickness: 26, order: CHART_LAYERS.BAR_PRIMARY }),
+            createBarDataset({ label: 'Cooperativo', data: roleEntries.map((r) => meanOrNull(r.w, 2)), backgroundColor: theme.coop, maxBarThickness: 26, order: CHART_LAYERS.BAR_SECONDARY }),
+            createLineDataset({ label: 'Nota final', data: roleEntries.map((r) => meanOrNull(r.f, 2)), color: theme.text, pointRadius: 4, order: CHART_LAYERS.LINE_PRIMARY })
+          ]
+        },
+        plugins: [sdReferencePlugin],
+        options: baseChartOptions(theme, {
+          scales: {
+            y: { min: 0, max: 10, ticks: { color: theme.tick }, grid: { color: theme.grid } },
+            x: { ticks: { color: theme.tick, font: { size: 10.5 } }, grid: { display: false } }
+          },
+          plugins: {
+            sdReference: { lines: [{ axis: 'y', value: 5, color: theme.threshold }] },
+            tooltip: {
+              callbacks: {
+                title: (items) => `${roleEntries[items[0].dataIndex].name} (n=${roleEntries[items[0].dataIndex].count})`,
+                label: (ctx) => isValidScore(ctx.parsed.y) ? `${ctx.dataset.label}: ${formatDecimal(ctx.parsed.y, 2)} / 10` : `${ctx.dataset.label}: Sin dato`
+              }
+            }
+          }
+        })
+      });
+    }
+  }
 }
 
 function exportCsv() {

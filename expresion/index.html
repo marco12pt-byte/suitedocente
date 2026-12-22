@@ -30,6 +30,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 
   <link rel="stylesheet" href="../shared/rubric-matrix.css" />
+  <link rel="stylesheet" href="../shared/charts-theme.css" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body class="bg-[#F6F8FB] dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 font-sans antialiased transition-colors duration-200">
@@ -338,68 +339,104 @@
         <!-- ============================================================== -->
         <!-- VISTA 3: ANALÍTICA DE AULA                                     -->
         <!-- ============================================================== -->
-        <section id="view-analytics" class="hidden space-y-6">
+        <section id="view-analytics" class="hidden space-y-5">
           <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="font-bold text-sm sm:text-base">Analítica del Grupo-Clase</h2>
-              <p class="text-xs text-slate-500 dark:text-zinc-400">En <b>Todas</b>, cada criterio se calcula únicamente con evaluaciones que lo contienen (etiquetados <code>[Oral]</code> / <code>[Escrita]</code>).</p>
+              <h2 class="font-bold text-sm sm:text-base">Analítica del Grupo-Clase · Oral vs Escrita</h2>
+              <p class="text-xs text-slate-500 dark:text-zinc-400">Las destrezas <b>Oral</b> y <b>Escrita</b> se analizan siempre por separado para no mezclar rúbricas ni escalas incompatibles.</p>
             </div>
             <div class="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800">
-              <button type="button" data-analytics-filter="all" class="analytics-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Todas</button>
-              <button type="button" data-analytics-filter="oral" class="analytics-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Oral</button>
-              <button type="button" data-analytics-filter="escrita" class="analytics-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Escrita</button>
+              <button type="button" data-analytics-filter="escrita" class="analytics-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Expresión Escrita</button>
+              <button type="button" data-analytics-filter="oral" class="analytics-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Expresión Oral</button>
             </div>
           </div>
 
           <div id="analytics-empty" class="hidden rounded-2xl border border-dashed p-12 text-center space-y-3 bg-white dark:bg-zinc-900 border-slate-300 dark:border-zinc-800">
             <h3 id="analytics-empty-title" class="font-bold text-base">Todavía no hay datos analíticos</h3>
             <p class="text-sm max-w-md mx-auto text-slate-500 dark:text-zinc-400">
-              Cuando guardes evaluaciones en esta modalidad y curso, aquí verás la media del grupo, la distribución oficial Art. 22.2 y el rendimiento por criterio.
+              Cuando guardes evaluaciones en esta modalidad y curso, aquí verás la media del grupo, la progresión temporal, la distribución oficial Art. 22.2 y el rendimiento por criterio.
             </p>
           </div>
 
-          <div id="analytics-content" class="space-y-6">
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-                <div class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Media del Aula</div>
-                <div id="kpi-class-avg" class="text-3xl font-extrabold mt-1 text-teal-600 dark:text-teal-400 tabular-nums">0.00</div>
-                <div id="kpi-class-avg-label" class="text-xs mt-1 text-slate-400 dark:text-zinc-500">—</div>
+          <div id="analytics-content" class="space-y-5">
+            <!-- Filtros analíticos -->
+            <div class="sd-analytics-filters no-print">
+              <div class="sd-filter-field">
+                <label for="analytics-student-filter">Código de alumno</label>
+                <select id="analytics-student-filter"></select>
+              </div>
+              <div class="sd-filter-field">
+                <label for="analytics-range-filter">Rango temporal</label>
+                <select id="analytics-range-filter">
+                  <option value="all">Todo el histórico</option>
+                  <option value="30d">Últimos 30 días</option>
+                  <option value="90d">Últimos 90 días</option>
+                  <option value="180d">Últimos 180 días</option>
+                </select>
+              </div>
+              <div class="sd-filter-field">
+                <label for="analytics-rubric-filter">Rúbrica / escala</label>
+                <select id="analytics-rubric-filter"></select>
+              </div>
+              <div id="analytics-rubric-note" class="flex-1 min-w-[200px]"></div>
+            </div>
+
+            <!-- Banda KPI compacta -->
+            <div id="analytics-kpi-strip" class="sd-kpi-strip"></div>
+
+            <!-- Progresión temporal global y por criterios -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div class="lg:col-span-7 sd-chart-card">
+                <h3 class="sd-chart-title">Progresión temporal · Nota global (0–10)</h3>
+                <p id="analytics-prog-desc" class="sd-chart-desc">Evolución cronológica en la modalidad seleccionada.</p>
+                <div class="sd-chart-box-lg">
+                  <canvas id="chart-class-progression"></canvas>
+                  <div id="empty-class-progression" class="sd-chart-empty"></div>
+                </div>
               </div>
 
-              <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-                <div class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Tasa de Aprobado</div>
-                <div id="kpi-class-pass" class="text-3xl font-extrabold mt-1 text-emerald-600 dark:text-emerald-400 tabular-nums">0%</div>
-                <div id="kpi-class-count" class="text-xs mt-1 text-slate-400 dark:text-zinc-500">0 evaluaciones</div>
-              </div>
-
-              <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-                <div class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Punto Fuerte del Aula</div>
-                <div id="kpi-class-strong" class="text-base font-bold mt-1.5 truncate text-emerald-600 dark:text-emerald-400">—</div>
-                <div id="kpi-class-strong-avg" class="text-xs mt-1 text-slate-400 dark:text-zinc-500">—</div>
-              </div>
-
-              <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-                <div class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Criterio a Reforzar</div>
-                <div id="kpi-class-weak" class="text-base font-bold mt-1.5 truncate text-rose-600 dark:text-rose-400">—</div>
-                <div id="kpi-class-weak-avg" class="text-xs mt-1 text-slate-400 dark:text-zinc-500">—</div>
+              <div class="lg:col-span-5 sd-chart-card">
+                <h3 class="sd-chart-title">Evolución por criterio / destreza</h3>
+                <p class="sd-chart-desc">Progreso de cada destreza sin mezclar Oral y Escrita.</p>
+                <div class="sd-chart-box-lg">
+                  <canvas id="chart-criteria-progression"></canvas>
+                  <div id="empty-criteria-progression" class="sd-chart-empty"></div>
+                </div>
               </div>
             </div>
 
+            <!-- Comparativas IN-SB y criterios -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              <div class="lg:col-span-5 rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-                <h3 class="font-bold text-sm mb-0.5">Calificaciones Decreto 61/2022</h3>
-                <p class="text-xs mb-4 text-slate-500 dark:text-zinc-400">Distribución oficial (Art. 22.2: IN–SB)</p>
-                <div class="chart-box">
+              <div class="lg:col-span-5 sd-chart-card">
+                <h3 class="sd-chart-title">Calificaciones Decreto 61/2022</h3>
+                <p class="sd-chart-desc">Distribución oficial (Art. 22.2: IN–SB)</p>
+                <div class="sd-chart-box">
                   <canvas id="chart-class-dist"></canvas>
+                  <div id="empty-class-dist" class="sd-chart-empty"></div>
                 </div>
               </div>
 
-              <div class="lg:col-span-7 rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-                <h3 class="font-bold text-sm mb-0.5">Rendimiento Medio por Criterio</h3>
-                <p class="text-xs mb-4 text-slate-500 dark:text-zinc-400">Ordenado de menor a mayor (línea de referencia en 5)</p>
-                <div class="chart-box">
+              <div class="lg:col-span-7 sd-chart-card">
+                <h3 class="sd-chart-title">Rendimiento medio por criterio</h3>
+                <p class="sd-chart-desc">Ordenado de menor a mayor (umbral SU en 5,0)</p>
+                <div class="sd-chart-box">
                   <canvas id="chart-class-criteria"></canvas>
+                  <div id="empty-class-criteria" class="sd-chart-empty"></div>
                 </div>
+              </div>
+            </div>
+
+            <!-- Fuerte / Refuerzo -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="sd-kpi-card">
+                <div class="sd-kpi-label">Punto fuerte del aula</div>
+                <div id="kpi-class-strong" class="text-sm font-bold text-emerald-600 dark:text-emerald-400 truncate">—</div>
+                <div id="kpi-class-strong-avg" class="sd-kpi-sub">—</div>
+              </div>
+              <div class="sd-kpi-card">
+                <div class="sd-kpi-label">Criterio a reforzar</div>
+                <div id="kpi-class-weak" class="text-sm font-bold text-rose-600 dark:text-rose-400 truncate">—</div>
+                <div id="kpi-class-weak-avg" class="sd-kpi-sub">—</div>
               </div>
             </div>
           </div>
@@ -646,9 +683,8 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <div class="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200/70 dark:border-zinc-800">
-            <button type="button" data-evo-filter="all" class="evo-filter-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all">Todas</button>
-            <button type="button" data-evo-filter="oral" class="evo-filter-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all">Oral</button>
             <button type="button" data-evo-filter="escrita" class="evo-filter-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all">Escrita</button>
+            <button type="button" data-evo-filter="oral" class="evo-filter-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all">Oral</button>
           </div>
           <button id="btn-evo-word" type="button" class="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-teal-600 hover:bg-teal-700 text-white">
             Informe Word
@@ -682,26 +718,29 @@
               <div class="text-[11px] mt-1 text-slate-500 dark:text-zinc-400">Sobre 10 puntos</div>
             </div>
             <div class="p-3.5 rounded-xl border bg-slate-50/80 dark:bg-zinc-950/60 border-slate-200/70 dark:border-zinc-800">
-              <div class="text-[11px] font-bold uppercase text-slate-500 dark:text-zinc-400">Progreso</div>
+              <div class="text-[11px] font-bold uppercase text-slate-500 dark:text-zinc-400">Tendencia</div>
               <div id="evo-kpi-diff" class="text-2xl font-black mt-0.5 tabular-nums">—</div>
-              <div class="text-[11px] mt-1 text-slate-500 dark:text-zinc-400">De la 1ª a la última</div>
+              <div id="evo-kpi-diff-sub" class="text-[11px] mt-1 text-slate-500 dark:text-zinc-400">Vs. evaluación anterior</div>
             </div>
           </div>
 
+          <div id="evo-compat-note" class="hidden"></div>
+
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div class="lg:col-span-7 rounded-2xl border p-4 bg-slate-50/80 dark:bg-zinc-950/60 border-slate-200/70 dark:border-zinc-800">
-              <h4 class="text-sm font-bold mb-3">Evolución Cronológica (sobre 10)</h4>
-              <div class="chart-box-sm">
+            <div class="lg:col-span-7 sd-chart-card">
+              <h4 class="sd-chart-title">Evolución cronológica (alumno vs media del grupo)</h4>
+              <div class="sd-chart-box-sm">
                 <canvas id="chart-student-timeline"></canvas>
+                <div id="empty-student-timeline" class="sd-chart-empty"></div>
               </div>
             </div>
-            <div class="lg:col-span-5 rounded-2xl border p-4 bg-slate-50/80 dark:bg-zinc-950/60 border-slate-200/70 dark:border-zinc-800">
-              <h4 class="text-sm font-bold mb-1">Perfil Medio por Criterios</h4>
-              <p id="evo-radar-hint" class="text-[11px] mb-2 text-slate-500 dark:text-zinc-400">Solo evaluaciones con cada criterio</p>
-              <div id="evo-radar-wrap" class="chart-box-sm">
+            <div class="lg:col-span-5 sd-chart-card">
+              <h4 class="sd-chart-title">Perfil medio por criterios vs grupo</h4>
+              <p id="evo-radar-hint" class="sd-chart-desc">Solo evaluaciones de la modalidad seleccionada</p>
+              <div id="evo-radar-wrap" class="sd-chart-box-sm">
                 <canvas id="chart-student-radar"></canvas>
               </div>
-              <div id="evo-radar-fallback" class="hidden h-60 items-center justify-center text-xs text-center px-4 text-slate-500 dark:text-zinc-400">
+              <div id="evo-radar-fallback" class="hidden sd-chart-empty">
                 Se necesitan al menos 3 criterios evaluados para mostrar el gráfico radar.
               </div>
             </div>

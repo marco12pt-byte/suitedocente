@@ -250,9 +250,27 @@ table.rubric-table.levels-5 { min-width: 980px; }
 }
 .obs-bar textarea:focus { outline: none; border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14); }
 
-/* Charts Grid */
+/* Charts Grid & Progression */
+.sd-kpi-strip { margin-bottom: 0; }
+.progression-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.progression-card h3 { margin: 0; font-size: 0.94rem; color: var(--primary); }
+.progression-card p { margin: 2px 0 0; font-size: 0.74rem; color: var(--muted); }
+.prog-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.prog-filters { padding: 8px 10px; }
+.prog-compat-slot { flex: 1 1 220px; display: flex; align-items: center; min-height: 2.15rem; }
+.revision-form-grid { display: grid; grid-template-columns: 2fr 1.2fr 0.8fr; gap: 8px; }
+.revisions-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.revision-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: #f8fafc; font-size: 0.8rem;
+}
+.revision-item-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.revision-item-meta strong { color: var(--text); }
+.revision-item-meta span { color: var(--muted); font-size: 0.73rem; }
+@media (max-width: 680px) { .revision-form-grid { grid-template-columns: 1fr; } }
+
 .charts-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.chart-card { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.chart-card { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; break-inside: avoid; page-break-inside: avoid; }
 .chart-card h3 { margin: 0; font-size: 0.88rem; color: var(--primary); }
 .chart-card p { margin: 0; font-size: 0.74rem; color: var(--muted); }
 .chart-box { position: relative; height: 245px; width: 100%; }
@@ -418,7 +436,7 @@ table.results-table { width: 100%; border-collapse: collapse; font-size: 0.8rem;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  .topbar, .tabs-bar, .student-strip, .export-strip, .charts-grid, .results-card, .modal-backdrop, .toast-container, .no-print, .adapt-toggle, .card-header, .level-check, .obs-bar textarea {
+  .topbar, .tabs-bar, .student-strip, .export-strip, .sd-kpi-strip, .progression-card, .charts-grid, .results-card, .modal-backdrop, .toast-container, .no-print, .adapt-toggle, .card-header, .level-check, .obs-bar textarea {
     display: none !important;
   }
   .container { display: block; width: 100%; max-width: 100%; padding: 0; margin: 0; box-sizing: border-box; }

@@ -30,6 +30,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 
   <link rel="stylesheet" href="../shared/rubric-matrix.css" />
+  <link rel="stylesheet" href="../shared/charts-theme.css" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body class="bg-[#F6F8FB] dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 font-sans antialiased transition-colors duration-200">
@@ -800,33 +801,50 @@
           </div>
 
           <!-- KPIs específicos -->
-          <div id="hist-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+          <div id="hist-kpis" class="sd-kpi-strip"></div>
 
-          <!-- Gráficas Chart.js independientes -->
+          <!-- Gráficas Chart.js independientes (nunca mezclan Fluidez y Comprensión) -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div id="card-chart-fluidez" class="rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-              <div class="mb-3">
-                <h3 class="font-bold text-sm">Evolución de Fluidez (PPM y % Precisión)</h3>
-                <p class="text-xs text-slate-500 dark:text-zinc-400">PPM netas, PPM brutas y % precisión en lectura en voz alta.</p>
+            <div id="card-chart-fluidez" class="sd-chart-card">
+              <div class="sd-chart-head">
+                <div>
+                  <h3 class="sd-chart-title">Evolución de Fluidez (PPM netas y % Precisión)</h3>
+                  <p id="fluidez-chart-desc" class="sd-chart-desc">Doble eje ordenado con franja orientativa de PPM del curso.</p>
+                </div>
+                <span id="fluidez-range-note" class="text-[10px] font-semibold text-right text-slate-500 dark:text-zinc-400"></span>
               </div>
-              <div class="chart-box">
+              <div class="sd-chart-box-lg">
                 <canvas id="chart-fluidez"></canvas>
+                <div id="chart-fluidez-empty" class="sd-chart-empty"></div>
               </div>
-              <div id="chart-fluidez-empty" class="hidden h-48 items-center justify-center text-xs text-slate-500 dark:text-zinc-400 text-center">Sin registros de Fluidez con los filtros actuales.</div>
             </div>
 
-            <div id="card-chart-comp" class="rounded-2xl border p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-              <div class="mb-3 flex items-start justify-between gap-2">
+            <div id="card-chart-comp" class="sd-chart-card">
+              <div class="sd-chart-head">
                 <div>
-                  <h3 class="font-bold text-sm">Perfil Medio de Comprensión Lectora</h3>
-                  <p class="text-xs text-slate-500 dark:text-zinc-400">Media sobre 10 por nivel (Literal, Inferencial y Crítica).</p>
+                  <h3 class="sd-chart-title">Perfil de Comprensión Lectora</h3>
+                  <p class="sd-chart-desc">Media sobre 10 por nivel (Literal, Inferencial y Crítica). Sin mezclar con fluidez.</p>
                 </div>
                 <span id="comp-modality-summary" class="text-[10px] font-semibold text-right text-slate-500 dark:text-zinc-400"></span>
               </div>
-              <div class="chart-box">
+              <div class="sd-chart-box-lg">
                 <canvas id="chart-comprension"></canvas>
+                <div id="chart-comp-empty" class="sd-chart-empty"></div>
               </div>
-              <div id="chart-comp-empty" class="hidden h-48 items-center justify-center text-xs text-slate-500 dark:text-zinc-400 text-center">Sin registros de Comprensión con los filtros actuales.</div>
+            </div>
+          </div>
+
+          <!-- Progresión temporal de Comprensión -->
+          <div id="card-chart-comp-trend" class="sd-chart-card">
+            <div class="sd-chart-head">
+              <div>
+                <h3 class="sd-chart-title">Progresión temporal de Comprensión (Literal · Inferencial · Crítica)</h3>
+                <p class="sd-chart-desc">Evolución cronológica por dimensión (0–10) sin convertir «sin dato» en 0.</p>
+              </div>
+            </div>
+            <div class="sd-chart-box">
+              <canvas id="chart-comprension-trend"></canvas>
+              <div id="chart-comp-trend-empty" class="sd-chart-empty"></div>
             </div>
           </div>
 

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'cuadernos-';
-const CACHE_NAME = 'cuadernos-v14';
+const CACHE_NAME = 'cuadernos-v15';
 
 const ASSETS = [
   './',
@@ -14,6 +14,8 @@ const ASSETS = [
   '../shared/core-bridge.js',
   '../shared/app-switcher.js',
   '../shared/app-switcher.css',
+  '../shared/charts-theme.js',
+  '../shared/charts-theme.css',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png',

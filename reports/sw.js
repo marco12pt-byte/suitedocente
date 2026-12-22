@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'reports-';
-const CACHE_NAME = 'reports-v5';
+const CACHE_NAME = 'reports-v6';
 
 const ASSETS = [
   './',
@@ -17,7 +17,9 @@ const ASSETS = [
   '../shared/core-bridge.js',
   '../shared/cross-reader.js',
   '../shared/app-switcher.js',
-  '../shared/app-switcher.css'
+  '../shared/app-switcher.css',
+  '../shared/charts-theme.js',
+  '../shared/charts-theme.css'
 ];
 
 self.addEventListener('install', (event) => {

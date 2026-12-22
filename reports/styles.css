@@ -124,4 +124,12 @@ body.sd-has-switcher > header {
   .no-print {
     display: none !important;
   }
+  .sd-chart-card,
+  .sd-kpi-card {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border-color: #000000 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
 }

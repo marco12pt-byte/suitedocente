@@ -1,6 +1,19 @@
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
 import {
+  CHART_LAYERS,
+  baseChartOptions,
+  computeTrend,
+  createBarDataset,
+  createLineDataset,
+  createRefLineDataset,
+  formatDecimal,
+  formatShortDate as fmtChartDate,
+  getChartTheme,
+  renderKpiStrip,
+  setChartEmptyState
+} from '../shared/charts-theme.js';
+import {
   fetchCoreDataForApp,
   getActiveGroups,
   getStudentsByGroup,
@@ -447,7 +460,10 @@ const state = {
 };
 
 const ui = {
-  activeView: 'quick', // quick | history | summary | settings
+  activeView: 'quick', // quick | history | summary | analytics | settings
+  analyticsGroupId: DEFAULT_GROUP_ID,
+  analyticsTerm: 'all',
+  analyticsStudent: 'all',
   quickTerm: 'T1',
   quickSelectedStudents: new Set(),
   quickSelectedTags: new Set(),
@@ -1136,7 +1152,7 @@ function setSyncStatus(mode, label) {
 }
 
 function switchView(view) {
-  const allowed = ['quick', 'history', 'summary', 'settings'];
+  const allowed = ['quick', 'history', 'summary', 'analytics', 'settings'];
   ui.activeView = allowed.includes(view) ? view : 'quick';
 
   allowed.forEach((v) => {
@@ -1149,6 +1165,7 @@ function switchView(view) {
 
   if (ui.activeView === 'history') renderHistoryView();
   if (ui.activeView === 'summary') renderSummaryView();
+  if (ui.activeView === 'analytics') renderAnalyticsView();
   if (ui.activeView === 'settings') renderSettingsView();
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -2603,6 +2620,7 @@ function bindEvents() {
     state.config.darkMode = !state.config.darkMode;
     applyTheme();
     saveState({ touchUpdatedAt: false, syncCloud: true });
+    if (ui.activeView === 'analytics') renderDiarioCharts();
   });
 
   // Botones de cabecera: nube e IA
@@ -3255,6 +3273,439 @@ function bindEvents() {
     renderCloudModal();
     showToast('Se usará la configuración integrada de SuiteDocente.', 'info');
   });
+
+  // Filtros analíticos (Chart.js)
+  if ($('analytics-group-select')) {
+    $('analytics-group-select').addEventListener('change', (e) => {
+      ui.analyticsGroupId = e.target.value;
+      ui.analyticsStudent = 'all';
+      renderAnalyticsView();
+    });
+  }
+  if ($('analytics-term-select')) {
+    $('analytics-term-select').addEventListener('change', (e) => {
+      ui.analyticsTerm = e.target.value;
+      renderAnalyticsView();
+    });
+  }
+  if ($('analytics-student-select')) {
+    $('analytics-student-select').addEventListener('change', (e) => {
+      ui.analyticsStudent = e.target.value;
+      renderAnalyticsView();
+    });
+  }
+  if ($('analytics-blind-days')) {
+    $('analytics-blind-days').addEventListener('change', (e) => {
+      const days = Number(e.target.value) === 21 ? 21 : 14;
+      state.config.blindSpotDays = days;
+      saveState({ touchUpdatedAt: false, syncCloud: true });
+      renderAnalyticsView();
+    });
+  }
+}
+
+// ============================================================================
+// VISTA ANALÍTICA Y COBERTURA (Chart.js)
+// ============================================================================
+const diarioCharts = {
+  weekly: null,
+  categories: null,
+  polarity: null,
+  coverage: null
+};
+
+function destroyDiarioChart(key) {
+  if (diarioCharts[key]) {
+    diarioCharts[key].destroy();
+    diarioCharts[key] = null;
+  }
+}
+
+function getIsoWeekStart(dateInput) {
+  const d = new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return null;
+  d.setHours(0, 0, 0, 0);
+  const day = d.getDay(); // 0=dom, 1=lun
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  return d;
+}
+
+function getDiarioCategoryColor(colorKey, fallbackIdx = 0) {
+  const styles = window.getComputedStyle(document.documentElement);
+  const varName = `--cat-${colorKey || 'slate'}-dot`;
+  const val = styles.getPropertyValue(varName).trim();
+  if (val) return val;
+  const theme = getChartTheme();
+  return theme.categoryPalette[fallbackIdx % theme.categoryPalette.length];
+}
+
+function getDiarioAnalyticsContext() {
+  if (!state.groups.some((g) => g.id === ui.analyticsGroupId)) {
+    ui.analyticsGroupId = state.activeGroupId || (state.groups[0] && state.groups[0].id) || DEFAULT_GROUP_ID;
+  }
+  const group = getGroupById(ui.analyticsGroupId) || state.groups[0];
+  const term = ['T1', 'T2', 'T3'].includes(ui.analyticsTerm) ? ui.analyticsTerm : 'all';
+  const blindDays = Number(state.config.blindSpotDays) === 21 ? 21 : 14;
+  const students = group ? group.students.slice() : [];
+  if (ui.analyticsStudent !== 'all' && !students.includes(ui.analyticsStudent)) {
+    ui.analyticsStudent = 'all';
+  }
+  const studentFilter = ui.analyticsStudent;
+
+  const groupEntries = state.entries.filter((e) => {
+    if (!group || e.groupId !== group.id) return false;
+    if (term !== 'all' && e.term !== term) return false;
+    return true;
+  });
+  const focusEntries = studentFilter === 'all'
+    ? groupEntries
+    : groupEntries.filter((e) => e.studentCode === studentFilter);
+
+  const covRows = group ? getStudentCoverage(group.id, term) : [];
+  const blindRows = covRows.filter((r) => r.count === 0 || (typeof r.daysAgo === 'number' && r.daysAgo >= blindDays));
+
+  // Mapa tagId -> { label, catId, catName, color }
+  const tagMap = new Map();
+  state.catalog.forEach((cat) => {
+    (cat.tags || []).forEach((t) => {
+      tagMap.set(t.id, { label: t.label, catId: cat.id, catName: cat.name, color: cat.color });
+    });
+  });
+
+  return { group, term, blindDays, students, studentFilter, groupEntries, focusEntries, covRows, blindRows, tagMap };
+}
+
+function renderAnalyticsView() {
+  const ctx = getDiarioAnalyticsContext();
+  const gSel = $('analytics-group-select');
+  const tSel = $('analytics-term-select');
+  const sSel = $('analytics-student-select');
+  const bSel = $('analytics-blind-days');
+
+  if (gSel) {
+    gSel.innerHTML = state.groups.map((g) => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)}</option>`).join('');
+    if (ctx.group) gSel.value = ctx.group.id;
+  }
+  if (tSel) tSel.value = ctx.term;
+  if (sSel) {
+    sSel.innerHTML = '<option value="all">Todo el grupo</option>' +
+      ctx.students.map((code) => `<option value="${escapeHtml(code)}">${escapeHtml(code)}</option>`).join('');
+    sSel.value = ctx.studentFilter;
+  }
+  if (bSel) bSel.value = String(ctx.blindDays);
+
+  // Tendencia semanal
+  const weekTotalsMap = new Map();
+  ctx.focusEntries.forEach((e) => {
+    const wk = getIsoWeekStart(e.createdAt);
+    if (!wk) return;
+    const key = wk.toISOString().slice(0, 10);
+    weekTotalsMap.set(key, (weekTotalsMap.get(key) || 0) + 1);
+  });
+  const sortedWeekKeys = Array.from(weekTotalsMap.keys()).sort();
+  const weeklyTrend = computeTrend(sortedWeekKeys.map((k) => weekTotalsMap.get(k)), { unit: 'apuntes', decimals: 0, flatThreshold: 1 });
+
+  const totalCodes = ctx.covRows.length;
+  const coveredCodes = ctx.covRows.filter((r) => r.count > 0).length;
+  const covPct = totalCodes ? Math.round((coveredCodes / totalCodes) * 100) : 0;
+  const avgPerObserved = coveredCodes ? ctx.groupEntries.length / coveredCodes : null;
+  const theme = getChartTheme();
+
+  renderKpiStrip($('diario-kpi-strip'), [
+    {
+      label: ctx.studentFilter === 'all' ? 'Apuntes registrados' : `Apuntes · ${ctx.studentFilter}`,
+      value: String(ctx.focusEntries.length),
+      sub: avgPerObserved !== null ? `Media: ${formatDecimal(avgPerObserved, 1)} por código observado` : 'Sin apuntes aún'
+    },
+    {
+      label: 'Cobertura del grupo',
+      value: `${covPct}%`,
+      sub: `${coveredCodes} de ${totalCodes} códigos con ≥1 apunte`
+    },
+    {
+      label: 'Tendencia semanal',
+      value: weeklyTrend.text,
+      badge: weeklyTrend.status === 'insufficient' ? '≥2 sem.' : null,
+      badgeType: weeklyTrend.status === 'up' ? 'up' : (weeklyTrend.status === 'down' ? 'down' : (weeklyTrend.status === 'flat' ? 'flat' : 'muted')),
+      sub: weeklyTrend.subtext,
+      valueColor: weeklyTrend.status === 'up' ? theme.secondary : (weeklyTrend.status === 'down' ? theme.bandColors.IN : undefined)
+    },
+    {
+      label: `Puntos ciegos (≥${ctx.blindDays}d)`,
+      value: String(ctx.blindRows.length),
+      badge: ctx.blindRows.length > 0 ? 'revisar' : 'ok',
+      badgeType: ctx.blindRows.length > 0 ? 'down' : 'up',
+      sub: ctx.blindRows.length > 0 ? 'Sin apunte o muy antiguo' : 'Todo el grupo cubierto'
+    }
+  ]);
+
+  const wDesc = $('diario-weekly-desc');
+  if (wDesc) {
+    wDesc.textContent = ctx.studentFilter === 'all'
+      ? 'Barras apiladas por categoría y línea total semanal por delante.'
+      : `Frecuencia semanal de ${ctx.studentFilter} frente a la media semanal por alumno del grupo.`;
+  }
+  const cDesc = $('diario-coverage-desc');
+  if (cDesc) {
+    cDesc.textContent = `Ordenado de menor a mayor cobertura. Rojo = sin apuntes · Ámbar = ≥${ctx.blindDays} días sin registro.`;
+  }
+
+  renderDiarioCharts(ctx);
+}
+
+function renderDiarioCharts(ctxInput) {
+  if (typeof window.Chart === 'undefined') return;
+  const ctx = ctxInput || getDiarioAnalyticsContext();
+  const theme = getChartTheme();
+
+  // 1. Frecuencia semanal por categoría + línea de tendencia por delante
+  const wCanvas = $('chart-diario-weekly');
+  const wEmpty = $('empty-diario-weekly');
+  destroyDiarioChart('weekly');
+  if (wCanvas) {
+    const weekSet = new Set();
+    ctx.groupEntries.forEach((e) => {
+      const wk = getIsoWeekStart(e.createdAt);
+      if (wk) weekSet.add(wk.toISOString().slice(0, 10));
+    });
+    const weekKeys = Array.from(weekSet).sort();
+    const activeWeekKeys = ctx.studentFilter === 'all'
+      ? weekKeys
+      : Array.from(new Set(ctx.focusEntries.map((e) => { const wk = getIsoWeekStart(e.createdAt); return wk ? wk.toISOString().slice(0, 10) : ''; }).filter(Boolean))).sort();
+
+    if (activeWeekKeys.length < 2) {
+      setChartEmptyState(wCanvas, wEmpty, {
+        title: 'Se necesitan registros en al menos 2 semanas',
+        text: 'Cuando tengas apuntes en dos o más semanas distintas aquí verás la evolución semanal por categoría.'
+      });
+    } else {
+      setChartEmptyState(wCanvas, wEmpty, null);
+      const useKeys = ctx.studentFilter === 'all' ? weekKeys : weekKeys.filter((k) => k >= activeWeekKeys[0] && k <= activeWeekKeys[activeWeekKeys.length - 1]);
+      const labels = useKeys.map((k) => `Sem. ${fmtChartDate(k)}`);
+      const catCounts = new Map();
+      const catMeta = new Map(state.catalog.map((c, idx) => [c.id, { name: c.name, color: getDiarioCategoryColor(c.color, idx) }]));
+
+      const focusTotals = useKeys.map((wkKey) => {
+        const list = ctx.focusEntries.filter((e) => {
+          const wk = getIsoWeekStart(e.createdAt);
+          return wk && wk.toISOString().slice(0, 10) === wkKey;
+        });
+        list.forEach((e) => {
+          const usedCats = new Set();
+          (e.tagIds || []).forEach((tid) => {
+            const t = ctx.tagMap.get(tid);
+            if (t) usedCats.add(t.catId);
+          });
+          if (!usedCats.size) usedCats.add('__sin_cat__');
+          usedCats.forEach((cid) => {
+            if (!catCounts.has(cid)) catCounts.set(cid, new Map());
+            catCounts.get(cid).set(wkKey, (catCounts.get(cid).get(wkKey) || 0) + 1);
+          });
+        });
+        return list.length;
+      });
+
+      const barDatasets = Array.from(catCounts.entries()).map(([cid, wkMap], idx) => {
+        const meta = catMeta.get(cid) || { name: 'Sin etiqueta', color: theme.neu };
+        return createBarDataset({
+          label: meta.name,
+          data: useKeys.map((k) => wkMap.get(k) || 0),
+          backgroundColor: meta.color,
+          maxBarThickness: 34,
+          order: CHART_LAYERS.BAR_PRIMARY,
+          extra: { stack: 'cats' }
+        });
+      });
+
+      const datasets = [...barDatasets, createLineDataset({
+        label: ctx.studentFilter === 'all' ? 'Total semanal' : `Total ${ctx.studentFilter}`,
+        data: focusTotals,
+        color: theme.text,
+        order: CHART_LAYERS.LINE_PRIMARY
+      })];
+
+      if (ctx.studentFilter !== 'all' && ctx.students.length > 0) {
+        const groupAvgPerStudent = useKeys.map((wkKey) => {
+          const n = ctx.groupEntries.filter((e) => {
+            const wk = getIsoWeekStart(e.createdAt);
+            return wk && wk.toISOString().slice(0, 10) === wkKey;
+          }).length;
+          return Number((n / ctx.students.length).toFixed(2));
+        });
+        datasets.push(createRefLineDataset({
+          label: 'Media grupo / alumno',
+          data: groupAvgPerStudent,
+          color: theme.ref,
+          order: CHART_LAYERS.LINE_REFERENCE
+        }));
+      }
+
+      diarioCharts.weekly = new window.Chart(wCanvas, {
+        type: 'bar',
+        data: { labels, datasets },
+        options: baseChartOptions(theme, {
+          scales: {
+            x: { stacked: true, grid: { display: false }, ticks: { color: theme.tick, font: { size: 10.5 } } },
+            y: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: theme.tick }, grid: { color: theme.grid } }
+          }
+        })
+      });
+    }
+  }
+
+  // 2. Balance de polaridad (doughnut)
+  const pCanvas = $('chart-diario-polarity');
+  const pEmpty = $('empty-diario-polarity');
+  destroyDiarioChart('polarity');
+  if (pCanvas) {
+    if (!ctx.focusEntries.length) {
+      setChartEmptyState(pCanvas, pEmpty, 'No hay apuntes con los filtros actuales para calcular el balance.');
+    } else {
+      setChartEmptyState(pCanvas, pEmpty, null);
+      const counts = { positive: 0, neutral: 0, attention: 0 };
+      ctx.focusEntries.forEach((e) => {
+        if (e.polarity === 'positive') counts.positive++;
+        else if (e.polarity === 'attention') counts.attention++;
+        else counts.neutral++;
+      });
+      diarioCharts.polarity = new window.Chart(pCanvas, {
+        type: 'doughnut',
+        data: {
+          labels: ['Logro / positivo', 'Observación neutra', 'Atención / apoyo'],
+          datasets: [{
+            data: [counts.positive, counts.neutral, counts.attention],
+            backgroundColor: [theme.pos, theme.neu, theme.att],
+            borderWidth: 2,
+            borderColor: theme.surface
+          }]
+        },
+        options: baseChartOptions(theme, {
+          interaction: { mode: 'nearest', intersect: true },
+          cutout: '58%',
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label(tctx) {
+                  const n = Number(tctx.raw) || 0;
+                  const pct = ctx.focusEntries.length ? Math.round((n / ctx.focusEntries.length) * 100) : 0;
+                  return `${tctx.label}: ${n} (${pct}%)`;
+                }
+              }
+            }
+          }
+        })
+      });
+    }
+  }
+
+  // 3. Frecuencia de etiquetas por categoría
+  const cCanvas = $('chart-diario-categories');
+  const cEmpty = $('empty-diario-categories');
+  destroyDiarioChart('categories');
+  if (cCanvas) {
+    const byCat = new Map();
+    ctx.focusEntries.forEach((e) => {
+      (e.tagIds || []).forEach((tid) => {
+        const t = ctx.tagMap.get(tid);
+        if (!t) return;
+        if (!byCat.has(t.catId)) byCat.set(t.catId, { name: t.catName, color: t.color, total: 0, tags: new Map() });
+        const bucket = byCat.get(t.catId);
+        bucket.total++;
+        bucket.tags.set(t.label, (bucket.tags.get(t.label) || 0) + 1);
+      });
+    });
+    const rows = Array.from(byCat.values()).sort((a, b) => b.total - a.total);
+    if (!rows.length) {
+      setChartEmptyState(cCanvas, cEmpty, 'Aún no hay etiquetas registradas en este filtro.');
+    } else {
+      setChartEmptyState(cCanvas, cEmpty, null);
+      diarioCharts.categories = new window.Chart(cCanvas, {
+        type: 'bar',
+        data: {
+          labels: rows.map((r) => r.name),
+          datasets: [createBarDataset({
+            label: 'Etiquetas usadas',
+            data: rows.map((r) => r.total),
+            backgroundColor: rows.map((r, i) => getDiarioCategoryColor(r.color, i)),
+            maxBarThickness: 24,
+            order: CHART_LAYERS.BAR_PRIMARY
+          })]
+        },
+        options: baseChartOptions(theme, {
+          indexAxis: 'y',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                afterLabel(tctx) {
+                  const row = rows[tctx.dataIndex];
+                  const top = Array.from(row.tags.entries()).sort((a, b) => b[1] - a[1]).slice(0, 3);
+                  return top.map(([lbl, cnt]) => `• ${lbl}: ${cnt}`);
+                }
+              }
+            }
+          },
+          scales: {
+            x: { beginAtZero: true, ticks: { precision: 0, color: theme.tick }, grid: { color: theme.grid } },
+            y: { ticks: { color: theme.text, font: { size: 11 } }, grid: { display: false } }
+          }
+        })
+      });
+    }
+  }
+
+  // 4. Cobertura del grupo · puntos ciegos
+  const covCanvas = $('chart-diario-coverage');
+  const covEmpty = $('empty-diario-coverage');
+  const covBox = $('diario-coverage-box');
+  destroyDiarioChart('coverage');
+  if (covCanvas) {
+    const rows = ctx.covRows.slice().sort((a, b) => a.count - b.count || (b.daysAgo || 9999) - (a.daysAgo || 9999) || a.code.localeCompare(b.code, 'es'));
+    if (!rows.length) {
+      setChartEmptyState(covCanvas, covEmpty, 'Añade códigos anónimos al grupo para ver la cobertura.');
+    } else {
+      setChartEmptyState(covCanvas, covEmpty, null);
+      if (covBox) covBox.style.height = `${Math.max(256, rows.length * 26 + 48)}px`;
+      const colors = rows.map((r) => {
+        if (r.count === 0) return theme.att;
+        if (typeof r.daysAgo === 'number' && r.daysAgo >= ctx.blindDays) return theme.threshold;
+        return theme.pos;
+      });
+      diarioCharts.coverage = new window.Chart(covCanvas, {
+        type: 'bar',
+        data: {
+          labels: rows.map((r) => r.code),
+          datasets: [createBarDataset({
+            label: 'Apuntes',
+            data: rows.map((r) => r.count),
+            backgroundColor: colors,
+            maxBarThickness: 20,
+            order: CHART_LAYERS.BAR_PRIMARY
+          })]
+        },
+        options: baseChartOptions(theme, {
+          indexAxis: 'y',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label(tctx) {
+                  const r = rows[tctx.dataIndex];
+                  const age = formatDaysAgo(r.daysAgo);
+                  return `${r.count} apunte(s) · ${age}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { beginAtZero: true, ticks: { precision: 0, color: theme.tick }, grid: { color: theme.grid } },
+            y: { ticks: { color: theme.text, font: { size: 10.5 } }, grid: { display: false } }
+          }
+        })
+      });
+    }
+  }
 }
 
 // ============================================================================
@@ -3277,6 +3728,9 @@ function init() {
   refreshCoreData(null);
   setSyncStatus('local', 'Modo local aislado');
   registerServiceWorker();
+  window.addEventListener('load', () => {
+    if (ui.activeView === 'analytics') renderDiarioCharts();
+  });
 }
 
 init();

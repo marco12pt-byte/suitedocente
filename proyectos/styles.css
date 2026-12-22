@@ -250,8 +250,9 @@ textarea:focus-visible {
     max-width: 100% !important;
   }
 
-  section,
   .print-card,
+  .sd-chart-card,
+  .sd-kpi-card,
   .coop-preview-page,
   .coop-sheet,
   .coop-sheet-half {

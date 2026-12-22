@@ -9,6 +9,17 @@ import {
   renderSupportChipsHtml
 } from '../shared/core-bridge.js';
 import { readDiarioEntriesForStudent } from '../shared/cross-reader.js';
+import {
+  CHART_LAYERS,
+  baseChartOptions,
+  createBarDataset,
+  createLineDataset,
+  getChartTheme,
+  renderKpiStrip,
+  setChartEmptyState
+} from '../shared/charts-theme.js';
+
+let reportsBandsChart = null;
 
 const CORE_TAG_PEDAGOGY_GUIDES = {
   apoyo_visual: 'visual scaffolds and graphic organisers alongside instructions',
@@ -3220,43 +3231,114 @@ function renderAnalyticsModal() {
   const graded = enriched.filter(function (x) { return x.l > 0; });
   const gradedSoc = enriched.filter(function (x) { return x.s > 0; });
 
-  // 1. KPIs
+  // 1. KPIs (sin mostrar 0% cuando no hay evaluados)
   if (dom.analyticsKpis) {
-    const avgL = graded.length ? Math.round(graded.reduce(function (a, b) { return a + b.l; }, 0) / graded.length) : 0;
-    const avgS = gradedSoc.length ? Math.round(gradedSoc.reduce(function (a, b) { return a + b.s; }, 0) / gradedSoc.length) : 0;
+    const totalStudents = roster.length;
+    const avgL = graded.length ? Math.round(graded.reduce(function (a, b) { return a + b.l; }, 0) / graded.length) : null;
+    const avgS = gradedSoc.length ? Math.round(gradedSoc.reduce(function (a, b) { return a + b.s; }, 0) / gradedSoc.length) : null;
     const highBand = graded.filter(function (x) { return x.l >= 70; }).length;
-    const highPct = graded.length ? Math.round((highBand / graded.length) * 100) : 0;
+    const highPct = graded.length ? Math.round((highBand / graded.length) * 100) : null;
     const highGapCount = enriched.filter(function (x) { return x.gap >= 12; }).length;
+    const theme = getChartTheme();
 
-    dom.analyticsKpis.innerHTML =
-      '<div class="bg-white rounded-xl border border-paper-200 p-3.5">' +
-        '<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Media Lengua</div>' +
-        '<div class="mt-1 flex items-baseline gap-2">' +
-          '<span class="font-display text-2xl font-semibold text-emerald-800 tabular-nums">' + avgL + '%</span>' +
-          '<span class="text-[11px] text-slate-500">' + computeAttainmentBand(avgL).short + '</span>' +
-        '</div>' +
-      '</div>' +
-      '<div class="bg-white rounded-xl border border-paper-200 p-3.5">' +
-        '<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Media Sociales</div>' +
-        '<div class="mt-1 flex items-baseline gap-2">' +
-          '<span class="font-display text-2xl font-semibold text-indigo-800 tabular-nums">' + avgS + '%</span>' +
-          '<span class="text-[11px] text-slate-500">' + computeAttainmentBand(avgS).short + '</span>' +
-        '</div>' +
-      '</div>' +
-      '<div class="bg-white rounded-xl border border-paper-200 p-3.5">' +
-        '<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Secure / Mastery</div>' +
-        '<div class="mt-1 flex items-baseline gap-2">' +
-          '<span class="font-display text-2xl font-semibold text-slate-900 tabular-nums">' + highPct + '%</span>' +
-          '<span class="text-[11px] text-slate-500 tabular-nums">' + highBand + ' de ' + graded.length + ' alumnos</span>' +
-        '</div>' +
-      '</div>' +
-      '<div class="bg-white rounded-xl border border-paper-200 p-3.5">' +
-        '<div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Contrastes L / S</div>' +
-        '<div class="mt-1 flex items-baseline gap-2">' +
-          '<span class="font-display text-2xl font-semibold text-amber-700 tabular-nums">' + highGapCount + '</span>' +
-          '<span class="text-[11px] text-slate-500">≥ 12 pts de diferencia</span>' +
-        '</div>' +
-      '</div>';
+    renderKpiStrip(dom.analyticsKpis, [
+      {
+        label: 'Media Lengua',
+        value: avgL !== null ? avgL + '%' : '—',
+        badge: avgL !== null ? computeAttainmentBand(avgL).short : null,
+        badgeType: avgL === null ? 'muted' : (avgL >= 70 ? 'up' : (avgL >= 50 ? 'flat' : 'down')),
+        sub: graded.length + ' de ' + totalStudents + ' evaluados (' + Math.max(0, totalStudents - graded.length) + ' pend.)',
+        valueColor: theme.secondary
+      },
+      {
+        label: 'Media Sociales',
+        value: avgS !== null ? avgS + '%' : '—',
+        badge: avgS !== null ? computeAttainmentBand(avgS).short : null,
+        badgeType: avgS === null ? 'muted' : (avgS >= 70 ? 'up' : (avgS >= 50 ? 'flat' : 'down')),
+        sub: gradedSoc.length + ' de ' + totalStudents + ' evaluados (' + Math.max(0, totalStudents - gradedSoc.length) + ' pend.)',
+        valueColor: theme.escrita
+      },
+      {
+        label: 'Secure / Mastery',
+        value: highPct !== null ? highPct + '%' : '—',
+        sub: graded.length ? highBand + ' de ' + graded.length + ' alumnos (Lengua)' : 'Sin notas de Lengua'
+      },
+      {
+        label: 'Contrastes L / S',
+        value: String(highGapCount),
+        badge: highGapCount > 0 ? '≥12 pts' : null,
+        badgeType: highGapCount > 0 ? 'down' : 'muted',
+        sub: 'Diferencia entre Lengua y Sociales'
+      }
+    ]);
+  }
+
+  // 1b. Gráfica Chart.js: Distribución por bandas (Lengua vs Sociales + % acumulado)
+  const bandsCanvas = document.getElementById('chart-reports-bands');
+  const bandsEmpty = document.getElementById('empty-reports-bands');
+  if (reportsBandsChart) {
+    reportsBandsChart.destroy();
+    reportsBandsChart = null;
+  }
+  if (bandsCanvas && typeof window.Chart !== 'undefined') {
+    if (!graded.length && !gradedSoc.length) {
+      setChartEmptyState(bandsCanvas, bandsEmpty, 'Importa o introduce notas de Lengua o Sociales para visualizar la distribución por bandas.');
+    } else {
+      setChartEmptyState(bandsCanvas, bandsEmpty, null);
+      const theme = getChartTheme();
+      const bandLabels = ['Below (<35%)', 'Working T. (35–49%)', 'Expected (50–69%)', 'Secure (70–84%)', 'Mastery (85–100%)'];
+      const bucketOf = function (v) {
+        if (v >= 85) return 4;
+        if (v >= 70) return 3;
+        if (v >= 50) return 2;
+        if (v >= 35) return 1;
+        return 0;
+      };
+      const lCounts = [0, 0, 0, 0, 0];
+      const sCounts = [0, 0, 0, 0, 0];
+      graded.forEach(function (x) { lCounts[bucketOf(x.l)]++; });
+      gradedSoc.forEach(function (x) { sCounts[bucketOf(x.s)]++; });
+      let running = 0;
+      const cumPct = lCounts.map(function (c) {
+        if (!graded.length) return null;
+        running += c;
+        return Math.round((running / graded.length) * 100);
+      });
+
+      reportsBandsChart = new window.Chart(bandsCanvas, {
+        type: 'bar',
+        data: {
+          labels: bandLabels,
+          datasets: [
+            createBarDataset({ label: 'Lengua (n)', data: lCounts, backgroundColor: theme.secondary, maxBarThickness: 28, yAxisID: 'y', order: CHART_LAYERS.BAR_PRIMARY }),
+            createBarDataset({ label: 'Sociales (n)', data: sCounts, backgroundColor: theme.escrita, maxBarThickness: 28, yAxisID: 'y', order: CHART_LAYERS.BAR_SECONDARY }),
+            createLineDataset({ label: '% acumulado Lengua', data: cumPct, color: theme.text, yAxisID: 'y1', order: CHART_LAYERS.LINE_PRIMARY, pointRadius: 4.5 })
+          ]
+        },
+        options: baseChartOptions(theme, {
+          scales: {
+            x: { ticks: { color: theme.tick, font: { size: 10.5 } }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0, color: theme.tick }, grid: { color: theme.grid }, title: { display: true, text: 'Alumnos', color: theme.muted } },
+            y1: { min: 0, max: 100, position: 'right', ticks: { color: theme.tick }, grid: { drawOnChartArea: false }, title: { display: true, text: '% acum.', color: theme.muted } }
+          },
+          plugins: {
+            tooltip: {
+              callbacks: {
+                label: function (ctx) {
+                  if (ctx.dataset.yAxisID === 'y1') {
+                    return ctx.parsed.y !== null ? ctx.dataset.label + ': ' + ctx.parsed.y + '%' : ctx.dataset.label + ': Sin dato';
+                  }
+                  const total = ctx.dataset.label.indexOf('Lengua') === 0 ? graded.length : gradedSoc.length;
+                  const n = Number(ctx.parsed.y) || 0;
+                  const pct = total ? Math.round((n / total) * 100) : 0;
+                  return ctx.dataset.label + ': ' + n + ' (' + pct + '%)';
+                }
+              }
+            }
+          }
+        })
+      });
+    }
   }
 
   // 2. Class Skill Averages (Lengua dimensions)
@@ -3750,6 +3832,8 @@ function bindEvents() {
       state.config.darkMode = !Boolean(state.config.darkMode);
       applyTheme();
       saveState();
+      const anModal = document.getElementById('modal-analytics');
+      if (anModal && !anModal.classList.contains('hidden')) renderAnalyticsModal();
     });
   }
   if (dom.courseSelect) {

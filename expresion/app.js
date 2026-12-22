@@ -3,6 +3,24 @@ import { openCutoutModal } from '../shared/recortables.js';
 import { renderRubricMatrixTable, renderRubricEditorMatrix } from '../shared/rubric-matrix.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
 import {
+  CHART_LAYERS,
+  baseChartOptions,
+  computeTrend,
+  createBarDataset,
+  createLineDataset,
+  createRefLineDataset,
+  formatDecimal,
+  formatShortDate,
+  getChartTheme,
+  getOfficialBandCode,
+  isValidScore,
+  meanOrNull,
+  renderKpiStrip,
+  sdReferencePlugin,
+  setChartEmptyState,
+  toDateKey
+} from '../shared/charts-theme.js';
+import {
   fetchCoreDataForApp,
   getActiveGroups,
   getStudentsByGroup,
@@ -1140,8 +1158,11 @@ const ui = {
   evalModality: 'oral',   // oral | escrita
   designerModality: 'oral',
   studentsFilter: 'all',  // all | oral | escrita
-  analyticsFilter: 'all', // all | oral | escrita
-  evoFilter: 'all',       // all | oral | escrita
+  analyticsFilter: 'escrita', // escrita | oral (siempre separadas)
+  analyticsStudent: 'all',
+  analyticsRange: 'all',
+  analyticsRubricSig: 'auto',
+  evoFilter: 'escrita',       // escrita | oral (siempre separadas)
   activeRubric: null,     // copia en edición/evaluación actual
   editingSnapshotActive: false,
   previousRubrics: { oral: null, escrita: null },
@@ -1169,6 +1190,8 @@ let designerSaveTimer = null;
 const charts = {
   classDist: null,
   classCriteria: null,
+  classProgression: null,
+  criteriaProgression: null,
   studentTimeline: null,
   studentRadar: null
 };
@@ -1528,35 +1551,135 @@ function computeCriteriaAverages(evalList, modalityFilter) {
     }));
 }
 
-function computeClassAnalytics() {
-  const list = getCourseEvaluations(state.activeCourseId, ui.analyticsFilter);
-  if (!list.length) {
-    return { count: 0, avg: 0, passRate: 0, uniqueStudents: 0, distribution: [], criteriaAvg: [], weakest: null, strongest: null };
+function getExpresionRubricSignature(ev) {
+  const mod = ev && ev.modality === 'oral' ? 'oral' : 'escrita';
+  const course = getActiveCourse();
+  const snap = ev && ev.rubricSnapshot;
+  const fallback = (course && course.rubrics && course.rubrics[mod]) || { levelLabels: [], criteria: [] };
+  const lvls = (snap && Array.isArray(snap.levelLabels) && snap.levelLabels.length)
+    ? snap.levelLabels.length
+    : ((fallback.levelLabels && fallback.levelLabels.length) || 5);
+  const crits = (snap && Array.isArray(snap.criteria) && snap.criteria.length)
+    ? snap.criteria
+    : (fallback.criteria || []);
+  const sig = `${mod}::L${lvls}::${crits.map((c) => c.id).join('|')}`;
+  const label = `${MODALITY_META[mod].short} · ${(snap && snap.title) ? snap.title.slice(0, 26) : 'Rúbrica'} (${lvls} niv.)`;
+  return { sig, modality: mod, levelsCount: lvls, label, criteria: crits };
+}
+
+function getRangeCutoffMs(rangeKey) {
+  const days = rangeKey === '30d' ? 30 : (rangeKey === '90d' ? 90 : (rangeKey === '180d' ? 180 : 0));
+  if (!days) return 0;
+  return Date.now() - days * 86400000;
+}
+
+function getAnalyticsFilteredData() {
+  const mod = ui.analyticsFilter === 'oral' ? 'oral' : 'escrita';
+  const allModEvs = getCourseEvaluations(state.activeCourseId, mod);
+  const cutoff = getRangeCutoffMs(ui.analyticsRange);
+  const rangedEvs = cutoff ? allModEvs.filter((ev) => (ev.date || 0) >= cutoff) : allModEvs.slice();
+
+  const sigMap = new Map();
+  rangedEvs
+    .slice()
+    .sort((a, b) => (a.date || 0) - (b.date || 0))
+    .forEach((ev) => {
+      const info = getExpresionRubricSignature(ev);
+      const prev = sigMap.get(info.sig);
+      sigMap.set(info.sig, {
+        sig: info.sig,
+        label: info.label,
+        levelsCount: info.levelsCount,
+        criteria: info.criteria,
+        modality: info.modality,
+        count: (prev ? prev.count : 0) + 1,
+        latestDate: ev.date || 0
+      });
+    });
+  const signatures = Array.from(sigMap.values()).sort((a, b) => b.latestDate - a.latestDate);
+  let activeSig = ui.analyticsRubricSig;
+  if (!signatures.some((s) => s.sig === activeSig)) {
+    activeSig = signatures[0] ? signatures[0].sig : '';
   }
 
-  const totalSum = list.reduce((s, e) => s + (e.totalGrade || 0), 0);
-  const avg = totalSum / list.length;
-  const passed = list.filter((e) => (e.totalGrade || 0) >= 5).length;
-  const passRate = (passed / list.length) * 100;
+  const groupCompatEvs = activeSig
+    ? rangedEvs.filter((ev) => getExpresionRubricSignature(ev).sig === activeSig)
+    : rangedEvs.slice();
+  const studentOptions = Array.from(new Set(groupCompatEvs.map((e) => e.studentName))).sort((a, b) => a.localeCompare(b, 'es'));
+  const selectedStudent = ui.analyticsStudent !== 'all' && studentOptions.includes(ui.analyticsStudent)
+    ? ui.analyticsStudent
+    : 'all';
+  const focusEvs = selectedStudent === 'all'
+    ? groupCompatEvs
+    : groupCompatEvs.filter((e) => e.studentName === selectedStudent);
+
+  return {
+    modality: mod,
+    allModEvs,
+    rangedEvs,
+    signatures,
+    activeSig,
+    activeSigInfo: signatures.find((s) => s.sig === activeSig) || null,
+    groupCompatEvs,
+    focusEvs,
+    studentOptions,
+    selectedStudent
+  };
+}
+
+function buildSessionBuckets(evs) {
+  const map = new Map();
+  evs.forEach((ev) => {
+    const dk = toDateKey(ev.date);
+    const titleKey = String(ev.taskTitle || 'Actividad').trim().toLowerCase();
+    const key = `${dk}::${titleKey}`;
+    if (!map.has(key)) {
+      map.set(key, {
+        key,
+        dateKey: dk,
+        dateMs: ev.date || 0,
+        title: ev.taskTitle || 'Actividad',
+        shortLabel: `${formatShortDate(ev.date)} ${(ev.taskTitle || 'Act.').slice(0, 10)}`,
+        evs: []
+      });
+    }
+    map.get(key).evs.push(ev);
+  });
+  return Array.from(map.values()).sort((a, b) => a.dateMs - b.dateMs);
+}
+
+function computeClassAnalytics(listInput, modalityInput) {
+  const mod = modalityInput === 'oral' ? 'oral' : 'escrita';
+  const list = Array.isArray(listInput) ? listInput : getCourseEvaluations(state.activeCourseId, mod);
+  const validScores = list.map((e) => e.totalGrade).filter(isValidScore);
+  if (!list.length) {
+    return { count: 0, validCount: 0, avg: null, passRate: null, uniqueStudents: 0, distribution: [], criteriaAvg: [], weakest: null, strongest: null };
+  }
+
+  const avg = meanOrNull(validScores, 2);
+  const passed = validScores.filter((v) => v >= 5).length;
+  const passRate = validScores.length ? (passed / validScores.length) * 100 : null;
   const uniqueStudents = new Set(list.map((e) => e.studentName)).size;
 
+  const theme = getChartTheme();
   const distMap = { IN: 0, SU: 0, BI: 0, NT: 0, SB: 0 };
-  list.forEach((ev) => {
-    const code = getOfficialGrade(ev.totalGrade || 0).code;
+  validScores.forEach((sc) => {
+    const code = getOfficialGrade(sc).code;
     distMap[code] = (distMap[code] || 0) + 1;
   });
 
   const distribution = [
-    { code: 'IN', label: 'Insuficiente', count: distMap.IN, fill: '#f43f5e' },
-    { code: 'SU', label: 'Suficiente', count: distMap.SU, fill: '#f59e0b' },
-    { code: 'BI', label: 'Bien', count: distMap.BI, fill: '#06b6d4' },
-    { code: 'NT', label: 'Notable', count: distMap.NT, fill: '#3b82f6' },
-    { code: 'SB', label: 'Sobresaliente', count: distMap.SB, fill: '#10b981' }
+    { code: 'IN', label: 'Insuficiente (<5)', count: distMap.IN, fill: theme.bandColors.IN },
+    { code: 'SU', label: 'Suficiente (5–5,9)', count: distMap.SU, fill: theme.bandColors.SU },
+    { code: 'BI', label: 'Bien (6–6,9)', count: distMap.BI, fill: theme.bandColors.BI },
+    { code: 'NT', label: 'Notable (7–8,9)', count: distMap.NT, fill: theme.bandColors.NT },
+    { code: 'SB', label: 'Sobresaliente (9–10)', count: distMap.SB, fill: theme.bandColors.SB }
   ];
 
-  const criteriaAvg = computeCriteriaAverages(list, ui.analyticsFilter).sort((a, b) => a.media - b.media);
+  const criteriaAvg = computeCriteriaAverages(list, mod).sort((a, b) => a.media - b.media);
   return {
     count: list.length,
+    validCount: validScores.length,
     avg,
     passRate,
     uniqueStudents,
@@ -2054,128 +2177,338 @@ function getChartPalette() {
   };
 }
 
+function populateAnalyticsFilters(data) {
+  const stuSel = $('analytics-student-filter');
+  const rangeSel = $('analytics-range-filter');
+  const rubSel = $('analytics-rubric-filter');
+  const noteEl = $('analytics-rubric-note');
+
+  if (rangeSel && rangeSel.value !== ui.analyticsRange) rangeSel.value = ui.analyticsRange;
+  if (stuSel) {
+    stuSel.innerHTML = '<option value="all">Todo el grupo (media)</option>' +
+      data.studentOptions.map((code) => `<option value="${escapeHtml(code)}">${escapeHtml(code)}</option>`).join('');
+    stuSel.value = data.selectedStudent;
+    ui.analyticsStudent = data.selectedStudent;
+  }
+  if (rubSel) {
+    rubSel.innerHTML = data.signatures
+      .map((s) => `<option value="${escapeHtml(s.sig)}">${escapeHtml(s.label)} · n=${s.count}</option>`)
+      .join('');
+    if (data.activeSig) rubSel.value = data.activeSig;
+    rubSel.disabled = data.signatures.length <= 1;
+  }
+  if (noteEl) {
+    if (data.signatures.length > 1) {
+      noteEl.innerHTML = `<div class="sd-compat-note is-warn">Se detectan ${data.signatures.length} rúbricas/escalas de ${MODALITY_META[data.modality].label}. Se filtran por separado.</div>`;
+    } else if (data.activeSigInfo) {
+      noteEl.innerHTML = `<div class="sd-compat-note">Modalidad ${MODALITY_META[data.modality].short} · ${data.activeSigInfo.levelsCount} niveles · ${data.groupCompatEvs.length} registro(s).</div>`;
+    } else {
+      noteEl.innerHTML = '';
+    }
+  }
+}
+
 // ============================================================================
-// RENDERIZADO: VISTA 3 · ANALÍTICA DE AULA
+// RENDERIZADO: VISTA 3 · ANALÍTICA DE AULA (ORAL VS ESCRITA SEPARADAS)
 // ============================================================================
 function renderAnalyticsView() {
+  if (ui.analyticsFilter !== 'oral' && ui.analyticsFilter !== 'escrita') {
+    const hasEscrita = getCourseEvaluations(state.activeCourseId, 'escrita').length > 0;
+    const hasOral = getCourseEvaluations(state.activeCourseId, 'oral').length > 0;
+    ui.analyticsFilter = hasEscrita || !hasOral ? 'escrita' : 'oral';
+  }
   styleSegmentButtons('.analytics-filter-btn', 'data-analytics-filter', ui.analyticsFilter);
   const activeCourse = getActiveCourse();
-  const analytics = computeClassAnalytics();
+  const data = getAnalyticsFilteredData();
 
-  $('analytics-empty')?.classList.toggle('hidden', analytics.count > 0);
-  $('analytics-content')?.classList.toggle('hidden', analytics.count === 0);
-  const modLabel = ui.analyticsFilter === 'all' ? 'Oral y Escrita' : MODALITY_META[ui.analyticsFilter].label;
+  $('analytics-empty')?.classList.toggle('hidden', data.allModEvs.length > 0);
+  $('analytics-content')?.classList.toggle('hidden', data.allModEvs.length === 0);
+  const modLabel = MODALITY_META[data.modality].label;
   $('analytics-empty-title').textContent = `Todavía no hay datos analíticos de ${modLabel} en ${activeCourse.name}`;
 
-  if (!analytics.count) {
+  if (!data.allModEvs.length) {
     destroyChart('classDist');
     destroyChart('classCriteria');
+    destroyChart('classProgression');
+    destroyChart('criteriaProgression');
     return;
   }
 
-  const avgOff = getOfficialGrade(analytics.avg);
-  $('kpi-class-avg').textContent = analytics.avg.toFixed(2);
-  $('kpi-class-avg-label').textContent = `${avgOff.label} (${avgOff.code})`;
-  $('kpi-class-pass').textContent = `${analytics.passRate.toFixed(0)}%`;
-  $('kpi-class-count').textContent = `${analytics.count} evals · ${analytics.uniqueStudents} alumnos/as`;
+  populateAnalyticsFilters(data);
+
+  const theme = getChartTheme();
+  const modColor = data.modality === 'oral' ? theme.oral : theme.escrita;
+  const analytics = computeClassAnalytics(data.focusEvs, data.modality);
+  const groupSessions = buildSessionBuckets(data.groupCompatEvs);
+  const sessionTrendValues = groupSessions.map((sess) => {
+    const src = data.selectedStudent === 'all'
+      ? sess.evs
+      : sess.evs.filter((e) => e.studentName === data.selectedStudent);
+    return meanOrNull(src.map((e) => e.totalGrade), 2);
+  });
+  const trend = computeTrend(sessionTrendValues, { unit: 'pts', decimals: 1 });
+
+  const knownRoster = typeof getAllKnownCodesForCourse === 'function' ? getAllKnownCodesForCourse(activeCourse) : (activeCourse.rosterCodes || []);
+  const totalCodes = new Set([...knownRoster, ...data.groupCompatEvs.map((e) => e.studentName)]).size;
+  const evalCodesCount = new Set(data.groupCompatEvs.map((e) => e.studentName)).size;
+  const evalPct = totalCodes ? Math.round((evalCodesCount / totalCodes) * 100) : 0;
+  const pendingCodes = Math.max(0, totalCodes - evalCodesCount);
+
+  const band = getOfficialBandCode(analytics.avg);
+  renderKpiStrip($('analytics-kpi-strip'), [
+    {
+      label: data.selectedStudent === 'all' ? `Media ${MODALITY_META[data.modality].short}` : `${data.selectedStudent} · ${MODALITY_META[data.modality].short}`,
+      value: isValidScore(analytics.avg) ? formatDecimal(analytics.avg, 2) : '—',
+      badge: band !== '—' ? band : null,
+      badgeType: !isValidScore(analytics.avg) ? 'muted' : (analytics.avg >= 7 ? 'up' : (analytics.avg >= 5 ? 'flat' : 'down')),
+      sub: isValidScore(analytics.passRate) ? `${Math.round(analytics.passRate)}% aprobado (≥5,0)` : 'Sin notas válidas',
+      valueColor: modColor
+    },
+    {
+      label: 'Alumnado evaluado',
+      value: `${evalPct}%`,
+      sub: `${evalCodesCount} de ${totalCodes} códigos`
+    },
+    {
+      label: 'Tendencia',
+      value: trend.text,
+      badge: trend.status === 'insufficient' ? '≥2 fechas' : null,
+      badgeType: trend.status === 'up' ? 'up' : (trend.status === 'down' ? 'down' : (trend.status === 'flat' ? 'flat' : 'muted')),
+      sub: trend.subtext,
+      valueColor: trend.status === 'up' ? theme.secondary : (trend.status === 'down' ? theme.bandColors.IN : undefined)
+    },
+    {
+      label: 'Registros / pendientes',
+      value: `${data.focusEvs.length}`,
+      sub: `${pendingCodes} código(s) sin evaluar en ${MODALITY_META[data.modality].short}`
+    }
+  ]);
+
   $('kpi-class-strong').textContent = analytics.strongest ? analytics.strongest.fullName : '—';
-  $('kpi-class-strong-avg').textContent = analytics.strongest ? `Media: ${analytics.strongest.media.toFixed(2)} / 10 (n=${analytics.strongest.count})` : '—';
+  $('kpi-class-strong-avg').textContent = analytics.strongest ? `Media: ${formatDecimal(analytics.strongest.media, 2)} / 10 (n=${analytics.strongest.count})` : '—';
   $('kpi-class-weak').textContent = analytics.weakest ? analytics.weakest.fullName : '—';
-  $('kpi-class-weak-avg').textContent = analytics.weakest ? `Media: ${analytics.weakest.media.toFixed(2)} / 10 (n=${analytics.weakest.count})` : '—';
+  $('kpi-class-weak-avg').textContent = analytics.weakest ? `Media: ${formatDecimal(analytics.weakest.media, 2)} / 10 (n=${analytics.weakest.count})` : '—';
 
-  renderAnalyticsCharts(analytics);
-}
-
-function renderAnalyticsCharts(analyticsInput) {
-  if (typeof window.Chart === 'undefined') return;
-  const analytics = analyticsInput || computeClassAnalytics();
-  if (!analytics.count) return;
-  const p = getChartPalette();
-
-  const distCanvas = $('chart-class-dist');
-  if (distCanvas) {
-    destroyChart('classDist');
-    charts.classDist = new window.Chart(distCanvas, {
-      type: 'bar',
-      data: {
-        labels: analytics.distribution.map((d) => d.code),
-        datasets: [{
-          label: 'Evaluaciones',
-          data: analytics.distribution.map((d) => d.count),
-          backgroundColor: analytics.distribution.map((d) => d.fill),
-          borderRadius: 8,
-          maxBarThickness: 44
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            backgroundColor: p.tooltipBg,
-            titleColor: p.tooltipText,
-            bodyColor: p.tooltipText,
-            borderColor: p.tooltipBorder,
-            borderWidth: 1,
-            callbacks: {
-              title: (items) => analytics.distribution[items[0].dataIndex].label,
-              label: (ctx) => `${ctx.parsed.y} evaluaciones`
-            }
-          }
-        },
-        scales: {
-          x: { grid: { display: false }, ticks: { color: p.tick, font: { size: 12, weight: 'bold' } } },
-          y: { beginAtZero: true, ticks: { precision: 0, color: p.tick, font: { size: 11 } }, grid: { color: p.grid } }
-        }
-      }
-    });
+  const progDesc = $('analytics-prog-desc');
+  if (progDesc) {
+    progDesc.textContent = data.selectedStudent === 'all'
+      ? `Media global de ${modLabel} por sesión (línea por delante de barras).`
+      : `Evolución de ${data.selectedStudent} en ${modLabel} frente a la media del grupo.`;
   }
 
-  const critCanvas = $('chart-class-criteria');
-  if (critCanvas) {
-    destroyChart('classCriteria');
-    charts.classCriteria = new window.Chart(critCanvas, {
-      type: 'bar',
-      data: {
-        labels: analytics.criteriaAvg.map((c) => c.name),
-        datasets: [{
-          label: 'Media / 10',
-          data: analytics.criteriaAvg.map((c) => c.media),
-          backgroundColor: analytics.criteriaAvg.map((c) => (c.modality === 'escrita' ? '#6366f1' : '#0d9488')),
-          borderRadius: 8,
-          barThickness: analytics.criteriaAvg.length > 8 ? 14 : 20
-        }]
-      },
-      plugins: [referenceLinePlugin],
-      options: {
-        indexAxis: 'y',
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          referenceLine: { axis: 'x', value: 5, color: '#f59e0b' },
-          tooltip: {
-            backgroundColor: p.tooltipBg,
-            titleColor: p.tooltipText,
-            bodyColor: p.tooltipText,
-            borderColor: p.tooltipBorder,
-            borderWidth: 1,
-            callbacks: {
-              title: (items) => analytics.criteriaAvg[items[0].dataIndex].fullName,
-              label: (ctx) => {
-                const item = analytics.criteriaAvg[ctx.dataIndex];
-                return `${ctx.parsed.x.toFixed(2)} / 10 (n=${item.count})`;
+  renderAnalyticsCharts(analytics, data, groupSessions);
+}
+
+function renderAnalyticsCharts(analyticsInput, dataInput, sessionsInput) {
+  if (typeof window.Chart === 'undefined') return;
+  const data = dataInput || getAnalyticsFilteredData();
+  const analytics = analyticsInput || computeClassAnalytics(data.focusEvs, data.modality);
+  const groupSessions = sessionsInput || buildSessionBuckets(data.groupCompatEvs);
+  const theme = getChartTheme();
+  const modColor = data.modality === 'oral' ? theme.oral : theme.escrita;
+  const modSoft = data.modality === 'oral' ? 'rgba(13,148,136,0.16)' : 'rgba(79,70,229,0.16)';
+
+  // Gráfica 1: Progresión temporal
+  const progCanvas = $('chart-class-progression');
+  const progEmpty = $('empty-class-progression');
+  if (progCanvas) {
+    destroyChart('classProgression');
+    const labels = groupSessions.map((s) => s.shortLabel);
+    const groupMeans = groupSessions.map((s) => meanOrNull(s.evs.map((e) => e.totalGrade), 2));
+    const studentMeans = data.selectedStudent !== 'all'
+      ? groupSessions.map((s) => meanOrNull(s.evs.filter((e) => e.studentName === data.selectedStudent).map((e) => e.totalGrade), 2))
+      : null;
+    const validCount = (studentMeans || groupMeans).filter(isValidScore).length;
+
+    if (groupSessions.length < 2 || validCount < 2) {
+      setChartEmptyState(progCanvas, progEmpty, {
+        title: 'Se necesitan al menos 2 evaluaciones para trazar la tendencia',
+        text: `Registra actividades de ${MODALITY_META[data.modality].label} en al menos dos fechas con la misma rúbrica.`
+      });
+    } else {
+      setChartEmptyState(progCanvas, progEmpty, null);
+      const datasets = data.selectedStudent !== 'all'
+        ? [
+            createLineDataset({ label: `${data.selectedStudent} (${MODALITY_META[data.modality].short})`, data: studentMeans, color: modColor, order: CHART_LAYERS.LINE_PRIMARY }),
+            createRefLineDataset({ label: `Media grupo (${MODALITY_META[data.modality].short})`, data: groupMeans, color: theme.ref, order: CHART_LAYERS.LINE_REFERENCE })
+          ]
+        : [
+            createBarDataset({ label: 'Media sesión (barra)', data: groupMeans, backgroundColor: modSoft, borderColor: modColor, borderWidth: 1, maxBarThickness: 32, order: CHART_LAYERS.BAR_PRIMARY }),
+            createLineDataset({ label: `Tendencia grupo (${MODALITY_META[data.modality].short})`, data: groupMeans, color: modColor, order: CHART_LAYERS.LINE_PRIMARY })
+          ];
+
+      charts.classProgression = new window.Chart(progCanvas, {
+        type: 'bar',
+        data: { labels, datasets },
+        plugins: [sdReferencePlugin],
+        options: baseChartOptions(theme, {
+          scales: {
+            x: { grid: { display: false }, ticks: { color: theme.tick, font: { size: 10.5 } } },
+            y: { min: 0, max: 10, ticks: { stepSize: 2, color: theme.tick }, grid: { color: theme.grid } }
+          },
+          plugins: {
+            sdReference: { lines: [{ axis: 'y', value: 5, color: theme.threshold, label: 'SU (5,0)' }] },
+            tooltip: {
+              callbacks: {
+                title: (items) => {
+                  const s = groupSessions[items[0].dataIndex];
+                  return s ? `${s.title} (${formatShortDate(s.dateMs)}) · n=${s.evs.length}` : '';
+                },
+                label: (ctx) => {
+                  if (ctx.dataset.type === 'bar' && data.selectedStudent === 'all') return null;
+                  const v = ctx.parsed.y;
+                  return isValidScore(v) ? `${ctx.dataset.label}: ${formatDecimal(v, 2)} / 10 (${getOfficialBandCode(v)})` : `${ctx.dataset.label}: Sin dato`;
+                }
               }
             }
           }
+        })
+      });
+    }
+  }
+
+  // Gráfica 2: Evolución por criterio
+  const critProgCanvas = $('chart-criteria-progression');
+  const critProgEmpty = $('empty-criteria-progression');
+  if (critProgCanvas) {
+    destroyChart('criteriaProgression');
+    const sigCrits = (data.activeSigInfo && data.activeSigInfo.criteria) || [];
+    const labels = groupSessions.map((s) => s.shortLabel);
+    const series = sigCrits.map((c, idx) => {
+      const vals = groupSessions.map((s) => {
+        const src = data.selectedStudent === 'all' ? s.evs : s.evs.filter((e) => e.studentName === data.selectedStudent);
+        const normVals = src.map((ev) => {
+          const lvls = (ev.rubricSnapshot && ev.rubricSnapshot.levelLabels && ev.rubricSnapshot.levelLabels.length) || 5;
+          const raw = ev.scores && ev.scores[c.id];
+          return (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) ? (raw / lvls) * 10 : null;
+        }).filter(isValidScore);
+        return meanOrNull(normVals, 2);
+      });
+      return createLineDataset({
+        label: c.name.length > 18 ? `${c.name.slice(0, 17)}…` : c.name,
+        data: vals,
+        color: theme.categoryPalette[idx % theme.categoryPalette.length],
+        pointRadius: 3.5,
+        order: CHART_LAYERS.LINE_PRIMARY
+      });
+    }).filter((ds) => ds.data.some(isValidScore));
+
+    if (groupSessions.length < 2 || !series.length) {
+      setChartEmptyState(critProgCanvas, critProgEmpty, {
+        title: 'Se necesitan al menos 2 sesiones',
+        text: `Añade una segunda evaluación de ${MODALITY_META[data.modality].label} para ver la tendencia por destreza.`
+      });
+    } else {
+      setChartEmptyState(critProgCanvas, critProgEmpty, null);
+      charts.criteriaProgression = new window.Chart(critProgCanvas, {
+        type: 'line',
+        data: { labels, datasets: series },
+        plugins: [sdReferencePlugin],
+        options: baseChartOptions(theme, {
+          scales: {
+            x: { grid: { display: false }, ticks: { color: theme.tick, font: { size: 10 } } },
+            y: { min: 0, max: 10, ticks: { stepSize: 2, color: theme.tick }, grid: { color: theme.grid } }
+          },
+          plugins: {
+            sdReference: { lines: [{ axis: 'y', value: 5, color: theme.threshold }] },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => isValidScore(ctx.parsed.y) ? `${ctx.dataset.label}: ${formatDecimal(ctx.parsed.y, 2)} / 10` : `${ctx.dataset.label}: Sin dato`
+              }
+            }
+          }
+        })
+      });
+    }
+  }
+
+  // Gráfica 3: Distribución IN-SB
+  const distCanvas = $('chart-class-dist');
+  const distEmpty = $('empty-class-dist');
+  if (distCanvas) {
+    destroyChart('classDist');
+    if (!analytics.validCount) {
+      setChartEmptyState(distCanvas, distEmpty, 'No hay calificaciones válidas en este filtro.');
+    } else {
+      setChartEmptyState(distCanvas, distEmpty, null);
+      charts.classDist = new window.Chart(distCanvas, {
+        type: 'bar',
+        data: {
+          labels: analytics.distribution.map((d) => d.code),
+          datasets: [createBarDataset({
+            label: 'Evaluaciones',
+            data: analytics.distribution.map((d) => d.count),
+            backgroundColor: analytics.distribution.map((d) => d.fill),
+            borderRadius: 8,
+            maxBarThickness: 42,
+            order: CHART_LAYERS.BAR_PRIMARY
+          })]
         },
-        scales: {
-          x: { min: 0, max: 10, ticks: { color: p.tick, font: { size: 11 } }, grid: { color: p.grid } },
-          y: { ticks: { color: p.tickStrong, font: { size: 10 } }, grid: { display: false } }
-        }
-      }
-    });
+        options: baseChartOptions(theme, {
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: (items) => analytics.distribution[items[0].dataIndex].label,
+                label: (ctx) => {
+                  const n = Number(ctx.parsed.y) || 0;
+                  const pct = analytics.validCount ? Math.round((n / analytics.validCount) * 100) : 0;
+                  return `${n} evaluaciones (${pct}%)`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: theme.tick, font: { size: 12, weight: 'bold' } } },
+            y: { beginAtZero: true, ticks: { precision: 0, color: theme.tick, font: { size: 11 } }, grid: { color: theme.grid } }
+          }
+        })
+      });
+    }
+  }
+
+  // Gráfica 4: Media por criterio
+  const critCanvas = $('chart-class-criteria');
+  const critEmpty = $('empty-class-criteria');
+  if (critCanvas) {
+    destroyChart('classCriteria');
+    if (!analytics.criteriaAvg.length) {
+      setChartEmptyState(critCanvas, critEmpty, 'Sin puntuaciones por criterio en este filtro.');
+    } else {
+      setChartEmptyState(critCanvas, critEmpty, null);
+      charts.classCriteria = new window.Chart(critCanvas, {
+        type: 'bar',
+        data: {
+          labels: analytics.criteriaAvg.map((c) => c.name),
+          datasets: [createBarDataset({
+            label: MODALITY_META[data.modality].label,
+            data: analytics.criteriaAvg.map((c) => c.media),
+            backgroundColor: modColor,
+            borderRadius: 8,
+            maxBarThickness: 22,
+            order: CHART_LAYERS.BAR_PRIMARY
+          })]
+        },
+        plugins: [sdReferencePlugin],
+        options: baseChartOptions(theme, {
+          indexAxis: 'y',
+          plugins: {
+            legend: { display: true },
+            sdReference: { lines: [{ axis: 'x', value: 5, color: theme.threshold, label: 'SU' }] },
+            tooltip: {
+              callbacks: {
+                title: (items) => analytics.criteriaAvg[items[0].dataIndex].fullName,
+                label: (ctx) => `${formatDecimal(ctx.parsed.x, 2)} / 10 (n=${analytics.criteriaAvg[ctx.dataIndex].count})`
+              }
+            }
+          },
+          scales: {
+            x: { min: 0, max: 10, ticks: { color: theme.tick, font: { size: 11 } }, grid: { color: theme.grid } },
+            y: { ticks: { color: theme.text, font: { size: 10.5 } }, grid: { display: false } }
+          }
+        })
+      });
+    }
   }
 }
 
@@ -2325,9 +2658,21 @@ function scheduleDesignerSave() {
 // ============================================================================
 // MODAL DE EVOLUCIÓN DEL ALUMNO
 // ============================================================================
+function getCompatibleEvolutionHistory(studentName, modality) {
+  const mod = modality === 'oral' ? 'oral' : 'escrita';
+  const all = getStudentHistory(studentName, mod);
+  if (!all.length) return { history: [], groupCompat: [], excludedCount: 0, modality: mod };
+  const latestSig = getExpresionRubricSignature(all[all.length - 1]).sig;
+  const history = all.filter((ev) => getExpresionRubricSignature(ev).sig === latestSig);
+  const groupCompat = getCourseEvaluations(state.activeCourseId, mod).filter((ev) => getExpresionRubricSignature(ev).sig === latestSig);
+  return { history, groupCompat, excludedCount: all.length - history.length, modality: mod };
+}
+
 function openEvolutionModal(studentName) {
   ui.compareStudent = studentName;
-  ui.evoFilter = 'all';
+  const hasEscrita = getStudentHistory(studentName, 'escrita').length > 0;
+  const hasOral = getStudentHistory(studentName, 'oral').length > 0;
+  ui.evoFilter = hasEscrita || !hasOral ? 'escrita' : 'oral';
   const activeCourse = getActiveCourse();
   $('evo-avatar').textContent = getInitials(studentName);
   $('evo-title').textContent = `Evolución de ${studentName}`;
@@ -2346,15 +2691,25 @@ function openEvolutionModal(studentName) {
 
 function renderEvolutionContent() {
   if (!ui.compareStudent) return;
+  if (ui.evoFilter !== 'oral' && ui.evoFilter !== 'escrita') ui.evoFilter = 'escrita';
   styleSegmentButtons('.evo-filter-btn', 'data-evo-filter', ui.evoFilter);
   const isDark = Boolean(state.config.darkMode);
-  const history = getStudentHistory(ui.compareStudent, ui.evoFilter);
+  const { history, groupCompat, excludedCount, modality } = getCompatibleEvolutionHistory(ui.compareStudent, ui.evoFilter);
 
   $('evo-empty-msg')?.classList.toggle('hidden', history.length > 0);
   $('evo-body')?.classList.toggle('hidden', history.length === 0);
-  $('evo-radar-hint').textContent = ui.evoFilter === 'all'
-    ? 'Separados [Oral] / [Escrita], sin mezclar ni contar 0'
-    : `Media por criterios (${MODALITY_META[ui.evoFilter].label})`;
+  $('evo-radar-hint').textContent = `Media por criterios (${MODALITY_META[modality].label}) frente al grupo`;
+
+  const compatEl = $('evo-compat-note');
+  if (compatEl) {
+    if (excludedCount > 0) {
+      compatEl.className = 'sd-compat-note is-warn';
+      compatEl.textContent = `Se excluyen ${excludedCount} evaluación(es) de ${MODALITY_META[modality].short} con rúbrica anterior para mantener homogeneidad.`;
+    } else {
+      compatEl.className = 'hidden';
+      compatEl.textContent = '';
+    }
+  }
 
   if (!history.length) {
     destroyChart('studentTimeline');
@@ -2362,102 +2717,105 @@ function renderEvolutionContent() {
     return;
   }
 
-  const grades = history.map((e) => e.totalGrade || 0);
-  const avg = grades.reduce((a, b) => a + b, 0) / grades.length;
-  const latest = grades[grades.length - 1];
-  const best = Math.max(...grades);
-  const diff = grades.length >= 2 ? latest - grades[0] : 0;
-  const avgOff = getOfficialGrade(avg);
+  const grades = history.map((e) => e.totalGrade).filter(isValidScore);
+  if (grades.length > 0) {
+    const avg = meanOrNull(grades, 2);
+    const latest = grades[grades.length - 1];
+    const best = Math.max(...grades);
+    const trend = computeTrend(grades, { unit: 'pts', decimals: 1 });
+    const avgOff = getOfficialGrade(avg);
 
-  $('evo-kpi-avg').textContent = avg.toFixed(2);
-  const badge = $('evo-kpi-avg-badge');
-  badge.textContent = `${avgOff.label} (${avgOff.code})`;
-  badge.className = `inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${isDark ? avgOff.badgeDark : avgOff.badgeLight}`;
-  $('evo-kpi-last').textContent = latest.toFixed(2);
-  $('evo-kpi-last-title').textContent = history[history.length - 1].taskTitle;
-  $('evo-kpi-best').textContent = best.toFixed(2);
+    $('evo-kpi-avg').textContent = formatDecimal(avg, 2);
+    const badge = $('evo-kpi-avg-badge');
+    badge.textContent = `${avgOff.label} (${avgOff.code})`;
+    badge.className = `inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full border ${isDark ? avgOff.badgeDark : avgOff.badgeLight}`;
+    $('evo-kpi-last').textContent = formatDecimal(latest, 2);
+    $('evo-kpi-last-title').textContent = history[history.length - 1].taskTitle;
+    $('evo-kpi-best').textContent = formatDecimal(best, 2);
 
-  const diffEl = $('evo-kpi-diff');
-  diffEl.textContent = grades.length >= 2 ? `${diff >= 0 ? '+' : ''}${diff.toFixed(2)}` : '—';
-  diffEl.className = `text-2xl font-black mt-0.5 tabular-nums ${diff > 0 ? 'text-emerald-500' : diff < 0 ? 'text-rose-500' : ''}`;
-
-  renderEvolutionCharts(history);
-}
-
-function renderEvolutionCharts(historyInput) {
-  if (!ui.compareStudent || typeof window.Chart === 'undefined') return;
-  const history = historyInput || getStudentHistory(ui.compareStudent, ui.evoFilter);
-  if (!history.length) return;
-  const p = getChartPalette();
-
-  const timelineCanvas = $('chart-student-timeline');
-  if (timelineCanvas) {
-    destroyChart('studentTimeline');
-    const labels = history.map((ev) => (ev.taskTitle.length > 14 ? `${ev.taskTitle.slice(0, 13)}…` : ev.taskTitle));
-    const values = history.map((ev) => Number((ev.totalGrade || 0).toFixed(2)));
-    const dates = history.map((ev) => new Date(ev.date).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }));
-    const barColors = history.map((ev) => (ev.modality === 'escrita' ? 'rgba(99, 102, 241, 0.85)' : 'rgba(13, 148, 136, 0.85)'));
-
-    charts.studentTimeline = new window.Chart(timelineCanvas, {
-      data: {
-        labels,
-        datasets: [
-          {
-            type: 'bar',
-            label: 'Nota',
-            data: values,
-            backgroundColor: barColors,
-            borderRadius: 8,
-            maxBarThickness: 42,
-            order: 2
-          },
-          {
-            type: 'line',
-            label: 'Tendencia',
-            data: values,
-            borderColor: p.line,
-            backgroundColor: '#f59e0b',
-            borderWidth: 2.5,
-            tension: 0.25,
-            pointRadius: 4.5,
-            pointBackgroundColor: '#f59e0b',
-            order: 1
-          }
-        ]
-      },
-      plugins: [referenceLinePlugin],
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          referenceLine: { axis: 'y', value: 5, color: '#f59e0b' },
-          tooltip: {
-            backgroundColor: p.tooltipBg,
-            titleColor: p.tooltipText,
-            bodyColor: p.tooltipText,
-            borderColor: p.tooltipBorder,
-            borderWidth: 1,
-            callbacks: {
-              title: (items) => {
-                const idx = items[0].dataIndex;
-                const ev = history[idx];
-                return `[${MODALITY_META[ev.modality === 'escrita' ? 'escrita' : 'oral'].short}] ${ev.taskTitle} (${dates[idx]})`;
-              },
-              label: (ctx) => `${ctx.parsed.y.toFixed(2)} / 10`
-            }
-          }
-        },
-        scales: {
-          x: { grid: { display: false }, ticks: { color: p.tick, font: { size: 11 } } },
-          y: { min: 0, max: 10, ticks: { stepSize: 2, color: p.tick, font: { size: 11 } }, grid: { color: p.grid } }
-        }
-      }
-    });
+    const diffEl = $('evo-kpi-diff');
+    diffEl.textContent = trend.text;
+    diffEl.className = `text-2xl font-black mt-0.5 tabular-nums ${trend.status === 'up' ? 'text-emerald-500' : trend.status === 'down' ? 'text-rose-500' : ''}`;
+    const subEl = $('evo-kpi-diff-sub');
+    if (subEl) subEl.textContent = trend.status === 'insufficient' ? 'Se necesitan ≥2 evals.' : 'Vs. evaluación anterior';
   }
 
-  // Radar de criterios (sin mezclar modalidades ni contar 0)
-  const radarData = computeCriteriaAverages(history, ui.evoFilter);
+  renderEvolutionCharts(history, groupCompat, modality);
+}
+
+function renderEvolutionCharts(historyInput, groupInput, modalityInput) {
+  if (!ui.compareStudent || typeof window.Chart === 'undefined') return;
+  const ctx = historyInput
+    ? { history: historyInput, groupCompat: groupInput || [], modality: modalityInput || ui.evoFilter }
+    : getCompatibleEvolutionHistory(ui.compareStudent, ui.evoFilter);
+  const { history, groupCompat, modality } = ctx;
+  if (!history.length) return;
+
+  const theme = getChartTheme();
+  const modColor = modality === 'oral' ? theme.oral : theme.escrita;
+  const modSoft = modality === 'oral' ? 'rgba(13,148,136,0.18)' : 'rgba(79,70,229,0.18)';
+
+  const timelineCanvas = $('chart-student-timeline');
+  const timelineEmpty = $('empty-student-timeline');
+  if (timelineCanvas) {
+    destroyChart('studentTimeline');
+    if (history.length < 2) {
+      setChartEmptyState(timelineCanvas, timelineEmpty, {
+        title: 'Se necesitan al menos 2 evaluaciones para trazar la tendencia',
+        text: `Solo hay 1 registro de ${MODALITY_META[modality].label} (${formatDecimal(history[0].totalGrade, 2)}/10).`
+      });
+    } else {
+      setChartEmptyState(timelineCanvas, timelineEmpty, null);
+      const labels = history.map((ev) => (ev.taskTitle.length > 14 ? `${ev.taskTitle.slice(0, 13)}…` : ev.taskTitle));
+      const values = history.map((ev) => (isValidScore(ev.totalGrade) ? Number(ev.totalGrade.toFixed(2)) : null));
+      const dates = history.map((ev) => formatShortDate(ev.date));
+      const groupMeanAll = meanOrNull(groupCompat.map((e) => e.totalGrade), 2);
+      const groupRefValues = history.map((ev) => {
+        const dk = toDateKey(ev.date);
+        const tk = String(ev.taskTitle || '').trim().toLowerCase();
+        const same = groupCompat.filter((g) => toDateKey(g.date) === dk && String(g.taskTitle || '').trim().toLowerCase() === tk);
+        return same.length >= 2 ? meanOrNull(same.map((g) => g.totalGrade), 2) : groupMeanAll;
+      });
+
+      charts.studentTimeline = new window.Chart(timelineCanvas, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            createBarDataset({ label: 'Nota', data: values, backgroundColor: modSoft, borderColor: modColor, borderWidth: 1, maxBarThickness: 32, order: CHART_LAYERS.BAR_PRIMARY }),
+            createRefLineDataset({ label: `Media grupo (${MODALITY_META[modality].short})`, data: groupRefValues, color: theme.ref, order: CHART_LAYERS.LINE_REFERENCE }),
+            createLineDataset({ label: ui.compareStudent, data: values, color: modColor, order: CHART_LAYERS.LINE_PRIMARY })
+          ]
+        },
+        plugins: [sdReferencePlugin],
+        options: baseChartOptions(theme, {
+          plugins: {
+            sdReference: { lines: [{ axis: 'y', value: 5, color: theme.threshold, label: 'SU' }] },
+            tooltip: {
+              callbacks: {
+                title: (items) => {
+                  const idx = items[0].dataIndex;
+                  return `[${MODALITY_META[modality].short}] ${history[idx].taskTitle} (${dates[idx]})`;
+                },
+                label: (ctx) => {
+                  if (ctx.dataset.type === 'bar') return null;
+                  const v = ctx.parsed.y;
+                  return isValidScore(v) ? `${ctx.dataset.label}: ${formatDecimal(v, 2)} / 10` : `${ctx.dataset.label}: Sin dato`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: theme.tick, font: { size: 10.5 } } },
+            y: { min: 0, max: 10, ticks: { stepSize: 2, color: theme.tick, font: { size: 11 } }, grid: { color: theme.grid } }
+          }
+        })
+      });
+    }
+  }
+
+  const radarData = computeCriteriaAverages(history, modality);
+  const groupRadarMap = new Map(computeCriteriaAverages(groupCompat, modality).map((r) => [r.fullName, r.media]));
   const radarWrap = $('evo-radar-wrap');
   const radarFallback = $('evo-radar-fallback');
   const radarCanvas = $('chart-student-radar');
@@ -2465,36 +2823,44 @@ function renderEvolutionCharts(historyInput) {
   if (radarData.length >= 3 && radarCanvas) {
     radarWrap.classList.remove('hidden');
     radarFallback.classList.add('hidden');
-    radarFallback.classList.remove('flex');
+    radarFallback.style.display = 'none';
     destroyChart('studentRadar');
     charts.studentRadar = new window.Chart(radarCanvas, {
       type: 'radar',
       data: {
         labels: radarData.map((r) => (r.fullName.length > 18 ? `${r.fullName.slice(0, 17)}…` : r.fullName)),
-        datasets: [{
-          label: 'Media / 10',
-          data: radarData.map((r) => r.media),
-          borderColor: ui.evoFilter === 'escrita' ? '#6366f1' : '#0d9488',
-          backgroundColor: ui.evoFilter === 'escrita' ? 'rgba(99, 102, 241, 0.25)' : 'rgba(13, 148, 136, 0.25)',
-          borderWidth: 2,
-          pointBackgroundColor: ui.evoFilter === 'escrita' ? '#6366f1' : '#0d9488',
-          pointRadius: 3
-        }]
+        datasets: [
+          {
+            label: ui.compareStudent,
+            data: radarData.map((r) => r.media),
+            borderColor: modColor,
+            backgroundColor: modSoft,
+            borderWidth: 2.5,
+            pointBackgroundColor: modColor,
+            pointRadius: 3.5,
+            order: CHART_LAYERS.LINE_PRIMARY
+          },
+          {
+            label: 'Media del grupo',
+            data: radarData.map((r) => groupRadarMap.get(r.fullName) ?? null),
+            borderColor: theme.ref,
+            backgroundColor: 'transparent',
+            borderDash: [5, 4],
+            borderWidth: 2,
+            pointBackgroundColor: theme.surface,
+            pointBorderColor: theme.ref,
+            pointRadius: 3,
+            order: CHART_LAYERS.LINE_REFERENCE
+          }
+        ]
       },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
+      options: baseChartOptions(theme, {
+        interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: { display: false },
           tooltip: {
-            backgroundColor: p.tooltipBg,
-            titleColor: p.tooltipText,
-            bodyColor: p.tooltipText,
-            borderColor: p.tooltipBorder,
-            borderWidth: 1,
             callbacks: {
               title: (items) => radarData[items[0].dataIndex].fullName,
-              label: (ctx) => `${ctx.parsed.r.toFixed(2)} / 10 (n=${radarData[ctx.dataIndex].count})`
+              label: (ctx) => isValidScore(ctx.parsed.r) ? `${ctx.dataset.label}: ${formatDecimal(ctx.parsed.r, 2)} / 10` : `${ctx.dataset.label}: Sin dato`
             }
           }
         },
@@ -2503,26 +2869,26 @@ function renderEvolutionCharts(historyInput) {
             min: 0,
             max: 10,
             ticks: { stepSize: 2, display: false },
-            grid: { color: p.grid },
-            angleLines: { color: p.grid },
-            pointLabels: { color: p.tickStrong, font: { size: 9.5 } }
+            grid: { color: theme.grid },
+            angleLines: { color: theme.grid },
+            pointLabels: { color: theme.text, font: { size: 9.5 } }
           }
         }
-      }
+      })
     });
   } else {
     destroyChart('studentRadar');
     radarWrap?.classList.add('hidden');
     if (radarFallback) {
       radarFallback.classList.remove('hidden');
-      radarFallback.classList.add('flex');
+      radarFallback.style.display = 'flex';
     }
   }
 }
 
 function renderActiveCharts() {
-  if (ui.activeView === 'analytics') renderAnalyticsCharts();
-  if (ui.compareStudent) renderEvolutionCharts();
+  if (ui.activeView === 'analytics') renderAnalyticsView();
+  if (ui.compareStudent) renderEvolutionContent();
 }
 
 // ============================================================================
@@ -3619,11 +3985,33 @@ function bindEvents() {
     btn.addEventListener('click', () => { ui.studentsFilter = btn.getAttribute('data-students-filter'); renderStudentsView(); });
   });
   document.querySelectorAll('.analytics-filter-btn').forEach((btn) => {
-    btn.addEventListener('click', () => { ui.analyticsFilter = btn.getAttribute('data-analytics-filter'); renderAnalyticsView(); });
+    btn.addEventListener('click', () => {
+      ui.analyticsFilter = btn.getAttribute('data-analytics-filter');
+      ui.analyticsRubricSig = 'auto';
+      renderAnalyticsView();
+    });
   });
   document.querySelectorAll('.evo-filter-btn').forEach((btn) => {
     btn.addEventListener('click', () => { ui.evoFilter = btn.getAttribute('data-evo-filter'); renderEvolutionContent(); });
   });
+  if ($('analytics-student-filter')) {
+    $('analytics-student-filter').addEventListener('change', (e) => {
+      ui.analyticsStudent = e.target.value;
+      renderAnalyticsView();
+    });
+  }
+  if ($('analytics-range-filter')) {
+    $('analytics-range-filter').addEventListener('change', (e) => {
+      ui.analyticsRange = e.target.value;
+      renderAnalyticsView();
+    });
+  }
+  if ($('analytics-rubric-filter')) {
+    $('analytics-rubric-filter').addEventListener('change', (e) => {
+      ui.analyticsRubricSig = e.target.value;
+      renderAnalyticsView();
+    });
+  }
 
   // Cursos
   $('courses-list').addEventListener('click', (e) => {

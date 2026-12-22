@@ -10,6 +10,8 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="../shared/charts-theme.css" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -51,6 +53,10 @@
           <button type="button" class="nav-tab" data-view="summary">
             <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
             <span>Resumen</span>
+          </button>
+          <button type="button" class="nav-tab" data-view="analytics">
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+            <span>Analítica</span>
           </button>
           <button type="button" class="nav-tab" data-view="settings">
             <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
@@ -480,6 +486,82 @@
       </section>
 
       <!-- ================================================================ -->
+      <!-- VISTA ANALÍTICA Y COBERTURA (Chart.js)                           -->
+      <!-- ================================================================ -->
+      <section id="view-analytics" class="view-panel hidden">
+        <div class="diario-analytics-stack">
+          <div class="sd-analytics-filters no-print">
+            <div class="sd-filter-field">
+              <label for="analytics-group-select">Grupo</label>
+              <select id="analytics-group-select"></select>
+            </div>
+            <div class="sd-filter-field">
+              <label for="analytics-term-select">Trimestre</label>
+              <select id="analytics-term-select">
+                <option value="all">Todos (T1–T3)</option>
+                <option value="T1">T1</option>
+                <option value="T2">T2</option>
+                <option value="T3">T3</option>
+              </select>
+            </div>
+            <div class="sd-filter-field">
+              <label for="analytics-student-select">Código de alumno</label>
+              <select id="analytics-student-select"></select>
+            </div>
+            <div class="sd-filter-field">
+              <label for="analytics-blind-days">Alerta sin apunte</label>
+              <select id="analytics-blind-days">
+                <option value="14">Más de 14 días</option>
+                <option value="21">Más de 21 días</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="diario-kpi-strip" class="sd-kpi-strip"></div>
+
+          <div class="diario-charts-row-2">
+            <div class="sd-chart-card">
+              <h3 class="sd-chart-title">Frecuencia por categoría y por semana</h3>
+              <p id="diario-weekly-desc" class="sd-chart-desc">Barras apiladas por categoría y línea de tendencia semanal por delante.</p>
+              <div class="sd-chart-box-lg">
+                <canvas id="chart-diario-weekly"></canvas>
+                <div id="empty-diario-weekly" class="sd-chart-empty"></div>
+              </div>
+            </div>
+
+            <div class="sd-chart-card">
+              <h3 class="sd-chart-title">Balance de polaridad</h3>
+              <p class="sd-chart-desc">Proporción entre logro, observación neutra y atención / apoyo.</p>
+              <div class="sd-chart-box-lg">
+                <canvas id="chart-diario-polarity"></canvas>
+                <div id="empty-diario-polarity" class="sd-chart-empty"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="diario-charts-row-2">
+            <div class="sd-chart-card">
+              <h3 class="sd-chart-title">Etiquetas por categoría</h3>
+              <p class="sd-chart-desc">Recuento de etiquetas usadas (pasa el cursor para ver las más frecuentes).</p>
+              <div class="sd-chart-box">
+                <canvas id="chart-diario-categories"></canvas>
+                <div id="empty-diario-categories" class="sd-chart-empty"></div>
+              </div>
+            </div>
+
+            <div class="sd-chart-card">
+              <h3 class="sd-chart-title">Cobertura del grupo · puntos ciegos</h3>
+              <p id="diario-coverage-desc" class="sd-chart-desc">Códigos ordenados de menor a mayor cobertura para detectar quién lleva más días sin apunte.</p>
+              <div id="diario-coverage-box" class="sd-chart-box">
+                <canvas id="chart-diario-coverage"></canvas>
+                <div id="empty-diario-coverage" class="sd-chart-empty"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
       <!-- VISTA 4: CONFIGURACIÓN Y COPIAS                                  -->
       <!-- ================================================================ -->
       <section id="view-settings" class="view-panel hidden">
@@ -668,6 +750,10 @@
       <button type="button" class="bottom-tab" data-view="summary">
         <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
         <span>Resumen</span>
+      </button>
+      <button type="button" class="bottom-tab" data-view="analytics">
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        <span>Analítica</span>
       </button>
       <button type="button" class="bottom-tab" data-view="settings">
         <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>

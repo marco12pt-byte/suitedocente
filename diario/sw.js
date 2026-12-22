@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'diario-';
-const CACHE_NAME = 'diario-v1';
+const CACHE_NAME = 'diario-v2';
 
 const ASSETS = [
   './',
@@ -8,7 +8,12 @@ const ASSETS = [
   './app.js',
   './manifest.json',
   './icon.svg',
-  '../shared/firebase.js'
+  '../shared/firebase.js',
+  '../shared/apps-registry.js',
+  '../shared/core-store.js',
+  '../shared/core-bridge.js',
+  '../shared/app-switcher.js',
+  '../shared/app-switcher.css'
 ];
 
 self.addEventListener('install', (event) => {

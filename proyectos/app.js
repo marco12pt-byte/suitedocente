@@ -1,5 +1,79 @@
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
 import { openCutoutModal } from '../shared/recortables.js';
+import { mountAppSwitcher } from '../shared/app-switcher.js';
+import {
+  fetchCoreDataForApp,
+  getActiveGroups,
+  getStudentsByGroup,
+  getStudentSupportTags,
+  openCoreSyncPreviewModal,
+  renderSupportChipsHtml
+} from '../shared/core-bridge.js';
+
+let coreData = null;
+
+function extractGradeFromCoreGroup(group) {
+  const m = `${(group && group.course) || ''} ${(group && group.name) || ''}`.match(/([1-6])\s*[º°.]?\s*(?:ep|primaria)/i);
+  return m ? `${m[1]}º EP` : '3º EP';
+}
+
+function populateNewProjCoreGroups() {
+  const sel = $('new-proj-core-group');
+  if (!sel) return;
+  const groups = getActiveGroups(coreData || {});
+  sel.innerHTML = '<option value="">Copiar del proyecto actual</option>' +
+    groups.map((g) => {
+      const cnt = getStudentsByGroup(coreData, g.id, { includeInactive: false }).length;
+      return `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)} (${cnt} códigos)</option>`;
+    }).join('');
+}
+
+function refreshCoreData(uid = null) {
+  return fetchCoreDataForApp({ uid })
+    .then((data) => {
+      coreData = data;
+      populateNewProjCoreGroups();
+      if (ui.activeView === 'projects') renderProjectsView();
+      else if (ui.activeView === 'evaluate') renderEvaluateView();
+      return data;
+    })
+    .catch(() => coreData);
+}
+
+function openProyectosCoreSync() {
+  const proj = getActiveProject();
+  if (!proj) return;
+  openCoreSyncPreviewModal({
+    appTitle: `Proyectos (${proj.title})`,
+    coreData,
+    computePreview(selectedGroups) {
+      const existing = new Set((proj.studentPool || []).map((c) => c.toLowerCase()));
+      const lines = [];
+      selectedGroups.forEach((g) => {
+        const list = getStudentsByGroup(coreData, g.id, { includeInactive: false });
+        const toAdd = list.filter((cs) => !existing.has(cs.code.toLowerCase())).length;
+        lines.push(`«${g.name}»: +${toAdd} código(s) nuevo(s) al pool de «${proj.title}».`);
+      });
+      return { lines };
+    },
+    onConfirm(selectedGroups) {
+      const existing = new Set((proj.studentPool || []).map((c) => c.toLowerCase()));
+      let added = 0;
+      selectedGroups.forEach((g) => {
+        getStudentsByGroup(coreData, g.id, { includeInactive: false }).forEach((cs) => {
+          if (!existing.has(cs.code.toLowerCase())) {
+            proj.studentPool.push(cs.code);
+            existing.add(cs.code.toLowerCase());
+            added++;
+          }
+        });
+      });
+      saveState({ touchUpdatedAt: true, syncCloud: true });
+      renderAll();
+      showToast(`Sincronizado: +${added} código(s) añadidos al proyecto.`);
+    }
+  });
+}
 
 // ============================================================================
 // CONSTANTES DE AISLAMIENTO POR SLUG ('proyectos')
@@ -940,7 +1014,10 @@ const cloudSync = createFirebaseSync({
     } catch (_) {}
   },
   onStatusChange: (mode, label) => setSyncStatus(mode, label),
-  onAuthChange: () => renderCloudModal(),
+  onAuthChange: (user) => {
+    renderCloudModal();
+    refreshCoreData(user ? user.uid : null);
+  },
   onPermissionDenied: () => {
     showToast('Nube reservada al titular. Tu trabajo continúa seguro en modo local.', 'info');
   }
@@ -1168,6 +1245,7 @@ function renderProjectsView() {
             : 'bg-slate-100 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200'
         }">
           ${escapeHtml(code)}
+          ${renderSupportChipsHtml(getStudentSupportTags(coreData, code, proj.grade), { compact: true })}
           <button type="button" data-remove-pool="${escapeHtml(code)}" class="ml-0.5 text-slate-400 hover:text-rose-600 font-bold" title="Quitar código">&times;</button>
         </span>`;
       }).join('')
@@ -1246,7 +1324,10 @@ function renderProjectsView() {
               ${team.members.length
                 ? team.members.map((m, mIdx) => `
                     <div class="flex flex-wrap items-center gap-2 p-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800">
-                      <span class="font-mono text-xs font-bold text-slate-800 dark:text-zinc-100 min-w-[68px]">${escapeHtml(m.code)}</span>
+                      <span class="inline-flex flex-wrap items-center gap-1.5 min-w-[68px]">
+                        <span class="font-mono text-xs font-bold text-slate-800 dark:text-zinc-100">${escapeHtml(m.code)}</span>
+                        ${renderSupportChipsHtml(getStudentSupportTags(coreData, m.code, proj.grade), { compact: true })}
+                      </span>
                       <select data-member-role="${escapeHtml(team.id)}|${mIdx}" class="flex-1 min-w-[120px] px-2 py-1 rounded-lg border text-xs bg-slate-50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-700">
                         ${roleOpts(m.roleId)}
                       </select>
@@ -1489,6 +1570,7 @@ function renderEvaluateView() {
         <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div class="flex items-center gap-2.5 min-w-0">
             <span class="font-mono text-xs font-extrabold px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-900">${escapeHtml(member.code)}</span>
+            ${renderSupportChipsHtml(getStudentSupportTags(coreData, member.code, proj.grade), { compact: true })}
             <span class="text-xs font-semibold text-slate-600 dark:text-zinc-300">${escapeHtml(role.name)}</span>
             ${member.adaptedAccess !== 'Estándar' ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300">${escapeHtml(member.adaptedAccess)}</span>` : ''}
             ${res.hasOverride ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300">Ajustado</span>' : ''}
@@ -2847,10 +2929,21 @@ function bindEvents() {
   // Nuevo proyecto
   const openNewProj = () => {
     $('new-proj-title').value = '';
+    populateNewProjCoreGroups();
     openModal('modal-new-project');
   };
   $('btn-new-project-top').addEventListener('click', openNewProj);
   $('btn-new-project-bottom').addEventListener('click', openNewProj);
+  if ($('btn-sync-core')) $('btn-sync-core').addEventListener('click', openProyectosCoreSync);
+  if ($('btn-sync-core-pool')) $('btn-sync-core-pool').addEventListener('click', openProyectosCoreSync);
+  if ($('new-proj-core-group')) {
+    $('new-proj-core-group').addEventListener('change', () => {
+      const gid = $('new-proj-core-group').value;
+      if (!gid) return;
+      const g = getActiveGroups(coreData || {}).find((x) => x.id === gid);
+      if (g) $('new-proj-grade').value = extractGradeFromCoreGroup(g);
+    });
+  }
   $('new-proj-wp').addEventListener('input', (e) => {
     const wp = clamp(e.target.value, 0, 100);
     $('new-proj-wt').value = 100 - wp;
@@ -2875,7 +2968,9 @@ function bindEvents() {
       term: $('new-proj-term').value,
       productWeight: wp,
       teamworkWeight: 100 - wp,
-      studentPool: active ? active.studentPool.slice() : [],
+      studentPool: ($('new-proj-core-group')?.value)
+        ? getStudentsByGroup(coreData, $('new-proj-core-group').value, { includeInactive: false }).map((cs) => cs.code)
+        : (active ? active.studentPool.slice() : []),
       rolesCatalog: buildDefaultRoles(),
       guidingQuestions: [],
       teams: [],
@@ -3436,10 +3531,12 @@ function bindEvents() {
 // ARRANQUE
 // ============================================================================
 function init() {
+  mountAppSwitcher({ currentSlug: SLUG });
   loadInitialData();
   applyTheme();
   bindEvents();
   renderAll();
+  refreshCoreData(null);
   syncAiSettingsFields();
 
   if (cloudSync.getEffectiveConfig()) {

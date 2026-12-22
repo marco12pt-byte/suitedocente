@@ -1,4 +1,212 @@
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
+import { mountAppSwitcher } from '../shared/app-switcher.js';
+import {
+  fetchCoreDataForApp,
+  getActiveGroups,
+  getStudentsByGroup,
+  getStudentSupportTags,
+  openCoreSyncPreviewModal,
+  renderSupportChipsHtml
+} from '../shared/core-bridge.js';
+
+const STORAGE_KEY_OFFLINE_QUEUE = 'diario_offline_queue';
+let coreData = null;
+let offlineQueue = [];
+
+function loadOfflineQueue() {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY_OFFLINE_QUEUE);
+    const parsed = raw ? JSON.parse(raw) : [];
+    offlineQueue = Array.isArray(parsed) ? parsed.filter((x) => x && x.id && x.entry) : [];
+  } catch (_) {
+    offlineQueue = [];
+  }
+  renderOfflineQueueBar();
+}
+
+function persistOfflineQueue() {
+  try {
+    window.localStorage.setItem(STORAGE_KEY_OFFLINE_QUEUE, JSON.stringify(offlineQueue));
+  } catch (_) {}
+  renderOfflineQueueBar();
+}
+
+function enqueueOfflineEntries(entries = []) {
+  const map = new Map(offlineQueue.map((item) => [item.id, item]));
+  entries.forEach((entry) => {
+    if (!entry || !entry.id) return;
+    const prev = map.get(entry.id);
+    const nextTs = Date.parse(entry.updatedAt || entry.createdAt || 0) || Date.now();
+    const prevTs = prev ? (Date.parse(prev.updatedAt || 0) || 0) : 0;
+    if (!prev || nextTs >= prevTs) {
+      map.set(entry.id, { id: entry.id, updatedAt: entry.updatedAt || new Date().toISOString(), entry: { ...entry } });
+    }
+  });
+  offlineQueue = Array.from(map.values());
+  persistOfflineQueue();
+}
+
+function clearOfflineQueue() {
+  if (!offlineQueue.length) return;
+  offlineQueue = [];
+  persistOfflineQueue();
+}
+
+function mergePendingQueueIntoState() {
+  if (!offlineQueue.length) return false;
+  let changed = false;
+  const byId = new Map(state.entries.map((e) => [e.id, e]));
+  offlineQueue.forEach((item) => {
+    const existing = byId.get(item.id);
+    const itemTs = Date.parse(item.updatedAt || item.entry.updatedAt || item.entry.createdAt || 0) || 0;
+    const exTs = existing ? (Date.parse(existing.updatedAt || existing.createdAt || 0) || 0) : -1;
+    if (!existing || itemTs > exTs) {
+      if (existing) {
+        const idx = state.entries.findIndex((e) => e.id === item.id);
+        if (idx >= 0) state.entries[idx] = { ...item.entry };
+      } else {
+        state.entries.unshift({ ...item.entry });
+      }
+      changed = true;
+    }
+  });
+  return changed;
+}
+
+function renderOfflineQueueBar() {
+  const bar = $('offline-queue-bar');
+  const txt = $('offline-queue-text');
+  const btn = $('btn-flush-queue');
+  if (!bar || !txt) return;
+  const n = offlineQueue.length;
+  bar.classList.toggle('hidden', n === 0);
+  if (n > 0) {
+    const statusHint = navigator.onLine ? (cloudSync.isConnected() ? 'listos para subir' : 'guardados en local') : 'sin conexión';
+    txt.textContent = `⏳ ${n} ${n === 1 ? 'pendiente' : 'pendientes'} de sincronizar (${statusHint})`;
+    if (btn) btn.disabled = !navigator.onLine;
+  }
+}
+
+async function flushOfflineQueue({ manual = false } = {}) {
+  if (!offlineQueue.length) {
+    if (manual) showToast('No hay apuntes pendientes en la cola.', 'success');
+    return;
+  }
+  if (!navigator.onLine) {
+    if (manual) showToast('Sigues sin conexión. Los apuntes permanecen seguros en la cola local.', 'info');
+    renderOfflineQueueBar();
+    return;
+  }
+  mergePendingQueueIntoState();
+  if (cloudSync.isConnected()) {
+    try {
+      await cloudSync.pushNow();
+      clearOfflineQueue();
+      if (manual) showToast('Cola sincronizada con la nube.', 'success');
+    } catch (_) {
+      renderOfflineQueueBar();
+      if (manual) showToast('No se pudo subir aún. Se reintentará al recuperar conexión.', 'error');
+    }
+  } else {
+    if (manual) {
+      showToast('Apuntes guardados en este navegador. Inicia sesión con Google para subirlos a la nube.', 'info');
+    }
+    renderOfflineQueueBar();
+  }
+}
+
+function getBlindSpotRows(groupId, termFilter) {
+  const threshold = Number(state.config.blindSpotDays) === 21 ? 21 : 14;
+  return getStudentCoverage(groupId, termFilter).filter((r) => r.count === 0 || (typeof r.daysAgo === 'number' && r.daysAgo >= threshold));
+}
+
+function extractGradeFromCoreGroup(group) {
+  const m = `${(group && group.course) || ''} ${(group && group.name) || ''}`.match(/([1-6])\s*[º°.]?\s*(?:ep|primaria)/i);
+  return m ? `${m[1]}º EP` : '3º EP';
+}
+
+function findMatchingDiarioGroup(group) {
+  const gName = String((group && group.name) || '').trim().toLowerCase();
+  return state.groups.find((g) => g.name.toLowerCase() === gName) ||
+    state.groups.find((g) => g.coreGroupId && g.coreGroupId === group.id) ||
+    null;
+}
+
+function populateNewGroupCoreSelect() {
+  const sel = $('new-group-core-group');
+  if (!sel) return;
+  const groups = getActiveGroups(coreData || {});
+  sel.innerHTML = '<option value="">Sin precargar códigos</option>' +
+    groups.map((g) => {
+      const cnt = getStudentsByGroup(coreData, g.id, { includeInactive: false }).length;
+      return `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)} (${cnt})</option>`;
+    }).join('');
+}
+
+function refreshCoreData(uid = null) {
+  return fetchCoreDataForApp({ uid })
+    .then((data) => {
+      coreData = data;
+      populateNewGroupCoreSelect();
+      if (ui.activeView === 'quick') renderQuickView();
+      else if (ui.activeView === 'history') renderHistoryView();
+      else if (ui.activeView === 'summary') renderSummaryView();
+      return data;
+    })
+    .catch(() => coreData);
+}
+
+function openDiarioCoreSync() {
+  openCoreSyncPreviewModal({
+    appTitle: 'Diario de Aula',
+    coreData,
+    showCreateGroupOption: true,
+    createGroupLabel: 'Crear grupo nuevo si no coincide con ninguno existente',
+    createGroupDefault: true,
+    computePreview(selectedGroups, opts) {
+      const lines = [];
+      selectedGroups.forEach((g) => {
+        const csList = getStudentsByGroup(coreData, g.id, { includeInactive: false });
+        const match = findMatchingDiarioGroup(g);
+        if (!match) {
+          lines.push(opts.createMissingGroups
+            ? `Nuevo grupo «${g.name}»: se precargarán ${csList.length} código(s).`
+            : `«${g.name}»: sin grupo coincidente (omitido).`);
+          return;
+        }
+        const existing = new Set(match.students.map((c) => c.toLowerCase()));
+        const toAdd = csList.filter((cs) => !existing.has(cs.code.toLowerCase())).length;
+        lines.push(`«${match.name}»: +${toAdd} código(s) nuevo(s).`);
+      });
+      return { lines };
+    },
+    onConfirm(selectedGroups, opts) {
+      let created = 0;
+      let added = 0;
+      selectedGroups.forEach((g) => {
+        const csList = getStudentsByGroup(coreData, g.id, { includeInactive: false });
+        let target = findMatchingDiarioGroup(g);
+        if (!target) {
+          if (!opts.createMissingGroups) return;
+          target = { id: uid('grp'), name: g.name, grade: extractGradeFromCoreGroup(g), students: [], coreGroupId: g.id };
+          state.groups.push(target);
+          created++;
+        }
+        const existing = new Set(target.students.map((c) => c.toLowerCase()));
+        csList.forEach((cs) => {
+          if (!existing.has(cs.code.toLowerCase())) {
+            target.students.push(cs.code);
+            existing.add(cs.code.toLowerCase());
+            added++;
+          }
+        });
+      });
+      saveState({ touchUpdatedAt: true, syncCloud: true });
+      renderAll();
+      showToast(`Sincronizado: +${added} código(s)${created ? `, +${created} grupo(s)` : ''}.`, 'success');
+    }
+  });
+}
 
 // ============================================================================
 // CONSTANTES DE AISLAMIENTO POR SLUG ('diario')
@@ -220,7 +428,8 @@ const DEFAULT_CONFIG = {
   syncAiKey: true,
   firebaseConfig: null,
   lastSyncAt: null,
-  activeTerm: 'T1'
+  activeTerm: 'T1',
+  blindSpotDays: 14
 };
 
 // ============================================================================
@@ -250,6 +459,7 @@ const ui = {
   undoStack: [], // array de batchIds guardados en la sesión
   coverageSort: 'least', // least | code
   coverageOpen: true,
+  onlyBlindSpots: false,
   filters: {
     groupId: 'all',
     term: 'all',
@@ -502,7 +712,8 @@ function sanitizeConfigForStorage(cfg) {
     syncAiKey: src.syncAiKey !== false,
     firebaseConfig: src.firebaseConfig && src.firebaseConfig.apiKey ? src.firebaseConfig : null,
     lastSyncAt: src.lastSyncAt || null,
-    activeTerm: TERMS.includes(src.activeTerm) ? src.activeTerm : 'T1'
+    activeTerm: TERMS.includes(src.activeTerm) ? src.activeTerm : 'T1',
+    blindSpotDays: Number(src.blindSpotDays) === 21 ? 21 : 14
   };
 }
 
@@ -741,6 +952,7 @@ function applyRemoteData(remoteData) {
   state.activeGroupId = norm.activeGroupId;
   state.catalog = norm.catalog;
   state.entries = norm.entries;
+  mergePendingQueueIntoState();
   state.tutoringSheets = norm.tutoringSheets;
 
   const preservedFirebaseConfig = state.config.firebaseConfig;
@@ -815,9 +1027,20 @@ const cloudSync = createFirebaseSync({
     try {
       window.localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(sanitizeConfigForStorage(state.config)));
     } catch (_) {}
+    clearOfflineQueue();
   },
-  onStatusChange: (mode, label) => setSyncStatus(mode, label),
-  onAuthChange: () => renderCloudModal(),
+  onStatusChange: (mode, label) => {
+    setSyncStatus(mode, label);
+    renderOfflineQueueBar();
+  },
+  onAuthChange: (user) => {
+    renderCloudModal();
+    refreshCoreData(user ? user.uid : null);
+    renderOfflineQueueBar();
+    if (user && navigator.onLine && offlineQueue.length) {
+      flushOfflineQueue({ manual: false });
+    }
+  },
   onPermissionDenied: () => {
     showToast('Nube reservada al titular. Tu trabajo continúa seguro en modo local.', 'info');
   }
@@ -1027,18 +1250,56 @@ function renderQuickView() {
     } else {
       emptyEl.classList.add('hidden');
       const cov = getStudentCoverage(group.id, ui.quickTerm);
-      const covMap = new Map(cov.map((r) => [r.code, r.count]));
-      grid.innerHTML = group.students.map((code) => {
-        const isSel = ui.quickSelectedStudents.has(code);
-        const count = covMap.get(code) || 0;
-        return `
-          <button type="button" class="student-btn ${isSel ? 'is-selected' : ''}" data-student-code="${escapeHtml(code)}" aria-pressed="${isSel}">
-            <span class="student-code">${escapeHtml(code)}</span>
-            <span class="student-count ${count === 0 ? 'is-zero' : ''}">${count}</span>
-          </button>
-        `;
-      }).join('');
+      const covMap = new Map(cov.map((r) => [r.code, r]));
+      const threshold = Number(state.config.blindSpotDays) === 21 ? 21 : 14;
+      const blindCodes = new Set(getBlindSpotRows(group.id, ui.quickTerm).map((r) => r.code));
+      const bsSummary = $('blind-spots-summary');
+      const bsSelect = $('blind-spot-days');
+      const bsBtn = $('btn-filter-blind-spots');
+      if (bsSelect) bsSelect.value = String(threshold);
+      if (bsSummary) {
+        bsSummary.textContent = blindCodes.size
+          ? `Puntos ciegos (≥${threshold} d): ${blindCodes.size} ${blindCodes.size === 1 ? 'código sin seguimiento' : 'códigos sin seguimiento'}`
+          : `Seguimiento equilibrado (0 puntos ciegos ≥${threshold} d)`;
+      }
+      if (bsBtn) {
+        bsBtn.textContent = ui.onlyBlindSpots ? 'Mostrar todos' : `Solo puntos ciegos (${blindCodes.size})`;
+        bsBtn.classList.toggle('is-active-filter', ui.onlyBlindSpots);
+      }
+
+      const codesToRender = ui.onlyBlindSpots
+        ? group.students.filter((c) => blindCodes.has(c))
+        : group.students;
+
+      grid.innerHTML = codesToRender.length
+        ? codesToRender.map((code) => {
+            const isSel = ui.quickSelectedStudents.has(code);
+            const row = covMap.get(code);
+            const count = row ? row.count : 0;
+            const isBlind = blindCodes.has(code);
+            const hasSupport = getStudentSupportTags(coreData, code, group.name).length > 0;
+            return `
+              <button type="button" class="student-btn ${isSel ? 'is-selected' : ''} ${isBlind ? 'is-blind-spot' : ''}" data-student-code="${escapeHtml(code)}" aria-pressed="${isSel}" title="${isBlind ? `Sin registro ≥${threshold} días` : ''}">
+                <span class="student-code">${escapeHtml(code)}${hasSupport ? '<span class="student-support-dot no-print" title="Con apoyos funcionales"></span>' : ''}</span>
+                <span class="student-count ${count === 0 ? 'is-zero' : ''}">${count}</span>
+              </button>
+            `;
+          }).join('')
+        : '<p class="empty-hint">No hay puntos ciegos con este umbral.</p>';
     }
+  }
+
+  const selSupportStrip = $('quick-selected-support-chips');
+  if (selSupportStrip) {
+    const selList = Array.from(ui.quickSelectedStudents);
+    const items = selList
+      .map((code) => {
+        const tags = getStudentSupportTags(coreData, code, group ? group.name : '');
+        return tags.length ? `<span class="quick-support-item"><strong>${escapeHtml(code)}:</strong> ${renderSupportChipsHtml(tags, { compact: true })}</span>` : '';
+      })
+      .filter(Boolean);
+    selSupportStrip.innerHTML = items.join('');
+    selSupportStrip.classList.toggle('hidden', items.length === 0);
   }
 
   const selCount = ui.quickSelectedStudents.size;
@@ -1212,6 +1473,9 @@ function saveQuickEntry() {
   if (noteInput) noteInput.value = '';
 
   saveState({ touchUpdatedAt: true, syncCloud: true });
+  if (!navigator.onLine || !cloudSync.isConnected()) {
+    enqueueOfflineEntries(created);
+  }
   updateNavBadges();
   renderQuickView();
   if (ui.activeView === 'history') renderHistoryView();
@@ -1349,11 +1613,18 @@ function renderHistoryView() {
     } else {
       covRows.sort((a, b) => a.code.localeCompare(b.code));
     }
+    const threshold = Number(state.config.blindSpotDays) === 21 ? 21 : 14;
+    const bsBadge = $('blind-spots-history-badge');
+    const bsCount = covRows.filter((r) => r.count === 0 || (typeof r.daysAgo === 'number' && r.daysAgo >= threshold)).length;
+    if (bsBadge) {
+      bsBadge.textContent = bsCount ? `· ${bsCount} punto(s) ciego(s) ≥${threshold} d` : `· 0 puntos ciegos (≥${threshold} d)`;
+    }
     covGrid.innerHTML = covRows.map((row) => {
       const isFiltered = ui.filters.studentCode === row.code;
       const isMissing = row.count === 0;
+      const isBlind = isMissing || (typeof row.daysAgo === 'number' && row.daysAgo >= threshold);
       return `
-        <button type="button" class="cov-card ${isFiltered ? 'is-filtered' : ''} ${isMissing && !isFiltered ? 'is-missing' : ''}" data-cov-student="${escapeHtml(row.code)}">
+        <button type="button" class="cov-card ${isFiltered ? 'is-filtered' : ''} ${isMissing && !isFiltered ? 'is-missing' : ''} ${isBlind && !isFiltered ? 'is-blind-spot' : ''}" data-cov-student="${escapeHtml(row.code)}">
           <div class="cov-top">
             <span class="cov-code">${escapeHtml(row.code)}</span>
             <span class="cov-count">${row.count}</span>
@@ -1406,6 +1677,7 @@ function renderHistoryView() {
           <div class="entry-head">
             <div class="entry-meta">
               <span class="entry-student-pill">${escapeHtml(e.studentCode)}</span>
+              ${renderSupportChipsHtml(getStudentSupportTags(coreData, e.studentCode, grp ? grp.name : ''), { compact: true })}
               <span class="meta-pill">${escapeHtml(e.term)}</span>
               ${e.subject ? `<span class="meta-pill">${escapeHtml(e.subject)}</span>` : ''}
               ${ui.filters.groupId === 'all' && grp ? `<span class="meta-pill">${escapeHtml(grp.name)}</span>` : ''}
@@ -1515,6 +1787,8 @@ function deleteEntryById(entryId) {
   if (!target) return;
   if (!window.confirm(`¿Eliminar esta observación de ${target.studentCode}?`)) return;
   state.entries = state.entries.filter((e) => e.id !== entryId);
+  offlineQueue = offlineQueue.filter((q) => q.id !== entryId);
+  persistOfflineQueue();
   saveState({ touchUpdatedAt: true, syncCloud: true });
   updateNavBadges();
   closeModal('modal-edit-entry');
@@ -2603,15 +2877,58 @@ function bindEvents() {
     e.preventDefault();
     const name = ($('new-group-name').value || '').trim();
     const grade = $('new-group-grade').value || '3º EP';
+    const coreGroupId = $('new-group-core-group')?.value || '';
     if (!name) return;
-    const newGrp = { id: uid('grp'), name, grade, students: [] };
+    const preloaded = coreGroupId
+      ? getStudentsByGroup(coreData, coreGroupId, { includeInactive: false }).map((cs) => cs.code)
+      : [];
+    const newGrp = { id: uid('grp'), name, grade, students: preloaded, coreGroupId: coreGroupId || null };
     state.groups.push(newGrp);
     ui.settingsGroupId = newGrp.id;
     state.activeGroupId = newGrp.id;
     $('new-group-name').value = '';
+    if ($('new-group-core-group')) $('new-group-core-group').value = '';
     saveState({ touchUpdatedAt: true, syncCloud: true });
     renderAll();
-    showToast(`Grupo "${name}" creado.`, 'success');
+    showToast(`Grupo "${name}" creado${preloaded.length ? ` con ${preloaded.length} códigos` : ''}.`, 'success');
+  });
+
+  if ($('btn-sync-core')) $('btn-sync-core').addEventListener('click', openDiarioCoreSync);
+  if ($('btn-sync-core-quick')) $('btn-sync-core-quick').addEventListener('click', openDiarioCoreSync);
+  if ($('new-group-core-group')) {
+    $('new-group-core-group').addEventListener('change', () => {
+      const gid = $('new-group-core-group').value;
+      if (!gid) return;
+      const g = getActiveGroups(coreData || {}).find((x) => x.id === gid);
+      if (!g) return;
+      if (!$('new-group-name').value.trim()) $('new-group-name').value = g.name;
+      $('new-group-grade').value = extractGradeFromCoreGroup(g);
+    });
+  }
+  if ($('blind-spot-days')) {
+    $('blind-spot-days').addEventListener('change', (e) => {
+      state.config.blindSpotDays = Number(e.target.value) === 21 ? 21 : 14;
+      saveState({ touchUpdatedAt: false, syncCloud: false });
+      renderQuickView();
+      if (ui.activeView === 'history') renderHistoryView();
+    });
+  }
+  if ($('btn-filter-blind-spots')) {
+    $('btn-filter-blind-spots').addEventListener('click', () => {
+      ui.onlyBlindSpots = !ui.onlyBlindSpots;
+      renderQuickView();
+    });
+  }
+  if ($('btn-flush-queue')) {
+    $('btn-flush-queue').addEventListener('click', () => flushOfflineQueue({ manual: true }));
+  }
+  window.addEventListener('online', () => { renderOfflineQueueBar(); flushOfflineQueue({ manual: false }); });
+  window.addEventListener('offline', () => renderOfflineQueueBar());
+  window.addEventListener('focus', () => { if (navigator.onLine && offlineQueue.length) flushOfflineQueue({ manual: false }); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && navigator.onLine && offlineQueue.length) {
+      flushOfflineQueue({ manual: false });
+    }
   });
 
   $('btn-rename-group').addEventListener('click', () => {
@@ -2950,11 +3267,14 @@ function registerServiceWorker() {
 }
 
 function init() {
+  mountAppSwitcher({ currentSlug: SLUG });
   loadInitialState();
+  loadOfflineQueue();
   applyTheme();
   bindEvents();
   syncAiModelSelects();
   renderAll();
+  refreshCoreData(null);
   setSyncStatus('local', 'Modo local aislado');
   registerServiceWorker();
 }

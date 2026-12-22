@@ -1,4 +1,198 @@
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
+import { mountAppSwitcher } from '../shared/app-switcher.js';
+import {
+  fetchCoreDataForApp,
+  getActiveGroups,
+  getStudentsByGroup,
+  getStudentSupportTags,
+  openCoreSyncPreviewModal,
+  renderSupportChipsHtml
+} from '../shared/core-bridge.js';
+import { readDiarioEntriesForStudent } from '../shared/cross-reader.js';
+
+const CORE_TAG_PEDAGOGY_GUIDES = {
+  apoyo_visual: 'visual scaffolds and graphic organisers alongside instructions',
+  lectura_adaptada: 'accessible, clearly spaced text formatting and concise phrasing',
+  tiempo_extra: 'flexible pacing and chunked task timing',
+  apoyo_grafomotor: 'spacious writing layout or oral/keyboard response flexibility where appropriate',
+  pautas_paso_a_paso: 'numbered step-by-step routines and brief check-ins to start tasks',
+  enriquecimiento: 'open-ended extension prompts and deeper reasoning challenges',
+  e_adicional: 'key vocabulary previews, word banks and sentence starters'
+};
+
+let coreData = null;
+let diarioImportItems = [];
+
+function extractStageFromCoreGroup(group) {
+  const txt = `${(group && group.course) || ''} ${(group && group.name) || ''}`;
+  if (/[12]\s*[º°.]?\s*(?:ep|primaria)|\by(?:ear)?\s*[23]\b/i.test(txt)) return 'Y2';
+  if (/\by(?:ear)?\s*[789]\b/i.test(txt)) return 'Y7';
+  return 'Y6';
+}
+
+function populateNewCourseCoreSelect() {
+  const sel = document.getElementById('new-course-core-group');
+  if (!sel) return;
+  const groups = getActiveGroups(coreData || {});
+  sel.innerHTML = '<option value="">Crear clase vacía</option>' +
+    groups.map(function (g) {
+      const cnt = getStudentsByGroup(coreData, g.id, { includeInactive: false }).length;
+      return `<option value="${String(g.id).replace(/"/g, '&quot;')}">${String(g.name).replace(/</g, '&lt;')} (${cnt} códigos)</option>`;
+    }).join('');
+}
+
+function renderStudentCoreSupportBar(st) {
+  const bar = document.getElementById('student-core-support-bar');
+  const chipsEl = document.getElementById('student-core-support-chips');
+  if (!bar || !chipsEl) return;
+  if (!st || !st.name) {
+    bar.classList.add('hidden');
+    chipsEl.innerHTML = '';
+    return;
+  }
+  const meta = getCourseMeta(state.activeCourse);
+  const tags = getStudentSupportTags(coreData, st.name, meta ? meta.label : '');
+  if (!tags.length) {
+    bar.classList.add('hidden');
+    chipsEl.innerHTML = '';
+    return;
+  }
+  chipsEl.innerHTML = renderSupportChipsHtml(tags, { compact: true });
+  bar.classList.remove('hidden');
+}
+
+function refreshCoreData(uid = null) {
+  return fetchCoreDataForApp({ uid })
+    .then(function (data) {
+      coreData = data;
+      populateNewCourseCoreSelect();
+      renderStudentCoreSupportBar(getSelectedStudent());
+      return data;
+    })
+    .catch(function () { return coreData; });
+}
+
+function openReportsCoreSync() {
+  openCoreSyncPreviewModal({
+    appTitle: 'Reports',
+    coreData,
+    showCreateGroupOption: true,
+    createGroupLabel: 'Crear pestaña de curso si no coincide con ninguna existente',
+    createGroupDefault: true,
+    computePreview(selectedGroups, opts) {
+      const lines = [];
+      selectedGroups.forEach(function (g) {
+        const list = getStudentsByGroup(coreData, g.id, { includeInactive: false });
+        const matchId = state.courseOrder.find(function (cid) {
+          const m = getCourseMeta(cid);
+          return m && m.label.toLowerCase() === g.name.toLowerCase();
+        });
+        if (!matchId) {
+          lines.push(opts.createMissingGroups
+            ? `Nueva pestaña «${g.name}»: se precargarán ${list.length} código(s).`
+            : `«${g.name}»: sin clase coincidente (omitida).`);
+          return;
+        }
+        const existing = new Set((state.rosters[matchId] || []).map(function (s) { return String(s.name || '').trim().toLowerCase(); }));
+        const toAdd = list.filter(function (cs) { return !existing.has(cs.code.toLowerCase()); }).length;
+        lines.push(`«${getCourseMeta(matchId).label}»: +${toAdd} código(s) nuevo(s).`);
+      });
+      return { lines };
+    },
+    onConfirm(selectedGroups, opts) {
+      let created = 0;
+      let added = 0;
+      selectedGroups.forEach(function (g) {
+        const list = getStudentsByGroup(coreData, g.id, { includeInactive: false });
+        let targetId = state.courseOrder.find(function (cid) {
+          const m = getCourseMeta(cid);
+          return m && m.label.toLowerCase() === g.name.toLowerCase();
+        });
+        if (!targetId) {
+          if (!opts.createMissingGroups) return;
+          targetId = 'C_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+          state.customCourses[targetId] = {
+            id: targetId,
+            label: g.name,
+            stage: extractStageFromCoreGroup(g),
+            badge: g.name + ' · Spanish',
+            modeText: 'Especialista de Español · Informe unificado + QA',
+            isSpanishOnly: true,
+            defaultLang: 'British English (UK)'
+          };
+          state.courseOrder.push(targetId);
+          state.rosters[targetId] = [];
+          state.tutorModes[targetId] = false;
+          created++;
+        }
+        const roster = state.rosters[targetId] || (state.rosters[targetId] = []);
+        const existing = new Set(roster.map(function (s) { return String(s.name || '').trim().toLowerCase(); }));
+        list.forEach(function (cs) {
+          if (!existing.has(cs.code.toLowerCase())) {
+            roster.push(ensureStudentFields({ name: cs.code, order: roster.length + 1 }, targetId));
+            existing.add(cs.code.toLowerCase());
+            added++;
+          }
+        });
+        if (!state.selectedIds[targetId] && roster[0]) state.selectedIds[targetId] = roster[0].id;
+      });
+      saveState();
+      renderAll();
+      showToast(`Sincronizado: +${added} código(s)` + (created ? `, +${created} pestaña(s)` : '') + '.', 'success');
+    }
+  });
+}
+
+function buildDiarioPreviewText() {
+  const checked = diarioImportItems.filter(function (x) { return x.selected; });
+  return checked.map(function (en) {
+    const dt = new Date(en.dateIso).toLocaleDateString('es-ES');
+    const tagsTxt = en.tagLabels.length ? en.tagLabels.join(', ') : '';
+    const bits = [tagsTxt, en.note].filter(Boolean).join(' — ');
+    return `- [${dt} · ${en.term}${en.subject ? ' · ' + en.subject : ''}] ${bits}`;
+  }).join('\n');
+}
+
+async function openDiarioImportModal() {
+  const st = getSelectedStudent();
+  if (!st || !st.name) {
+    showToast('Selecciona primero un alumno/código.', 'info');
+    return;
+  }
+  const user = cloudSync && typeof cloudSync.getUser === 'function' ? cloudSync.getUser() : null;
+  const res = await readDiarioEntriesForStudent(st.name, { uid: user ? user.uid : null, maxItems: 12 });
+  const sub = document.getElementById('diario-import-subtitle');
+  const listEl = document.getElementById('diario-import-list');
+  const ta = document.getElementById('diario-import-preview-text');
+  if (sub) sub.textContent = `Código: ${st.name} · Fuente: ${res.source === 'cloud' ? 'Firestore (solo lectura)' : res.source === 'local' ? 'Caché local (solo lectura)' : 'Sin datos'}`;
+
+  diarioImportItems = res.entries.map(function (en) { return Object.assign({ selected: true }, en); });
+  if (!diarioImportItems.length) {
+    if (listEl) listEl.innerHTML = '<div class="rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-500">No se encontraron observaciones en Diario de Aula para este código.</div>';
+    if (ta) ta.value = '';
+    openModal('modal-diario-import');
+    return;
+  }
+  if (listEl) {
+    listEl.innerHTML = diarioImportItems.map(function (en, idx) {
+      const dt = new Date(en.dateIso).toLocaleDateString('es-ES');
+      const tagsTxt = en.tagLabels.length ? en.tagLabels.join(', ') : 'Sin etiquetas';
+      return `<label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer text-xs">
+        <input type="checkbox" data-diario-idx="${idx}" checked class="mt-0.5 accent-emerald-700" />
+        <span><strong>${dt} · ${en.term}</strong> (${String(tagsTxt).replace(/</g, '&lt;')})${en.note ? `<br/><span class="text-slate-600">${String(en.note).replace(/</g, '&lt;')}</span>` : ''}</span>
+      </label>`;
+    }).join('');
+    listEl.querySelectorAll('[data-diario-idx]').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        const i = Number(cb.getAttribute('data-diario-idx'));
+        if (diarioImportItems[i]) diarioImportItems[i].selected = cb.checked;
+        if (ta) ta.value = buildDiarioPreviewText();
+      });
+    });
+  }
+  if (ta) ta.value = buildDiarioPreviewText();
+  openModal('modal-diario-import');
+}
 
 const SLUG = 'reports';
 const STORAGE_KEY_DATA = `${SLUG}_datos`;
@@ -709,7 +903,10 @@ const cloudSync = createFirebaseSync({
     } catch (_) {}
   },
   onStatusChange: function (mode, label) { setSyncStatus(mode, label); },
-  onAuthChange: function () { renderCloudModal(); },
+  onAuthChange: function (user) {
+    renderCloudModal();
+    refreshCoreData(user ? user.uid : null);
+  },
   onPermissionDenied: function () {
     showToast('Nube reservada al titular. Tu trabajo continúa seguro en modo local en este dispositivo.', 'info');
   }
@@ -1375,6 +1572,21 @@ function buildUserPrompt(courseId, student) {
   }
   if (student.notes && student.notes.trim()) {
     parts.push('', 'TEACHER PERSONALISED / ILP OBSERVATIONS (HIGH PRIORITY):', student.notes.trim());
+  }
+  const incPed = document.getElementById('chk-include-core-pedagogy');
+  if (incPed && incPed.checked) {
+    const meta = getCourseMeta(courseId);
+    const supportTags = getStudentSupportTags(coreData, student.name, meta ? meta.label : '');
+    const genericGuides = supportTags
+      .map(function (t) { return CORE_TAG_PEDAGOGY_GUIDES[t.id]; })
+      .filter(Boolean);
+    if (genericGuides.length) {
+      parts.push(
+        '',
+        'GENERIC PEDAGOGICAL ACCESS STRATEGIES (OPTIONAL, NO DIAGNOSES OR CODES):',
+        '- Frame support constructively as classroom strategies: ' + genericGuides.join('; ') + '.'
+      );
+    }
   }
   if (student.tableSummary && student.tableSummary.trim()) {
     parts.push('', 'EXTRACTED TABLE SUMMARY:', student.tableSummary.trim());
@@ -2770,6 +2982,7 @@ function renderEditor() {
 
   // Profile header
   if (dom.fieldName) dom.fieldName.value = st.name || '';
+  renderStudentCoreSupportBar(st);
   if (dom.fieldStatus) {
     dom.fieldStatus.value = st.status || 'Pending';
     styleStatusSelect(dom.fieldStatus);
@@ -3682,8 +3895,42 @@ function bindEvents() {
     dom.btnAddCourseTab.addEventListener('click', function () {
       if (dom.newCourseName) dom.newCourseName.value = '';
       if (dom.newCourseTutorMode) dom.newCourseTutorMode.checked = false;
+      populateNewCourseCoreSelect();
       openModal('modal-add-course');
       setTimeout(function () { if (dom.newCourseName) dom.newCourseName.focus(); }, 60);
+    });
+  }
+  const btnSyncCore = document.getElementById('btn-sync-core');
+  if (btnSyncCore) btnSyncCore.addEventListener('click', openReportsCoreSync);
+  const newCourseCoreSel = document.getElementById('new-course-core-group');
+  if (newCourseCoreSel) {
+    newCourseCoreSel.addEventListener('change', function () {
+      const gid = newCourseCoreSel.value;
+      if (!gid) return;
+      const g = getActiveGroups(coreData || {}).find(function (x) { return x.id === gid; });
+      if (!g) return;
+      if (dom.newCourseName && !dom.newCourseName.value.trim()) dom.newCourseName.value = g.name;
+      if (dom.newCourseStage) dom.newCourseStage.value = extractStageFromCoreGroup(g);
+    });
+  }
+  const btnImportDiario = document.getElementById('btn-import-diario-obs');
+  if (btnImportDiario) btnImportDiario.addEventListener('click', openDiarioImportModal);
+  const btnConfirmDiario = document.getElementById('btn-confirm-diario-import');
+  if (btnConfirmDiario) {
+    btnConfirmDiario.addEventListener('click', function () {
+      const st = getSelectedStudent();
+      const ta = document.getElementById('diario-import-preview-text');
+      const text = ta ? ta.value.trim() : '';
+      if (!st || !text) {
+        closeModal('modal-diario-import');
+        return;
+      }
+      st.notes = st.notes && st.notes.trim() ? st.notes.trim() + '\n' + text : text;
+      st.updatedAt = Date.now();
+      saveState();
+      if (dom.fieldNotes) dom.fieldNotes.value = st.notes;
+      closeModal('modal-diario-import');
+      showToast('Observaciones pegadas en ILP para revisión docente.', 'success');
     });
   }
   if (dom.formAddCourse) {
@@ -3704,8 +3951,14 @@ function bindEvents() {
         defaultLang: 'British English (UK)'
       };
       state.courseOrder.push(cid);
-      state.rosters[cid] = [];
-      state.selectedIds[cid] = null;
+      const coreGid = document.getElementById('new-course-core-group') ? document.getElementById('new-course-core-group').value : '';
+      const preloaded = coreGid
+        ? getStudentsByGroup(coreData, coreGid, { includeInactive: false }).map(function (cs, idx) {
+            return ensureStudentFields({ name: cs.code, order: idx + 1 }, cid);
+          })
+        : [];
+      state.rosters[cid] = preloaded;
+      state.selectedIds[cid] = preloaded[0] ? preloaded[0].id : null;
       state.tutorModes[cid] = tutorOn;
       state.activeCourse = cid;
       saveState();
@@ -4506,12 +4759,14 @@ function registerPWAUpdater() {
 // =======================================================================
 function init() {
   try {
+    mountAppSwitcher({ currentSlug: SLUG });
     bindDomRefs();
     loadInitialData();
     applyTheme();
     updateSchoolHeader();
     bindEvents();
     renderAll();
+    refreshCoreData(null);
 
     if (cloudSync.getEffectiveConfig()) {
       cloudSync.ensureInitialized().catch(function () {

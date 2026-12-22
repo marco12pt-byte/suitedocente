@@ -126,6 +126,9 @@
           <button id="btn-add-course-tab" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-gs-50 border border-paper-300 hover:border-gs-300 text-xs font-semibold text-slate-700 transition cursor-pointer shrink-0" title="Crear otra clase (ej. Year 2 C, Year 6 B...)">
             + Nueva clase
           </button>
+          <button id="btn-sync-core" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-semibold text-blue-800 transition cursor-pointer shrink-0" title="Sincronizar códigos anónimos desde Alumnado único sin borrar informes">
+            🗂️ Alumnado único
+          </button>
           <button id="btn-delete-course-tab" type="button" class="inline-flex items-center justify-center p-1.5 rounded-lg bg-white hover:bg-rose-50 border border-paper-300 hover:border-rose-200 text-slate-400 hover:text-rose-600 transition cursor-pointer shrink-0" title="Eliminar la clase seleccionada" aria-label="Eliminar la clase seleccionada">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
           </button>
@@ -264,6 +267,14 @@
                   <option value="Draft AI">Borrador</option>
                   <option value="Reviewed">Revisado</option>
                 </select>
+              </div>
+              <div id="student-core-support-bar" class="hidden no-print flex flex-wrap items-center gap-2 text-[11px] bg-blue-50/70 border border-blue-200/80 rounded-xl px-3 py-1.5">
+                <span class="font-bold text-blue-900">Apoyos (Alumnado único):</span>
+                <span id="student-core-support-chips"></span>
+                <label class="inline-flex items-center gap-1.5 ml-auto text-blue-900 cursor-pointer">
+                  <input id="chk-include-core-pedagogy" type="checkbox" class="rounded border-blue-300 text-blue-700" />
+                  <span>Incluir pautas pedagógicas genéricas en IA (sin códigos ni diagnósticos)</span>
+                </label>
               </div>
 
               <!-- Pronouns, Profile, Attendance / Language -->
@@ -626,7 +637,12 @@
               <textarea id="field-attainment" rows="2" placeholder="Ej.: Lectura expresiva en historias cortas, redacción de descripciones, uso de conectores..." class="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white p-2.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-gs-500/30 resize-y"></textarea>
             </div>
             <div>
-              <label for="field-notes" class="block text-xs font-semibold text-slate-600 mb-1">Observaciones individuales, socioemocional o ILP (ES o EN)</label>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <label for="field-notes" class="block text-xs font-semibold text-slate-600">Observaciones individuales, socioemocional o ILP (ES o EN)</label>
+                <button id="btn-import-diario-obs" type="button" class="no-print inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[11px] font-semibold text-amber-900 cursor-pointer transition" title="Leer observaciones recientes desde Diario de Aula (solo lectura, con vista previa editable)">
+                  📋 Traer de Diario de Aula
+                </button>
+              </div>
               <textarea id="field-notes" rows="2" placeholder="Ej.: Muy respetuoso con compañeros, necesita apoyo para arrancar tareas escritas sin bloquearse..." class="w-full rounded-xl border border-slate-200 bg-slate-50 focus:bg-white p-2.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-gs-500/30 resize-y"></textarea>
             </div>
           </div>
@@ -1035,6 +1051,29 @@
   </div>
 
   <!-- Add New Spanish Course Tab Modal -->
+  <div id="modal-diario-import" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-2">
+        <div>
+          <h3 class="font-bold text-slate-900">Traer observaciones de Diario de Aula (solo lectura)</h3>
+          <p id="diario-import-subtitle" class="text-xs text-slate-500">Revisa y edita el resumen antes de insertarlo en Evidencias/ILP.</p>
+        </div>
+        <button data-close-modal="modal-diario-import" type="button" class="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div id="diario-import-list" class="space-y-2"></div>
+        <div>
+          <label for="diario-import-preview-text" class="block text-xs font-bold uppercase text-slate-500 mb-1">Texto editable a insertar en Observaciones / ILP</label>
+          <textarea id="diario-import-preview-text" rows="5" class="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs sm:text-sm"></textarea>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-200 flex justify-end gap-2">
+        <button data-close-modal="modal-diario-import" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Cancelar</button>
+        <button id="btn-confirm-diario-import" type="button" class="px-4 py-2 rounded-xl bg-gs-700 hover:bg-gs-800 text-white text-xs font-semibold cursor-pointer">Pegar en Observaciones / ILP</button>
+      </div>
+    </div>
+  </div>
+
   <div id="modal-add-course" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
     <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full overflow-hidden">
       <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
@@ -1045,6 +1084,12 @@
         <div>
           <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Nombre del grupo</label>
           <input id="new-course-name" type="text" required placeholder="Ej.: Year 2 B, Year 6 B, Year 5..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gs-500/30 focus:border-gs-500" />
+        </div>
+        <div>
+          <label for="new-course-core-group" class="block text-xs font-bold uppercase text-slate-500 mb-1">Precargar desde Alumnado único (opcional)</label>
+          <select id="new-course-core-group" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm">
+            <option value="">Crear clase vacía</option>
+          </select>
         </div>
         <div>
           <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Etapa / Nivel curricular</label>

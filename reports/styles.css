@@ -105,3 +105,23 @@ html.dark .dropzone-active { border-color: #84b063 !important; background-color:
 html.dark .gauge-track { stroke: #28312b !important; }
 html.dark .chart-grid { stroke: #28312b !important; }
 html.dark .chart-axis-text { fill: #96a099 !important; }
+
+/* Ajuste sticky bajo la barra compartida App Switcher */
+body.sd-has-switcher > header {
+  top: var(--sd-switcher-h, 49px);
+}
+@media (min-width: 1024px) {
+  body.sd-has-switcher #roster-sidebar {
+    top: calc(110px + var(--sd-switcher-h, 49px));
+    height: calc(100vh - 110px - var(--sd-switcher-h, 49px));
+  }
+}
+@media print {
+  body.sd-has-switcher > header,
+  body.sd-has-switcher #roster-sidebar {
+    top: 0 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}

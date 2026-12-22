@@ -33,11 +33,7 @@
 
 html.dark .sd-switcher,
 body.dark .sd-switcher,
-.dark :root {
-  --sd-switcher-h: 49px;
-}
-
-.sd-switcher {
+.dark .sd-switcher {
   --sd-bg: rgba(15, 23, 42, 0.94);
   --sd-border: #334155;
   --sd-text: #f1f5f9;

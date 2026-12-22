@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'reports-';
-const CACHE_NAME = 'reports-v3';
+const CACHE_NAME = 'reports-v4';
 
 const ASSETS = [
   './',
@@ -8,7 +8,13 @@ const ASSETS = [
   './app.js',
   './manifest.json',
   './icon.svg',
-  '../shared/firebase.js'
+  '../shared/firebase.js',
+  '../shared/apps-registry.js',
+  '../shared/core-store.js',
+  '../shared/core-bridge.js',
+  '../shared/cross-reader.js',
+  '../shared/app-switcher.js',
+  '../shared/app-switcher.css'
 ];
 
 self.addEventListener('install', (event) => {

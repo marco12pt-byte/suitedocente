@@ -124,6 +124,10 @@
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
               Crear proyecto
             </button>
+
+            <button id="btn-sync-core" type="button" class="w-full mt-1.5 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-500/30 bg-blue-50/70 dark:bg-blue-500/10 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100/70 dark:hover:bg-blue-500/20 transition-colors" title="Añadir códigos anónimos desde Alumnado único sin borrar equipos ni evaluaciones">
+              🗂️ Sincronizar con Alumnado único
+            </button>
           </div>
         </div>
       </div>
@@ -280,9 +284,10 @@
                 <span id="pool-count-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 shrink-0">0 códigos</span>
               </div>
 
-              <div class="flex gap-2">
-                <input id="input-add-codes" type="text" placeholder="Ej. EP3-09, EP3-10, EP3-11..." class="flex-1 min-w-0 px-3 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              <div class="flex flex-wrap gap-2">
+                <input id="input-add-codes" type="text" placeholder="Ej. EP3-09, EP3-10, EP3-11..." class="flex-1 min-w-[160px] px-3 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
                 <button id="btn-add-codes" type="button" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shrink-0">Añadir</button>
+                <button id="btn-sync-core-pool" type="button" class="px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-500/30 bg-blue-50/70 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 text-xs font-semibold shrink-0">🗂️ Alumnado único</button>
               </div>
               <div id="rgpd-warning" class="hidden text-xs px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-300/70 dark:border-amber-500/30 text-amber-800 dark:text-amber-300">
                 Aviso RGPD: parece que has escrito texto con apariencia de nombre y apellido. Sustitúyelo por un código anónimo (ej. <strong>EP3-01</strong>).
@@ -889,6 +894,12 @@
               <option value="T3">T3</option>
             </select>
           </div>
+        </div>
+        <div>
+          <label for="new-proj-core-group" class="block text-xs font-semibold mb-1">Precargar códigos desde Alumnado único (opcional)</label>
+          <select id="new-proj-core-group" class="w-full px-2.5 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+            <option value="">Copiar del proyecto actual</option>
+          </select>
         </div>
         <div class="grid grid-cols-2 gap-2.5">
           <div>

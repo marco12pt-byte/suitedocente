@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'medias-';
-const CACHE_NAME = 'medias-v1';
+const CACHE_NAME = 'medias-v2';
 
 const ASSETS = [
   './',
@@ -8,7 +8,13 @@ const ASSETS = [
   './app.js',
   './manifest.json',
   './icon.svg',
-  '../shared/firebase.js'
+  '../shared/firebase.js',
+  '../shared/apps-registry.js',
+  '../shared/core-store.js',
+  '../shared/core-bridge.js',
+  '../shared/cross-reader.js',
+  '../shared/app-switcher.js',
+  '../shared/app-switcher.css'
 ];
 
 self.addEventListener('install', (event) => {

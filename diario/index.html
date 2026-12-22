@@ -75,6 +75,12 @@
       </div>
     </header>
 
+    <!-- COLA SIN CONEXIÓN (VISIBLE SOLO SI HAY APUNTES PENDIENTES) -->
+    <div id="offline-queue-bar" class="offline-queue-bar hidden no-print" role="status" aria-live="polite">
+      <span id="offline-queue-text">0 pendiente(s) de sincronizar</span>
+      <button id="btn-flush-queue" type="button" class="btn btn-secondary btn-sm">Sincronizar ahora</button>
+    </div>
+
     <!-- CONTENIDO PRINCIPAL -->
     <main class="main-content">
 
@@ -94,6 +100,7 @@
             <button type="button" class="seg-btn" data-quick-term="T3">T3</button>
           </div>
           <div id="quick-today-count" class="today-pill" title="Observaciones guardadas hoy">Hoy: 0</div>
+          <button id="btn-sync-core-quick" type="button" class="btn btn-ghost btn-sm no-print" title="Sincronizar grupos y códigos anónimos desde Alumnado único">🗂️ Alumnado</button>
         </div>
 
         <!-- Selección rápida de códigos de alumnado (simple o múltiple) -->
@@ -105,7 +112,18 @@
             </div>
             <button id="btn-quick-clear-students" type="button" class="text-btn hidden">Limpiar</button>
           </div>
+          <div id="blind-spots-bar" class="blind-spots-bar no-print">
+            <span id="blind-spots-summary" class="blind-spots-text">Puntos ciegos: calculando…</span>
+            <div class="blind-spots-controls">
+              <select id="blind-spot-days" class="select-compact select-xs" aria-label="Umbral de días sin registro">
+                <option value="14">≥ 14 días</option>
+                <option value="21">≥ 21 días</option>
+              </select>
+              <button id="btn-filter-blind-spots" type="button" class="btn btn-ghost btn-sm">Solo puntos ciegos</button>
+            </div>
+          </div>
           <div id="quick-students-grid" class="students-grid" role="group" aria-label="Seleccionar uno o varios códigos de alumno"></div>
+          <div id="quick-selected-support-chips" class="quick-support-strip hidden no-print"></div>
           <p id="quick-students-empty" class="empty-hint hidden">
             Este grupo aún no tiene códigos de alumnado. Añádelos en <button type="button" class="inline-link" data-view-jump="settings">Ajustes</button>.
           </p>
@@ -195,7 +213,7 @@
           <div class="card-head">
             <div>
               <h2>Seguimiento por alumno</h2>
-              <p class="card-desc">Pulsa un código para filtrar sus apuntes y detectar rápidamente a quién llevas tiempo sin registrar.</p>
+              <p class="card-desc">Pulsa un código para filtrar sus apuntes y detectar rápidamente a quién llevas tiempo sin registrar. <strong id="blind-spots-history-badge" class="blind-spots-inline"></strong></p>
             </div>
             <div class="inline-actions">
               <button id="btn-coverage-sort" type="button" class="btn btn-ghost btn-sm">Orden: menos registrados</button>
@@ -472,6 +490,7 @@
                 <h2>Grupos y códigos de alumnado</h2>
                 <p class="card-desc">Usa únicamente códigos anónimos (p. ej. <code>EP3-01</code>), nunca nombres ni apellidos reales.</p>
               </div>
+              <button id="btn-sync-core" type="button" class="btn btn-secondary btn-sm">🗂️ Sincronizar con Alumnado único</button>
             </div>
 
             <div id="settings-groups-list" class="groups-pills"></div>
@@ -485,6 +504,9 @@
                 <option value="4º EP">4º EP</option>
                 <option value="5º EP">5º EP</option>
                 <option value="6º EP">6º EP</option>
+              </select>
+              <select id="new-group-core-group" class="input-select input-select-sm" aria-label="Precargar desde Alumnado único">
+                <option value="">Sin precargar códigos</option>
               </select>
               <button type="submit" class="btn btn-primary">Crear grupo</button>
             </form>

@@ -1,4 +1,309 @@
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
+import { mountAppSwitcher } from '../shared/app-switcher.js';
+import {
+  fetchCoreDataForApp,
+  getActiveGroups,
+  getStudentsByGroup,
+  getStudentSupportTags,
+  openCoreSyncPreviewModal,
+  renderSupportChipsHtml
+} from '../shared/core-bridge.js';
+import { extractGradesFromSuiteApp, readSuiteAppDoc } from '../shared/cross-reader.js';
+
+const DIRECT_SYNC_APPS = [
+  { slug: 'cuadernos', label: 'Cuadernos' },
+  { slug: 'dictados', label: 'Dictados' },
+  { slug: 'expresion', label: 'Expresión Oral y Escrita' },
+  { slug: 'lectura', label: 'Lectura' },
+  { slug: 'proyectos', label: 'Proyectos y Sociales' }
+];
+
+let coreData = null;
+let directSyncScan = null; // { scannedAt, apps: [{ slug, label, source, records, skippedNullCount, scaleSummary, formulaSummary, matchedCodes, selected }] }
+
+function extractGradeFromCoreGroup(group) {
+  const m = `${(group && group.course) || ''} ${(group && group.name) || ''}`.match(/([1-6])\s*[º°.]?\s*(?:ep|primaria)/i);
+  return m ? `${m[1]}º EP` : '3º EP';
+}
+
+function populateGroupCoreSelect() {
+  const sel = $('grp-core-select');
+  if (!sel) return;
+  const groups = getActiveGroups(coreData || {});
+  sel.innerHTML = '<option value="">No precargar</option>' +
+    groups.map((g) => {
+      const cnt = getStudentsByGroup(coreData, g.id, { includeInactive: false }).length;
+      return `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)} (${cnt} códigos)</option>`;
+    }).join('');
+}
+
+function refreshCoreData(uid = null) {
+  return fetchCoreDataForApp({ uid })
+    .then((data) => {
+      coreData = data;
+      populateGroupCoreSelect();
+      if (ui.activeView === 'gradebook') renderGradebookView();
+      return data;
+    })
+    .catch(() => coreData);
+}
+
+function openMediasCoreSync() {
+  openCoreSyncPreviewModal({
+    appTitle: 'Puente de Medias',
+    coreData,
+    showCreateGroupOption: true,
+    createGroupLabel: 'Crear grupo nuevo si no coincide con ninguno existente',
+    createGroupDefault: true,
+    computePreview(selectedGroups, opts) {
+      const lines = [];
+      selectedGroups.forEach((g) => {
+        const list = getStudentsByGroup(coreData, g.id, { includeInactive: false });
+        const match = state.groups.find((x) => x.name.toLowerCase() === g.name.toLowerCase());
+        if (!match) {
+          lines.push(opts.createMissingGroups
+            ? `Nuevo grupo «${g.name}»: se precargarán ${list.length} código(s).`
+            : `«${g.name}»: sin grupo coincidente (omitido).`);
+          return;
+        }
+        const existing = new Set((match.codes || []).map((c) => c.toLowerCase()));
+        const toAdd = list.filter((cs) => !existing.has(cs.code.toLowerCase())).length;
+        lines.push(`«${match.name}»: +${toAdd} código(s) nuevo(s).`);
+      });
+      return { lines };
+    },
+    onConfirm(selectedGroups, opts) {
+      let created = 0;
+      let added = 0;
+      selectedGroups.forEach((g) => {
+        const list = getStudentsByGroup(coreData, g.id, { includeInactive: false });
+        let target = state.groups.find((x) => x.name.toLowerCase() === g.name.toLowerCase());
+        if (!target) {
+          if (!opts.createMissingGroups) return;
+          target = { id: uid('grp'), name: g.name, grade: extractGradeFromCoreGroup(g), codes: [] };
+          state.groups.push(target);
+          created++;
+        }
+        const existing = new Set((target.codes || []).map((c) => c.toLowerCase()));
+        list.forEach((cs) => {
+          if (!existing.has(cs.code.toLowerCase())) {
+            target.codes.push(cs.code);
+            existing.add(cs.code.toLowerCase());
+            added++;
+          }
+        });
+      });
+      saveState({ touchUpdatedAt: true, syncCloud: true });
+      renderAll();
+      showToast(`Sincronizado: +${added} código(s)${created ? `, +${created} grupo(s)` : ''}.`, 'success');
+    }
+  });
+}
+
+async function runDirectSyncScan() {
+  const btn = $('btn-direct-scan');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Escaneando…';
+  }
+  const activeGroup = getActiveGroup();
+  const coreCodes = new Set();
+  (coreData && Array.isArray(coreData.students) ? coreData.students : []).forEach((s) => {
+    if (s.active !== false && s.code) coreCodes.add(String(s.code).trim().toLowerCase());
+  });
+  (activeGroup && Array.isArray(activeGroup.codes) ? activeGroup.codes : []).forEach((c) => {
+    if (c) coreCodes.add(String(c).trim().toLowerCase());
+  });
+
+  const user = cloudSync && typeof cloudSync.getUser === 'function' ? cloudSync.getUser() : null;
+  const uidVal = user ? user.uid : null;
+
+  try {
+    const apps = await Promise.all(
+      DIRECT_SYNC_APPS.map(async (meta) => {
+        const doc = await readSuiteAppDoc(meta.slug, { uid: uidVal });
+        const extracted = extractGradesFromSuiteApp(meta.slug, doc.data, { sourceStorage: doc.source });
+        const matchedSet = new Set();
+        extracted.records.forEach((r) => {
+          if (coreCodes.has(r.studentCode.toLowerCase())) matchedSet.add(r.studentCode.toLowerCase());
+        });
+        return {
+          slug: meta.slug,
+          label: meta.label,
+          source: doc.source,
+          records: extracted.records,
+          skippedNullCount: extracted.skippedNullCount,
+          scaleSummary: extracted.scaleSummary,
+          formulaSummary: extracted.formulaSummary,
+          matchedCodesCount: matchedSet.size,
+          selected: extracted.records.length > 0
+        };
+      })
+    );
+    directSyncScan = { scannedAt: new Date().toISOString(), apps };
+    renderDirectSyncPreview();
+    const total = apps.reduce((acc, a) => acc + a.records.length, 0);
+    showToast(`Vista previa lista: ${total} nota(s) detectadas en solo lectura.`, 'success');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Refrescar vista previa';
+    }
+  }
+}
+
+function renderDirectSyncPreview() {
+  const box = $('direct-sync-preview');
+  if (!box) return;
+  if (!directSyncScan) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+  const activeGroup = getActiveGroup();
+  const totalSelected = directSyncScan.apps
+    .filter((a) => a.selected)
+    .reduce((acc, a) => acc + a.records.length, 0);
+
+  box.classList.remove('hidden');
+  box.innerHTML = `
+    <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-zinc-800">
+      <table class="w-full text-xs border-collapse">
+        <thead>
+          <tr class="bg-slate-50 dark:bg-zinc-950 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800">
+            <th class="p-2.5 text-left w-10">Inc.</th>
+            <th class="p-2.5 text-left">App</th>
+            <th class="p-2.5 text-left">Origen</th>
+            <th class="p-2.5 text-right">Notas válidas</th>
+            <th class="p-2.5 text-right">Coinc. grupo/core</th>
+            <th class="p-2.5 text-left">Escala y conversión → 0–10</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${directSyncScan.apps.map((a) => {
+            const srcBadge = a.source === 'cloud'
+              ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">Nube</span>'
+              : a.source === 'local'
+                ? '<span class="px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 font-bold">Local</span>'
+                : '<span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-500 font-semibold">Sin datos</span>';
+            return `
+              <tr class="border-b border-slate-100 dark:border-zinc-800/80 last:border-0">
+                <td class="p-2.5">
+                  <input type="checkbox" data-direct-app="${escapeHtml(a.slug)}" ${a.selected ? 'checked' : ''} ${a.records.length ? '' : 'disabled'} class="accent-teal-600 w-4 h-4">
+                </td>
+                <td class="p-2.5 font-bold">${escapeHtml(a.label)}</td>
+                <td class="p-2.5">${srcBadge}</td>
+                <td class="p-2.5 text-right font-mono font-bold">
+                  ${a.records.length}
+                  ${a.skippedNullCount ? `<div class="text-[10px] font-normal text-slate-400">(${a.skippedNullCount} null omit.)</div>` : ''}
+                </td>
+                <td class="p-2.5 text-right font-mono">${a.matchedCodesCount}</td>
+                <td class="p-2.5">
+                  <div class="font-semibold">${escapeHtml(a.scaleSummary)}</div>
+                  <div class="text-[10px] text-slate-500 dark:text-zinc-400">${escapeHtml(a.formulaSummary)}</div>
+                </td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <label class="inline-flex items-center gap-2 text-slate-600 dark:text-zinc-300">
+        <input id="direct-sync-add-codes" type="checkbox" checked class="accent-teal-600">
+        <span>Añadir automáticamente al grupo «${escapeHtml(activeGroup ? activeGroup.name : '')}» los códigos sincronizados que falten</span>
+      </label>
+      <button id="btn-direct-apply" type="button" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-sm disabled:opacity-40" ${totalSelected ? '' : 'disabled'}>
+        Aplicar sincronización (${totalSelected} notas)
+      </button>
+    </div>
+    <div class="text-[11px] text-slate-500 dark:text-zinc-400">
+      Garantía: lectura estricta (0 escrituras en apps de origen), refresco idempotente por clave <code>directKey</code> sin duplicados y respeto total a <code>0,00</code> vs <code>—</code> (sin dato).
+    </div>
+  `;
+
+  box.querySelectorAll('[data-direct-app]').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      const slug = cb.getAttribute('data-direct-app');
+      const target = directSyncScan.apps.find((x) => x.slug === slug);
+      if (target) target.selected = cb.checked;
+      renderDirectSyncPreview();
+    });
+  });
+
+  const applyBtn = $('btn-direct-apply');
+  if (applyBtn) applyBtn.addEventListener('click', applyDirectSync);
+}
+
+function applyDirectSync() {
+  if (!directSyncScan) return;
+  const group = getActiveGroup();
+  if (!group) return;
+  const addMissingCodes = Boolean($('direct-sync-add-codes') && $('direct-sync-add-codes').checked);
+  const selectedApps = directSyncScan.apps.filter((a) => a.selected && a.records.length > 0);
+  if (!selectedApps.length) return;
+
+  const existingByKey = new Map();
+  state.evidences.forEach((ev, idx) => {
+    if (ev.directKey) existingByKey.set(ev.directKey, idx);
+  });
+  const groupCodes = new Set((group.codes || []).map((c) => c.toLowerCase()));
+  const nowIso = new Date().toISOString();
+  let added = 0;
+  let updated = 0;
+  let addedCodes = 0;
+
+  selectedApps.forEach((app) => {
+    app.records.forEach((rec) => {
+      const fullKey = `${rec.dedupKey}::${group.id}`;
+      const payload = {
+        id: existingByKey.has(fullKey) ? state.evidences[existingByKey.get(fullKey)].id : uid('dir'),
+        groupId: group.id,
+        subjectId: rec.subjectId,
+        term: rec.term,
+        categoryId: rec.categoryId,
+        studentCode: rec.studentCode,
+        score10: rec.score10,
+        rawScore: typeof rec.rawScore === 'number' ? rec.rawScore : rec.score10,
+        scaleLabel: rec.scaleLabel,
+        sourceType: 'direct',
+        sourceApp: rec.sourceApp,
+        directKey: fullKey,
+        importBatchId: `direct_${rec.sourceApp}_${group.id}`,
+        sourceFileName: `${rec.sourceLabel} (${rec.sourceStorage === 'cloud' ? 'Firestore' : 'Local'})`,
+        label: rec.activityLabel,
+        note: `Sync directo · ${rec.formula}`,
+        rawValuesCount: 1,
+        rawValues: [rec.score10],
+        importedAt: nowIso
+      };
+      if (existingByKey.has(fullKey)) {
+        state.evidences[existingByKey.get(fullKey)] = payload;
+        updated++;
+      } else {
+        state.evidences.push(payload);
+        existingByKey.set(fullKey, state.evidences.length - 1);
+        added++;
+      }
+      if (addMissingCodes && !groupCodes.has(rec.studentCode.toLowerCase())) {
+        group.codes.push(rec.studentCode);
+        groupCodes.add(rec.studentCode.toLowerCase());
+        addedCodes++;
+      }
+    });
+  });
+
+  state.config.demoSeeded = false;
+  saveState({ touchUpdatedAt: true, syncCloud: true });
+  renderAll();
+  showToast(
+    `Sincronización directa: +${added} nueva(s), ${updated} actualizada(s)` +
+    (addedCodes ? `, +${addedCodes} código(s) al grupo` : '') + '.',
+    'success'
+  );
+  ui.activeView = 'gradebook';
+  renderAll();
+}
 
 // ============================================================================
 // 1. CONSTANTES DE AISLAMIENTO POR SLUG ('medias')
@@ -548,8 +853,9 @@ function normalizeLoadedState(raw) {
           score10: clamp(round2(Number(e.score10)), 0, 10),
           rawScore: e.rawScore !== undefined && e.rawScore !== null ? Number(e.rawScore) : Number(e.score10),
           scaleLabel: String(e.scaleLabel || '0–10'),
-          sourceType: e.sourceType === 'csv' ? 'csv' : 'manual',
+          sourceType: e.sourceType === 'direct' ? 'direct' : (e.sourceType === 'csv' ? 'csv' : 'manual'),
           sourceApp: String(e.sourceApp || (e.sourceType === 'csv' ? 'generico' : 'manual')),
+          directKey: e.directKey ? String(e.directKey) : null,
           importBatchId: e.importBatchId || null,
           sourceFileName: String(e.sourceFileName || ''),
           label: String(e.label || ''),
@@ -708,7 +1014,10 @@ const cloudSync = createFirebaseSync({
   getPrivateAiPayload: () => null,
   onSynced: () => {},
   onStatusChange: (mode, label) => setSyncStatus(mode, label),
-  onAuthChange: () => renderCloudModal(),
+  onAuthChange: (user) => {
+    renderCloudModal();
+    refreshCoreData(user ? user.uid : null);
+  },
   onPermissionDenied: () => {
     showToast('Acceso denegado en Firestore. Revisa las reglas para medias_app/{userId}.', 'error');
   }
@@ -1839,8 +2148,9 @@ function renderGradebookView() {
         <tr class="border-b border-slate-100 dark:border-zinc-800/80 hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 transition-colors">
           <td class="sticky-col-left bg-white dark:bg-zinc-900 px-3.5 py-2.5 border-r border-slate-100 dark:border-zinc-800">
             <button type="button" data-trace-student="${escapeHtml(s.studentCode)}" class="text-left group w-full">
-              <div class="flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <span class="font-mono font-bold text-xs text-slate-900 dark:text-zinc-100 group-hover:text-teal-700 dark:group-hover:text-teal-300">${escapeHtml(s.studentCode)}</span>
+                ${renderSupportChipsHtml(getStudentSupportTags(coreData, s.studentCode, group ? group.name : ''), { compact: true })}
                 ${hasMissing ? '<span class="w-2 h-2 rounded-full bg-amber-400 shrink-0" title="Faltan evidencias en alguna categoría"></span>' : ''}
                 ${s.hasJumpAlert ? `<span class="w-2 h-2 rounded-full bg-rose-500 shrink-0" title="Salto de ${s.prevDelta > 0 ? '+' : ''}${formatNumEs(s.prevDelta)} respecto al trimestre anterior"></span>` : ''}
               </div>
@@ -2683,6 +2993,27 @@ function bindEvents() {
   // Botones pie cuaderno
   $('btn-gb-add-manual-batch').addEventListener('click', () => openManualModal('batch'));
   $('btn-gb-manage-group').addEventListener('click', () => openGroupModal(state.activeGroupId));
+  if ($('btn-sync-core')) $('btn-sync-core').addEventListener('click', openMediasCoreSync);
+  if ($('btn-direct-sync-open')) {
+    $('btn-direct-sync-open').addEventListener('click', () => {
+      ui.activeView = 'import';
+      renderAll();
+      runDirectSyncScan();
+    });
+  }
+  if ($('btn-direct-scan')) $('btn-direct-scan').addEventListener('click', runDirectSyncScan);
+  if ($('grp-core-select')) {
+    $('grp-core-select').addEventListener('change', () => {
+      const gid = $('grp-core-select').value;
+      if (!gid) return;
+      const g = getActiveGroups(coreData || {}).find((x) => x.id === gid);
+      if (!g) return;
+      if (!$('grp-name').value.trim()) $('grp-name').value = g.name;
+      $('grp-grade').value = extractGradeFromCoreGroup(g);
+      const codes = getStudentsByGroup(coreData, gid, { includeInactive: false }).map((cs) => cs.code);
+      $('grp-codes').value = codes.join('\n');
+    });
+  }
   $('btn-gb-copy-tsv').addEventListener('click', async () => {
     const ok = await copyTextToClipboard(buildTsvString());
     showToast(ok ? 'Tabla TSV copiada (lista para pegar en Excel/Sheets).' : 'No se pudo copiar.', ok ? 'success' : 'error');
@@ -3105,9 +3436,11 @@ function bindEvents() {
 // 11. INICIALIZACIÓN
 // ============================================================================
 function init() {
+  mountAppSwitcher({ currentSlug: SLUG });
   loadInitialData();
   applyTheme();
   bindEvents();
+  refreshCoreData(null);
   renderAll();
 
   if (cloudSync.getEffectiveConfig()) {

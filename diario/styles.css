@@ -2213,3 +2213,113 @@ html.dark .toast {
     padding-top: 18mm;
   }
 }
+
+/* Ajuste sticky bajo la barra compartida App Switcher */
+body.sd-has-switcher .topbar {
+  top: var(--sd-switcher-h, 49px);
+}
+@media print {
+  body.sd-has-switcher .topbar {
+    top: 0 !important;
+  }
+  .offline-queue-bar,
+  .blind-spots-bar,
+  .quick-support-strip,
+  .student-support-dot,
+  .blind-spots-inline {
+    display: none !important;
+  }
+}
+
+/* Cola sin conexión */
+.offline-queue-bar {
+  max-width: 1120px;
+  margin: 10px auto 0;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid #fcd34d;
+  background: #fffbeb;
+  color: #92400e;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+html.dark .offline-queue-bar,
+body.dark .offline-queue-bar {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+/* Detector de puntos ciegos */
+.blind-spots-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2, #f8fafc) 85%, transparent);
+  font-size: 0.78rem;
+}
+.blind-spots-text {
+  font-weight: 600;
+  color: var(--text-muted, #475569);
+}
+.blind-spots-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.select-xs {
+  min-height: 30px;
+  padding: 2px 8px;
+  font-size: 0.76rem;
+}
+#btn-filter-blind-spots.is-active-filter {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+  font-weight: 700;
+}
+.student-btn.is-blind-spot:not(.is-selected) {
+  border-color: #f59e0b;
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.35);
+}
+.student-support-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: #2563eb;
+  vertical-align: middle;
+}
+.cov-card.is-blind-spot {
+  border-color: #f59e0b;
+}
+.blind-spots-inline {
+  color: #b45309;
+}
+.quick-support-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  font-size: 0.78rem;
+}
+.quick-support-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}

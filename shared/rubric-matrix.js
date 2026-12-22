@@ -13,6 +13,28 @@ function esc(value) {
     .replace(/'/g, '&#39;');
 }
 
+const CE_CODE_RE = /^CE\s+\d+(?:\.\d+|\s*\(\d+(?:\.\d+)?\))(?:\s*y\s*CE\s+\d+\.\d+)?$/i;
+
+function formatCriterionRefHtml(rawRef) {
+  const trimmed = String(rawRef || '').trim();
+  if (!trimmed) return '';
+  const parts = trimmed.split(/\s*·\s*/).filter(Boolean);
+  const codes = [];
+  let idx = 0;
+  while (idx < parts.length && parts[idx].length <= 20 && CE_CODE_RE.test(parts[idx])) {
+    codes.push(parts[idx]);
+    idx++;
+  }
+  if (!codes.length) {
+    return `<span class="sd-rm-ce-detail">${esc(trimmed)}</span>`;
+  }
+  const codesHtml = codes.map((code) => `<span class="sd-rm-ce-code">${esc(code)}</span>`).join('');
+  const rest = parts.slice(idx).join(' · ');
+  return rest
+    ? `${codesHtml}<span class="sd-rm-ce-sep" aria-hidden="true">·</span><span class="sd-rm-ce-detail">${esc(rest)}</span>`
+    : codesHtml;
+}
+
 /**
  * Formatea la equivalencia numérica (sobre 10) de un nivel según la escala.
  * Coincide exactamente con la fórmula lineal (levelVal / numLevels) * 10 usada
@@ -116,8 +138,8 @@ export function renderRubricMatrixTable({
       <tr>
         <td class="sd-rm-crit">
           <div class="sd-rm-crit-title">C${cIdx + 1}. ${esc(crit.name)}</div>
+          ${ceText ? `<div class="sd-rm-crit-ref">${formatCriterionRefHtml(ceText)}</div>` : ''}
           <div class="sd-rm-badges">
-            ${ceText ? `<span class="sd-rm-pill-ce">${esc(ceText)}</span>` : ''}
             <span class="sd-rm-pill-wt">${critWeight}%</span>
             ${partialHtml}
           </div>

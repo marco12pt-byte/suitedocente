@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'proyectos-';
-const CACHE_NAME = 'proyectos-v4';
+const CACHE_NAME = 'proyectos-v5';
 
 const ASSETS = [
   './',

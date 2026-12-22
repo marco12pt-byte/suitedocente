@@ -14,10 +14,12 @@
   --sd-rm-head-bd: #c7d2fe;
   --sd-rm-crit-bg: #fafcff;
   --sd-rm-hover-bg: #f8fafc;
-  --sd-rm-ce-bg: #e0e7ff;
-  --sd-rm-ce-fg: #3730a3;
-  --sd-rm-wt-bg: #f1f5f9;
-  --sd-rm-wt-fg: #334155;
+  --sd-rm-ce-fg: #475569;
+  --sd-rm-ce-bd: #cbd5e1;
+  --sd-rm-wt-bg: transparent;
+  --sd-rm-wt-fg: #475569;
+  --sd-rm-wt-bd: #cbd5e1;
+  --sd-rm-score-active-bd: #94a3b8;
   --sd-rm-n1-bg: #fef2f2; --sd-rm-n1-bd: #fca5a5; --sd-rm-n1-fg: #b91c1c;
   --sd-rm-n2-bg: #fffbeb; --sd-rm-n2-bd: #fcd34d; --sd-rm-n2-fg: #b45309;
   --sd-rm-n3-bg: #eff6ff; --sd-rm-n3-bd: #93c5fd; --sd-rm-n3-fg: #1d4ed8;
@@ -35,10 +37,12 @@ html.dark {
   --sd-rm-head-bd: #334155;
   --sd-rm-crit-bg: #121216;
   --sd-rm-hover-bg: #27272a;
-  --sd-rm-ce-bg: rgba(99, 102, 241, 0.2);
-  --sd-rm-ce-fg: #c7d2fe;
-  --sd-rm-wt-bg: #27272a;
-  --sd-rm-wt-fg: #e4e4e7;
+  --sd-rm-ce-fg: #cbd5e1;
+  --sd-rm-ce-bd: #3f3f46;
+  --sd-rm-wt-bg: transparent;
+  --sd-rm-wt-fg: #d4d4d8;
+  --sd-rm-wt-bd: #3f3f46;
+  --sd-rm-score-active-bd: #52525b;
   --sd-rm-n1-bg: rgba(239, 68, 68, 0.16); --sd-rm-n1-bd: #f87171; --sd-rm-n1-fg: #fecaca;
   --sd-rm-n2-bg: rgba(245, 158, 11, 0.16); --sd-rm-n2-bd: #fbbf24; --sd-rm-n2-fg: #fde68a;
   --sd-rm-n3-bg: rgba(59, 130, 246, 0.16); --sd-rm-n3-bd: #60a5fa; --sd-rm-n3-fg: #bfdbfe;
@@ -151,49 +155,86 @@ table.sd-rm-table tbody td.sd-rm-crit {
   color: var(--sd-rm-text);
 }
 
+.sd-rm-crit-ref {
+  font-size: 0.71rem;
+  line-height: 1.38;
+  color: var(--sd-rm-muted);
+  margin-bottom: 6px;
+  overflow-wrap: break-word;
+}
+
+.sd-rm-ce-code {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--sd-rm-ce-fg);
+  background: transparent;
+  border: 1px solid var(--sd-rm-ce-bd);
+  border-radius: 4px;
+  padding: 0 4px;
+  line-height: 1.45;
+  white-space: nowrap;
+  margin-right: 3px;
+}
+
+.sd-rm-ce-sep {
+  color: var(--sd-rm-muted);
+  margin: 0 3px 0 1px;
+}
+
+.sd-rm-ce-detail {
+  color: var(--sd-rm-muted);
+  font-weight: 400;
+}
+
 .sd-rm-badges {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex-wrap: nowrap;
+  gap: 5px;
   align-items: center;
 }
 
 .sd-rm-pill-ce {
-  background: var(--sd-rm-ce-bg);
+  background: transparent;
+  border: 1px solid var(--sd-rm-ce-bd);
   color: var(--sd-rm-ce-fg);
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 999px;
-  line-height: 1.3;
+  padding: 0 5px;
+  border-radius: 4px;
+  line-height: 1.35;
 }
 
 .sd-rm-pill-wt {
   background: var(--sd-rm-wt-bg);
+  border: 1px solid var(--sd-rm-wt-bd);
   color: var(--sd-rm-wt-fg);
-  font-size: 0.69rem;
-  font-weight: 700;
+  font-size: 0.67rem;
+  font-weight: 600;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: 5px;
   line-height: 1.3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .sd-rm-pill-score {
   background: transparent;
-  border: 1px solid var(--sd-rm-border);
+  border: 1px solid var(--sd-rm-wt-bd);
   color: var(--sd-rm-muted);
   font-size: 0.67rem;
-  font-weight: 700;
+  font-weight: 600;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: 5px;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
+  white-space: nowrap;
 }
 
 .sd-rm-pill-score.is-scored {
-  background: var(--sd-rm-head-bg);
-  border-color: var(--sd-rm-head-bd);
-  color: var(--sd-rm-head-fg);
+  background: var(--sd-rm-hover-bg);
+  border-color: var(--sd-rm-score-active-bd);
+  color: var(--sd-rm-text);
 }
 
 td.sd-rm-cell {
@@ -462,6 +503,27 @@ html.dark .sd-rm-textarea {
     line-height: 1.18 !important;
     color: #000000 !important;
     margin-bottom: 2pt !important;
+  }
+
+  .sd-rm-crit-ref {
+    font-size: 6pt !important;
+    line-height: 1.2 !important;
+    color: #222222 !important;
+    margin-bottom: 2pt !important;
+  }
+
+  .sd-rm-ce-code {
+    border: 0.4pt solid #666666 !important;
+    background: transparent !important;
+    padding: 0 2.5pt !important;
+    font-size: 5.8pt !important;
+    color: #000000 !important;
+    border-radius: 2pt !important;
+  }
+
+  .sd-rm-ce-sep,
+  .sd-rm-ce-detail {
+    color: #222222 !important;
   }
 
   .sd-rm-pill-ce {

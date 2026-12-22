@@ -190,10 +190,29 @@ table.rubric-table.levels-5 { min-width: 980px; }
 }
 .rubric-table tbody td:last-child { border-right: none; }
 .crit-cell { background: #fafcff; }
-.crit-title { font-weight: 700; color: var(--text); font-size: 0.82rem; margin-bottom: 4px; }
-.crit-badges { display: flex; flex-wrap: wrap; gap: 5px; }
-.pill-ce { font-size: 0.69rem; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: #e0e7ff; color: #3730a3; }
-.pill-wt { font-size: 0.69rem; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: #f1f5f9; color: #334155; }
+.crit-title { font-weight: 700; color: var(--text); font-size: 0.82rem; line-height: 1.28; margin-bottom: 4px; }
+.crit-ref { font-size: 0.71rem; line-height: 1.38; color: var(--muted); margin-bottom: 6px; overflow-wrap: break-word; }
+.crit-ce-code {
+  display: inline-block; font-size: 0.65rem; font-weight: 600; color: #475569;
+  background: transparent; border: 1px solid #cbd5e1; border-radius: 4px;
+  padding: 0 4px; line-height: 1.45; white-space: nowrap; margin-right: 3px;
+}
+.crit-ce-sep { color: var(--muted); margin: 0 3px 0 1px; }
+.crit-ce-detail { color: var(--muted); font-weight: 400; }
+.crit-badges { display: flex; flex-wrap: nowrap; align-items: center; gap: 5px; }
+.pill-ce {
+  font-size: 0.68rem; font-weight: 600; padding: 0 5px; border-radius: 4px;
+  background: transparent; border: 1px solid #cbd5e1; color: #475569;
+}
+.pill-wt {
+  font-size: 0.68rem; font-weight: 600; padding: 1px 6px; border-radius: 5px;
+  background: transparent; border: 1px solid #cbd5e1; color: #475569;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.pill-adapt {
+  font-size: 0.69rem; font-weight: 700; padding: 1px 6px; border-radius: 5px;
+  background: #e0e7ff; color: #3730a3;
+}
 
 .level-cell {
   cursor: pointer; transition: background 0.14s, box-shadow 0.14s;
@@ -236,7 +255,7 @@ table.rubric-table.levels-5 { min-width: 980px; }
 .chart-card { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .chart-card h3 { margin: 0; font-size: 0.88rem; color: var(--primary); }
 .chart-card p { margin: 0; font-size: 0.74rem; color: var(--muted); }
-.chart-box { position: relative; height: 225px; width: 100%; }
+.chart-box { position: relative; height: 245px; width: 100%; }
 .chart-fallback { display: none; font-size: 0.8rem; color: var(--muted); padding: 24px 10px; text-align: center; }
 
 /* Course Results Summary Table */
@@ -533,6 +552,21 @@ table.results-table { width: 100%; border-collapse: collapse; font-size: 0.8rem;
     gap: 1.5pt 4pt;
     margin-top: 1.5pt;
   }
+  .crit-ref {
+    font-size: 6pt !important;
+    line-height: 1.2 !important;
+    color: #222 !important;
+    margin-bottom: 2pt !important;
+  }
+  .crit-ce-code {
+    border: 0.4pt solid #666 !important;
+    background: transparent !important;
+    padding: 0 2.5pt !important;
+    font-size: 5.8pt !important;
+    color: #000 !important;
+    border-radius: 2pt !important;
+  }
+  .crit-ce-sep, .crit-ce-detail { color: #222 !important; }
   .pill-ce {
     background: transparent !important;
     border: none !important;

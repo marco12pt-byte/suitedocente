@@ -1161,6 +1161,28 @@ function syncPrintObs(text) {
   }
 }
 
+const CE_CODE_RE = /^CE\s+\d+(?:\.\d+|\s*\(\d+(?:\.\d+)?\))(?:\s*y\s*CE\s+\d+\.\d+)?$/i;
+
+function formatCriterionRefHtml(rawRef) {
+  const trimmed = String(rawRef || '').trim();
+  if (!trimmed) return '';
+  const parts = trimmed.split(/\s*·\s*/).filter(Boolean);
+  const codes = [];
+  let idx = 0;
+  while (idx < parts.length && parts[idx].length <= 20 && CE_CODE_RE.test(parts[idx])) {
+    codes.push(parts[idx]);
+    idx++;
+  }
+  if (!codes.length) {
+    return `<span class="crit-ce-detail">${escapeHtml(trimmed)}</span>`;
+  }
+  const codesHtml = codes.map(code => `<span class="crit-ce-code">${escapeHtml(code)}</span>`).join('');
+  const rest = parts.slice(idx).join(' · ');
+  return rest
+    ? `${codesHtml}<span class="crit-ce-sep" aria-hidden="true">·</span><span class="crit-ce-detail">${escapeHtml(rest)}</span>`
+    : codesHtml;
+}
+
 function renderRubricTable() {
   const course = getActiveCourse();
   const lvlCount = getCourseLevelCount(course);
@@ -1232,8 +1254,8 @@ function renderRubricTable() {
     tdCrit.className = 'crit-cell';
     tdCrit.innerHTML = `
       <div class="crit-title">C${idx + 1}. ${escapeHtml(crit.title)}</div>
+      ${crit.ce ? `<div class="crit-ref">${formatCriterionRefHtml(crit.ce)}</div>` : ''}
       <div class="crit-badges">
-        <span class="pill-ce">${escapeHtml(crit.ce)}</span>
         <span class="pill-wt">${crit.weight}%</span>
       </div>
     `;
@@ -1300,7 +1322,7 @@ function renderResultsTable() {
     const tr = document.createElement('tr');
     if (st.id === activeStudentId) tr.className = 'active-row';
 
-    const adaptMark = st.adaptedAccess ? ' <span class="pill-ce" title="Medidas de acceso Arts. 14–16">Acceso</span>' : '';
+    const adaptMark = st.adaptedAccess ? ' <span class="pill-adapt" title="Medidas de acceso Arts. 14–16">Acceso</span>' : '';
     const cellsHtml = course.criteria.map(c => {
       const raw = st.scores[c.id];
       if (!raw) return '<td style="color:var(--muted);">—</td>';
@@ -1374,18 +1396,85 @@ function renderCharts() {
     data: {
       labels: courseLabels,
       datasets: [
-        { label: 'Nota media (0–10)', data: courseAvgs, backgroundColor: '#2563eb', borderRadius: 6, yAxisID: 'y' },
-        { label: '% Evaluado', data: courseCompletion, type: 'line', borderColor: '#059669', backgroundColor: '#059669', tension: 0.25, yAxisID: 'y1' }
+        {
+          label: 'Nota media (0–10)',
+          data: courseAvgs,
+          backgroundColor: '#2563eb',
+          borderRadius: 6,
+          maxBarThickness: 38,
+          yAxisID: 'y',
+          order: 2
+        },
+        {
+          label: '% Evaluado',
+          data: courseCompletion,
+          type: 'line',
+          borderColor: '#059669',
+          backgroundColor: '#059669',
+          borderWidth: 2.5,
+          fill: false,
+          tension: 0.25,
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          pointBackgroundColor: '#059669',
+          pointBorderColor: '#ffffff',
+          pointBorderWidth: 2,
+          clip: false,
+          yAxisID: 'y1',
+          order: 1
+        }
       ]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      layout: { padding: { top: 8, right: 4, bottom: 2, left: 2 } },
       scales: {
+        x: {
+          grid: { display: false },
+          ticks: {
+            maxRotation: 25,
+            minRotation: 0,
+            autoSkip: false,
+            padding: 4,
+            font: { size: 10 },
+            callback(value) {
+              const lbl = this.getLabelForValue(value);
+              if (typeof lbl !== 'string') return lbl;
+              const isNarrow = this.chart && this.chart.width < 460;
+              if (isNarrow) {
+                const parenIdx = lbl.indexOf('(');
+                if (parenIdx > 0) return lbl.slice(0, parenIdx).trim();
+                const dotIdx = lbl.indexOf('·');
+                if (dotIdx > 0) {
+                  const first = lbl.slice(0, dotIdx).trim();
+                  return first.length > 10 ? `${first.slice(0, 9)}…` : first;
+                }
+                return lbl.length > 10 ? `${lbl.slice(0, 9)}…` : lbl;
+              }
+              if (lbl.length <= 18) return lbl;
+              const dotIdx = lbl.indexOf('·');
+              if (dotIdx > 0) {
+                const left = lbl.slice(0, dotIdx).trim();
+                const right = lbl.slice(dotIdx + 1).trim();
+                const shortLeft = left.length > 22 ? `${left.slice(0, 21)}…` : left;
+                return [shortLeft, right];
+              }
+              return `${lbl.slice(0, 21)}…`;
+            }
+          }
+        },
         y: { min: 0, max: 10, title: { display: true, text: 'Nota' } },
         y1: { min: 0, max: 100, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '%' } }
       },
-      plugins: { legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 11 } } } }
+      plugins: {
+        legend: { position: 'bottom', labels: { boxWidth: 11, font: { size: 11 } } },
+        tooltip: {
+          callbacks: {
+            title: (items) => (items.length ? courseLabels[items[0].dataIndex] : '')
+          }
+        }
+      }
     }
   });
 

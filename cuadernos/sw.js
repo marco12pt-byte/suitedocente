@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'cuadernos-';
-const CACHE_NAME = 'cuadernos-v11';
+const CACHE_NAME = 'cuadernos-v12';
 
 const ASSETS = [
   './',
@@ -9,6 +9,11 @@ const ASSETS = [
   './manifest.json',
   '../shared/firebase.js',
   '../shared/recortables.js',
+  '../shared/apps-registry.js',
+  '../shared/core-store.js',
+  '../shared/core-bridge.js',
+  '../shared/app-switcher.js',
+  '../shared/app-switcher.css',
   './icon-192.png',
   './icon-512.png'
 ];

@@ -10,6 +10,7 @@ Módulos ES reutilizables (HTML/CSS/JS puro, sin paso de compilación) compartid
 | `recortables.js` | Generador compartido de tarjetas recortables de feedback para cuadernos. |
 | `apps-registry.js` | Registro único de apps (`SUITE_APPS`, `CORE_TOOL`) y resolución de rutas relativas (`getSuiteBasePath`, `resolveSuiteUrl`, `detectCurrentSlug`). |
 | `core-store.js` | Almacén único de alumnado anónimo, grupos y etiquetas funcionales (`core_app/{userId}`, caché local por usuario `core_datos` / `core_datos__{uid}`), validadores RGPD, importación masiva y escaneo en solo lectura de apps existentes. |
+| `core-bridge.js` | Puente reutilizable para las apps: lectura segura de `core_app` (local + nube solo lectura), chips discretos de apoyo (ocultos al imprimir), aviso de copias DUA en lectura y modal de vista previa *«Sincronizar con Alumnado único»*. |
 | `app-switcher.js` + `app-switcher.css` | Barra superior discreta y táctil para saltar entre apps, volver a portada y abrir `/alumnado/`. Oculta automáticamente en `@media print`. |
 
 ## Cómo integrarlos en una app (cuando se decida migrarla)
@@ -38,6 +39,7 @@ Al integrar la capa compartida en una app, añade estas rutas relativas a su lis
 ```js
 '../shared/apps-registry.js',
 '../shared/core-store.js',
+'../shared/core-bridge.js',
 '../shared/app-switcher.js',
 '../shared/app-switcher.css'
 ```

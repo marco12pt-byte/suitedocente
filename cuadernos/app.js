@@ -1,6 +1,176 @@
 
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
 import { openCutoutModal } from '../shared/recortables.js';
+import { mountAppSwitcher } from '../shared/app-switcher.js';
+import {
+  fetchCoreDataForApp,
+  getActiveGroups,
+  getStudentsByGroup,
+  getStudentSupportTags,
+  openCoreSyncPreviewModal,
+  renderSupportChipsHtml
+} from '../shared/core-bridge.js';
+
+let coreData = null;
+
+function inferCycleFromCoreGroup(group) {
+  const txt = `${(group && group.course) || ''} ${(group && group.name) || ''}`;
+  if (/[12]\s*[º°.]?\s*(?:ep|primaria)|\by(?:ear)?\s*[23]\b/i.test(txt)) return 'ciclo1';
+  if (/[34]\s*[º°.]?\s*(?:ep|primaria)|\by(?:ear)?\s*[45]\b/i.test(txt)) return 'ciclo2';
+  if (/[56]\s*[º°.]?\s*(?:ep|primaria)|\by(?:ear)?\s*[67]\b/i.test(txt)) return 'ciclo3';
+  return 'ciclo2';
+}
+
+function findMatchingCourseForCoreGroup(group) {
+  const gName = String(group && group.name || '').trim().toLowerCase();
+  const gLabel = String(group && group.label || '').trim().toLowerCase();
+  const byExact = appState.courses.find(c => c.name.toLowerCase() === gName);
+  if (byExact) return byExact;
+  const byContains = appState.courses.find(c => {
+    const cName = c.name.toLowerCase();
+    return (gName && (cName.includes(gName) || gName.includes(cName))) ||
+      (gLabel && new RegExp(`\\b${gLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(cName));
+  });
+  return byContains || null;
+}
+
+function refreshCoreData(uid = null) {
+  return fetchCoreDataForApp({ uid })
+    .then(data => {
+      coreData = data;
+      if (typeof renderStudentControls === 'function' && appState) {
+        renderStudentControls();
+      }
+      const rosterModal = document.getElementById('modalStudents');
+      if (rosterModal && rosterModal.classList.contains('open')) {
+        renderRosterList();
+      }
+      return data;
+    })
+    .catch(() => coreData);
+}
+
+function populateNewCourseCoreGroups() {
+  const sel = document.getElementById('newCourseCoreGroup');
+  if (!sel) return;
+  const groups = getActiveGroups(coreData || {});
+  sel.innerHTML = '<option value="">No precargar (crear curso vacío)</option>' +
+    groups.map(g => {
+      const cnt = getStudentsByGroup(coreData, g.id, { includeInactive: false }).length;
+      return `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)} (${cnt} códigos)</option>`;
+    }).join('');
+}
+
+function openCuadernosCoreSync() {
+  openCoreSyncPreviewModal({
+    appTitle: 'Cuadernos',
+    coreData,
+    showCreateGroupOption: true,
+    createGroupLabel: 'Crear nueva pestaña de curso si el grupo no coincide con ninguna existente',
+    createGroupDefault: true,
+    showAdaptOption: true,
+    adaptOptionLabel: 'Marcar medidas de acceso (adaptedAccess) para códigos con apoyos en Alumnado único (sin pisar marcas manuales previas)',
+    adaptOptionDefault: true,
+    computePreview(selectedGroups, opts) {
+      let newGroups = 0;
+      let newCodes = 0;
+      let adaptUpdates = 0;
+      let keptExisting = 0;
+      const lines = [];
+      selectedGroups.forEach(g => {
+        const coreStudents = getStudentsByGroup(coreData, g.id, { includeInactive: false });
+        const match = findMatchingCourseForCoreGroup(g);
+        if (!match) {
+          if (opts.createMissingGroups) {
+            newGroups++;
+            newCodes += coreStudents.length;
+            lines.push(`Nuevo curso «${g.name}»: se precargarán ${coreStudents.length} códigos.`);
+          } else {
+            lines.push(`«${g.name}»: sin curso coincidente (omitido al desactivar creación).`);
+          }
+          return;
+        }
+        const existingMap = new Map(match.students.map(s => [s.name.replace(/\s*\(ejemplo\)\s*$/i, '').trim().toLowerCase(), s]));
+        let gNew = 0;
+        let gAdapt = 0;
+        coreStudents.forEach(cs => {
+          const st = existingMap.get(cs.code.toLowerCase());
+          if (!st) {
+            gNew++;
+          } else {
+            keptExisting++;
+            if (opts.syncAdaptedAccess && cs.supportTags.length > 0 && st.adaptedAccessManual !== true && !st.adaptedAccess) {
+              gAdapt++;
+            }
+          }
+        });
+        newCodes += gNew;
+        adaptUpdates += gAdapt;
+        lines.push(`«${match.name}»: +${gNew} código(s) nuevo(s)${gAdapt ? `, ${gAdapt} marca(s) de acceso sugerida(s)` : ''}.`);
+      });
+      if (!lines.length) lines.push('Sin cambios previstos.');
+      return { lines, totalNewCodes: newCodes, totalNewGroups: newGroups };
+    },
+    onConfirm(selectedGroups, opts) {
+      let createdCourses = 0;
+      let addedCodes = 0;
+      let updatedAdapt = 0;
+      selectedGroups.forEach(g => {
+        const coreStudents = getStudentsByGroup(coreData, g.id, { includeInactive: false });
+        let target = findMatchingCourseForCoreGroup(g);
+        if (!target) {
+          if (!opts.createMissingGroups) return;
+          const cycle = inferCycleFromCoreGroup(g);
+          const lvlCount = 4;
+          target = {
+            id: generateId('curso'),
+            name: `${g.name} · Lengua`,
+            cycle,
+            subject: 'lengua',
+            levelCount: lvlCount,
+            criteria: getCycleCriteria(cycle, lvlCount, 'lengua'),
+            students: []
+          };
+          appState.courses.push(target);
+          createdCourses++;
+        }
+        const existingByKey = new Map(target.students.map(s => [s.name.replace(/\s*\(ejemplo\)\s*$/i, '').trim().toLowerCase(), s]));
+        coreStudents.forEach(cs => {
+          const key = cs.code.toLowerCase();
+          const hasSupport = Array.isArray(cs.supportTags) && cs.supportTags.length > 0;
+          const existing = existingByKey.get(key);
+          if (!existing) {
+            const createdSt = {
+              id: generateId('st'),
+              name: cs.code,
+              scores: {},
+              obs: '',
+              adaptedAccess: Boolean(opts.syncAdaptedAccess && hasSupport),
+              adaptedAccessManual: false,
+              updatedAt: null
+            };
+            target.students.push(createdSt);
+            existingByKey.set(key, createdSt);
+            addedCodes++;
+          } else if (opts.syncAdaptedAccess && hasSupport && existing.adaptedAccessManual !== true && !existing.adaptedAccess) {
+            existing.adaptedAccess = true;
+            updatedAdapt++;
+          }
+        });
+      });
+      persistState();
+      renderAll();
+      const rosterModal = document.getElementById('modalStudents');
+      if (rosterModal && rosterModal.classList.contains('open')) renderRosterList();
+      showToast(
+        `Sincronizado: +${addedCodes} código(s)` +
+        (createdCourses ? `, +${createdCourses} curso(s)` : '') +
+        (updatedAdapt ? `, ${updatedAdapt} marca(s) de acceso` : '') + '.',
+        'success'
+      );
+    }
+  });
+}
 
 // =====================================================================
 // 1. CONSTANTES DE AISLAMIENTO, ESQUEMA, ESCALAS Y CONFIGURACIÓN FIREBASE
@@ -610,6 +780,7 @@ function sanitizeStudent(st, idx, levelCount = 4) {
     scores: cleanScores,
     obs: (st && typeof st.obs === 'string') ? st.obs : '',
     adaptedAccess: Boolean(st && st.adaptedAccess),
+    adaptedAccessManual: Boolean(st && st.adaptedAccessManual),
     updatedAt: (st && typeof st.updatedAt === 'string') ? st.updatedAt : null
   };
 }
@@ -945,6 +1116,7 @@ function renderStudentControls() {
   const obsEl = document.getElementById('studentObs');
   const adaptChk = document.getElementById('studentAdaptCheck');
   const adaptBadge = document.getElementById('studentAdaptBadge');
+  const supportChipsEl = document.getElementById('studentSupportChips');
 
   if (!activeSt) {
     scoreEl.textContent = '—';
@@ -957,6 +1129,7 @@ function renderStudentControls() {
     adaptChk.checked = false;
     adaptChk.disabled = true;
     adaptBadge.classList.remove('visible');
+    if (supportChipsEl) supportChipsEl.innerHTML = '';
   } else {
     const res = computeStudentScore(activeSt, course.criteria, lvlCount);
     const band = getQualitativeBand(res.score);
@@ -970,6 +1143,10 @@ function renderStudentControls() {
     adaptChk.disabled = false;
     adaptChk.checked = Boolean(activeSt.adaptedAccess);
     adaptBadge.classList.toggle('visible', Boolean(activeSt.adaptedAccess));
+    if (supportChipsEl) {
+      const supportTags = getStudentSupportTags(coreData, activeSt.name, course.name);
+      supportChipsEl.innerHTML = renderSupportChipsHtml(supportTags);
+    }
   }
 }
 
@@ -2105,7 +2282,10 @@ const cloudSync = createFirebaseSync({
     saveConfig(appConfig);
   },
   onStatusChange: (mode, label) => updateSyncIndicator(mode, label),
-  onAuthChange: () => renderCloudModal(),
+  onAuthChange: (user) => {
+    renderCloudModal();
+    refreshCoreData(user ? user.uid : null);
+  },
   onPermissionDenied: () => {
     showToast('Nube reservada al titular. Tu trabajo continúa seguro en modo local en este dispositivo.', 'warn');
   }
@@ -2185,7 +2365,8 @@ function renderRosterList() {
   course.students.forEach(st => {
     const row = document.createElement('div');
     row.className = 'roster-item';
-    row.innerHTML = `<span>${escapeHtml(st.name)}</span>`;
+    const supportTags = getStudentSupportTags(coreData, st.name, course.name);
+    row.innerHTML = `<span class="roster-item-info"><span>${escapeHtml(st.name)}</span>${renderSupportChipsHtml(supportTags)}</span>`;
     const del = document.createElement('button');
     del.type = 'button';
     del.className = 'btn btn-danger btn-sm';
@@ -2381,17 +2562,41 @@ function bindEvents() {
   document.getElementById('btnUndoAI').addEventListener('click', undoLastAiChange);
 
   // Cursos
+  const btnSyncCore = document.getElementById('btnSyncCore');
+  if (btnSyncCore) btnSyncCore.addEventListener('click', openCuadernosCoreSync);
+  const btnSyncCoreInModal = document.getElementById('btnSyncCoreInModal');
+  if (btnSyncCoreInModal) btnSyncCoreInModal.addEventListener('click', openCuadernosCoreSync);
+
   document.getElementById('btnAddCourse').addEventListener('click', () => {
     document.getElementById('newCourseName').value = '';
     document.getElementById('newCourseLevels').value = String(getCourseLevelCount(getActiveCourse()));
+    populateNewCourseCoreGroups();
     openModal('modalAddCourse');
     setTimeout(() => document.getElementById('newCourseName').focus(), 50);
   });
+
+  const newCourseCoreSel = document.getElementById('newCourseCoreGroup');
+  if (newCourseCoreSel) {
+    newCourseCoreSel.addEventListener('change', () => {
+      const gid = newCourseCoreSel.value;
+      if (!gid) return;
+      const g = getActiveGroups(coreData || {}).find(x => x.id === gid);
+      if (!g) return;
+      const nameInput = document.getElementById('newCourseName');
+      if (nameInput && !nameInput.value.trim()) {
+        nameInput.value = `${g.name} · Lengua`;
+      }
+      const cycle = inferCycleFromCoreGroup(g);
+      const tplSel = document.getElementById('newCourseTemplate');
+      if (tplSel) tplSel.value = `lengua:${cycle}`;
+    });
+  }
 
   document.getElementById('btnConfirmAddCourse').addEventListener('click', () => {
     const name = document.getElementById('newCourseName').value.trim();
     const tpl = document.getElementById('newCourseTemplate').value;
     const lvlCount = Number(document.getElementById('newCourseLevels').value) === 5 ? 5 : 4;
+    const coreGroupId = document.getElementById('newCourseCoreGroup') ? document.getElementById('newCourseCoreGroup').value : '';
     if (!name) {
       showToast('Escribe un nombre para la pestaña.', 'warn');
       return;
@@ -2410,14 +2615,29 @@ function bindEvents() {
       criteria = getCycleCriteria(cycle, lvlCount, subject);
     }
 
-    const created = { id: generateId('curso'), name, cycle, subject, levelCount: lvlCount, criteria, students: [] };
+    const preloadedStudents = coreGroupId
+      ? getStudentsByGroup(coreData, coreGroupId, { includeInactive: false }).map(cs => ({
+          id: generateId('st'),
+          name: cs.code,
+          scores: {},
+          obs: '',
+          adaptedAccess: Array.isArray(cs.supportTags) && cs.supportTags.length > 0,
+          adaptedAccessManual: false,
+          updatedAt: null
+        }))
+      : [];
+
+    const created = { id: generateId('curso'), name, cycle, subject, levelCount: lvlCount, criteria, students: preloadedStudents };
     appState.courses.push(created);
     appState.activeCourseId = created.id;
-    activeStudentId = null;
+    activeStudentId = preloadedStudents[0] ? preloadedStudents[0].id : null;
     persistState();
     renderAll();
     closeModal('modalAddCourse');
-    showToast(`Pestaña "${name}" (${lvlCount} niveles) creada.`, 'success');
+    showToast(
+      `Pestaña "${name}" (${lvlCount} niveles) creada${preloadedStudents.length ? ` con ${preloadedStudents.length} códigos` : ''}.`,
+      'success'
+    );
   });
 
   document.getElementById('btnRenameCourse').addEventListener('click', () => {
@@ -2561,6 +2781,7 @@ function bindEvents() {
     const st = course.students.find(s => s.id === activeStudentId);
     if (!st) return;
     st.adaptedAccess = e.target.checked;
+    st.adaptedAccessManual = true;
     persistState();
     renderStudentControls();
     renderRubricTable();
@@ -2770,8 +2991,10 @@ function registerPWAUpdater() {
 // =====================================================================
 // 12. ARRANQUE
 // =====================================================================
+mountAppSwitcher({ currentSlug: SLUG });
 bindEvents();
 renderAll();
+refreshCoreData(null);
 if (boot.notice) showToast(boot.notice, boot.warn ? 'warn' : 'success');
 
 checkIncomingHashTemplate();

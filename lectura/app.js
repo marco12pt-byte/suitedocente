@@ -1,5 +1,150 @@
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
 import { openCutoutModal } from '../shared/recortables.js';
+import { mountAppSwitcher } from '../shared/app-switcher.js';
+import {
+  fetchCoreDataForApp,
+  getActiveGroups,
+  getAdaptedReadingNotice,
+  getStudentsByGroup,
+  getStudentSupportTags,
+  openCoreSyncPreviewModal,
+  renderSupportChipsHtml
+} from '../shared/core-bridge.js';
+
+let coreData = null;
+let selectedCoreGroupId = '';
+
+function extractGradeFromCoreGroup(group) {
+  const m = `${(group && group.course) || ''} ${(group && group.name) || ''}`.match(/([1-6])\s*[º°.]?\s*(?:ep|primaria)/i);
+  return m ? `${m[1]}º EP` : state.activeGrade || '3º EP';
+}
+
+function getSelectedCoreGroup() {
+  if (!selectedCoreGroupId) return null;
+  return getActiveGroups(coreData || {}).find((g) => g.id === selectedCoreGroupId) || null;
+}
+
+function renderStudentSupportChipsFor(inputId, containerId, groupInputId = '') {
+  const box = $(containerId);
+  if (!box) return;
+  const code = ($(inputId)?.value || '').trim();
+  const selGroup = getSelectedCoreGroup();
+  const groupHint = selGroup ? selGroup.name : ($(groupInputId)?.value || state.activeGrade || '');
+  const tags = code ? getStudentSupportTags(coreData, code, groupHint) : [];
+  box.innerHTML = renderSupportChipsHtml(tags, { compact: true });
+}
+
+function renderDuaCopiesNotice(containerId, grade = '', groupName = '') {
+  const box = $(containerId);
+  if (!box) return;
+  const notice = getAdaptedReadingNotice(coreData, { grade, groupName });
+  if (notice.count > 0 && notice.message) {
+    box.innerHTML = `<div class="sd-dua-notice"><span>📄</span><span>${escapeHtml(notice.message)}</span></div>`;
+    box.classList.remove('hidden');
+  } else {
+    box.innerHTML = '';
+    box.classList.add('hidden');
+  }
+}
+
+function refreshDuaNotices() {
+  const selGroup = getSelectedCoreGroup();
+  const genGrade = $('gen-grade')?.value || state.activeGrade || '3º EP';
+  renderDuaCopiesNotice('gen-dua-copies-notice', genGrade, selGroup ? selGroup.name : '');
+  if (ui.printTextObj) {
+    renderDuaCopiesNotice('ws-dua-copies-notice', ui.printTextObj.grade || genGrade, selGroup ? selGroup.name : '');
+  }
+}
+
+function populateSidebarCoreGroups() {
+  const sel = $('sidebar-core-group');
+  if (!sel) return;
+  const groups = getActiveGroups(coreData || {});
+  const prev = selectedCoreGroupId || sel.value || '';
+  sel.innerHTML = '<option value="">Sin vincular</option>' +
+    groups.map((g) => {
+      const cnt = getStudentsByGroup(coreData, g.id, { includeInactive: false }).length;
+      return `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)} (${cnt})</option>`;
+    }).join('');
+  if (groups.some((g) => g.id === prev)) {
+    sel.value = prev;
+    selectedCoreGroupId = prev;
+  } else {
+    sel.value = '';
+    selectedCoreGroupId = '';
+  }
+}
+
+function refreshCoreData(uid = null) {
+  return fetchCoreDataForApp({ uid })
+    .then((data) => {
+      coreData = data;
+      populateSidebarCoreGroups();
+      refreshDatalists();
+      renderStudentSupportChipsFor('fluidez-student', 'fluidez-student-support-chips', 'fluidez-group');
+      renderStudentSupportChipsFor('comp-student', 'comp-student-support-chips', 'comp-group');
+      refreshDuaNotices();
+      if (ui.activeView === 'historial') renderHistoryView();
+      return data;
+    })
+    .catch(() => coreData);
+}
+
+function openLecturaCoreSync() {
+  openCoreSyncPreviewModal({
+    appTitle: 'Lectura',
+    coreData,
+    computePreview(selectedGroups) {
+      const lines = [];
+      const synced = Array.isArray(state.syncedGroups) ? state.syncedGroups : [];
+      selectedGroups.forEach((g) => {
+        const coreStudents = getStudentsByGroup(coreData, g.id, { includeInactive: false });
+        const prev = synced.find((x) => x.id === g.id || x.name.toLowerCase() === g.name.toLowerCase());
+        const existing = new Set((prev && Array.isArray(prev.codes) ? prev.codes : []).map((c) => c.toLowerCase()));
+        const toAdd = coreStudents.filter((cs) => !existing.has(cs.code.toLowerCase())).length;
+        const notice = getAdaptedReadingNotice(coreData, { grade: g.course, groupName: g.name });
+        lines.push(`«${g.name}»: +${toAdd} código(s) nuevo(s)` + (notice.count ? ` (${notice.count} con lectura adaptada/DUA)` : '') + '.');
+      });
+      if (!lines.length) lines.push('Sin cambios previstos.');
+      return { lines };
+    },
+    onConfirm(selectedGroups) {
+      if (!Array.isArray(state.syncedGroups)) state.syncedGroups = [];
+      let addedCodes = 0;
+      let addedGroups = 0;
+      selectedGroups.forEach((g) => {
+        const coreStudents = getStudentsByGroup(coreData, g.id, { includeInactive: false });
+        let target = state.syncedGroups.find((x) => x.id === g.id || x.name.toLowerCase() === g.name.toLowerCase());
+        if (!target) {
+          target = {
+            id: g.id,
+            name: g.name,
+            grade: extractGradeFromCoreGroup(g),
+            codes: []
+          };
+          state.syncedGroups.push(target);
+          addedGroups++;
+        }
+        const existing = new Set(target.codes.map((c) => c.toLowerCase()));
+        coreStudents.forEach((cs) => {
+          if (!existing.has(cs.code.toLowerCase())) {
+            target.codes.push(cs.code);
+            existing.add(cs.code.toLowerCase());
+            addedCodes++;
+          }
+        });
+      });
+      if (!selectedCoreGroupId && selectedGroups[0]) {
+        selectedCoreGroupId = selectedGroups[0].id;
+      }
+      saveState({ touchUpdatedAt: true, syncCloud: true });
+      populateSidebarCoreGroups();
+      refreshDatalists();
+      refreshDuaNotices();
+      showToast(`Sincronizado: +${addedCodes} código(s)${addedGroups ? `, +${addedGroups} grupo(s)` : ''}.`);
+    }
+  });
+}
 
 // ============================================================================
 // CONSTANTES DE AISLAMIENTO POR SLUG ('lectura')
@@ -840,6 +985,7 @@ const state = {
   activeGrade: '3º EP',
   evaluations: [],
   texts: [],
+  syncedGroups: [],
   rubrics: deepClone(DEFAULT_RUBRICS),
   ppmRanges: deepClone(DEFAULT_PPM_RANGES),
   config: { ...DEFAULT_CONFIG },
@@ -941,6 +1087,7 @@ function buildDataPayload() {
     activeGrade: state.activeGrade || '3º EP',
     evaluations: state.evaluations,
     texts: state.texts,
+    syncedGroups: Array.isArray(state.syncedGroups) ? state.syncedGroups : [],
     rubrics: state.rubrics,
     ppmRanges: state.ppmRanges
   };
@@ -1082,6 +1229,14 @@ function normalizeLoadedState(raw) {
     activeGrade,
     evaluations,
     texts,
+    syncedGroups: Array.isArray(raw.syncedGroups)
+      ? raw.syncedGroups.map((g) => ({
+          id: String(g.id || g.name || ''),
+          name: String(g.name || 'Grupo'),
+          grade: String(g.grade || activeGrade),
+          codes: Array.isArray(g.codes) ? g.codes.map((c) => String(c || '').trim()).filter(Boolean) : []
+        }))
+      : [],
     rubrics: normalizeRubrics(raw.rubrics),
     ppmRanges: normalizePpmRanges(raw.ppmRanges)
   };
@@ -1098,6 +1253,7 @@ function loadInitialData() {
     state.activeGrade = norm.activeGrade;
     state.evaluations = norm.evaluations;
     state.texts = norm.texts;
+    state.syncedGroups = norm.syncedGroups;
     state.rubrics = norm.rubrics;
     state.ppmRanges = norm.ppmRanges;
     state.config = sanitizeConfigForStorage(savedConfig || {});
@@ -1130,6 +1286,7 @@ function applyRemoteData(remoteData) {
   state.activeGrade = norm.activeGrade;
   state.evaluations = norm.evaluations;
   state.texts = norm.texts;
+  state.syncedGroups = norm.syncedGroups;
   state.rubrics = norm.rubrics;
   state.ppmRanges = norm.ppmRanges;
 
@@ -1192,7 +1349,10 @@ const cloudSync = createFirebaseSync({
     } catch (_) {}
   },
   onStatusChange: (mode, label) => setSyncStatus(mode, label),
-  onAuthChange: () => renderCloudModal(),
+  onAuthChange: (user) => {
+    renderCloudModal();
+    refreshCoreData(user ? user.uid : null);
+  },
   onPermissionDenied: () => {
     showToast('Nube reservada al titular. Tu trabajo continúa seguro en modo local.', 'info');
   }
@@ -1271,8 +1431,19 @@ function populateGradeSelects() {
 }
 
 function refreshDatalists() {
-  const students = Array.from(new Set(state.evaluations.map((e) => e.studentCode).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'es'));
-  const groups = Array.from(new Set(state.evaluations.map((e) => e.group).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'es'));
+  const studentSet = new Set(state.evaluations.map((e) => e.studentCode).filter(Boolean));
+  const groupSet = new Set(state.evaluations.map((e) => e.group).filter(Boolean));
+  (Array.isArray(state.syncedGroups) ? state.syncedGroups : []).forEach((g) => {
+    if (g.name) groupSet.add(g.name);
+    (Array.isArray(g.codes) ? g.codes : []).forEach((c) => { if (c) studentSet.add(c); });
+  });
+  const selGroup = getSelectedCoreGroup();
+  if (selGroup) {
+    groupSet.add(selGroup.name);
+    getStudentsByGroup(coreData, selGroup.id, { includeInactive: false }).forEach((cs) => studentSet.add(cs.code));
+  }
+  const students = Array.from(studentSet).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+  const groups = Array.from(groupSet).sort((a, b) => a.localeCompare(b, 'es'));
   const sEl = $('students-datalist');
   const gEl = $('groups-datalist');
   if (sEl) sEl.innerHTML = students.map((s) => `<option value="${escapeHtml(s)}"></option>`).join('');
@@ -2520,6 +2691,7 @@ function openWorksheetModal(textObj, initialVariant = 'standard') {
   ui.printTextObj = deepClone(textObj);
   ui.printVariant = initialVariant;
   renderWorksheetPreview();
+  refreshDuaNotices();
   openModal('modal-print-worksheet');
 }
 
@@ -2550,7 +2722,9 @@ function getFilteredEvaluations(overrideType = null) {
 }
 
 function populateHistoryFilterSelects() {
-  const groups = Array.from(new Set(state.evaluations.map((e) => e.group).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'es'));
+  const groupSet = new Set(state.evaluations.map((e) => e.group).filter(Boolean));
+  (Array.isArray(state.syncedGroups) ? state.syncedGroups : []).forEach((g) => { if (g.name) groupSet.add(g.name); });
+  const groups = Array.from(groupSet).sort((a, b) => a.localeCompare(b, 'es'));
   const students = Array.from(new Set(state.evaluations.map((e) => e.studentCode).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'es'));
 
   const gSel = $('hist-filter-group');
@@ -2828,7 +3002,10 @@ function renderHistoryView() {
           <div class="flex items-center gap-3">
             <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white font-black text-xs flex items-center justify-center">${escapeHtml(code.slice(0, 4))}</div>
             <div>
-              <div class="font-bold text-sm">${escapeHtml(code)}</div>
+              <div class="font-bold text-sm flex flex-wrap items-center gap-2">
+                <span>${escapeHtml(code)}</span>
+                ${renderSupportChipsHtml(getStudentSupportTags(coreData, code, items[0] ? (items[0].group || items[0].grade) : ''), { compact: true })}
+              </div>
               <div class="text-[11px] text-slate-500 dark:text-zinc-400">Fluidez: <b>${fSummary}</b> · Comprensión: <b>${cSummary}</b></div>
             </div>
           </div>
@@ -3350,7 +3527,41 @@ function bindEvents() {
   $('gen-grade').addEventListener('change', (e) => {
     const meta = GRADE_CATALOG.find((g) => g.grade === e.target.value);
     if (meta && $('gen-words')) $('gen-words').value = String(meta.targetWords);
+    refreshDuaNotices();
   });
+
+  if ($('btn-sync-core')) $('btn-sync-core').addEventListener('click', openLecturaCoreSync);
+  if ($('sidebar-core-group')) {
+    $('sidebar-core-group').addEventListener('change', (e) => {
+      selectedCoreGroupId = e.target.value || '';
+      const g = getSelectedCoreGroup();
+      if (g) {
+        const grade = extractGradeFromCoreGroup(g);
+        state.activeGrade = grade;
+        if ($('fluidez-grade')) $('fluidez-grade').value = grade;
+        if ($('comp-grade')) $('comp-grade').value = grade;
+        if ($('gen-grade')) {
+          $('gen-grade').value = grade;
+          const meta = GRADE_CATALOG.find((x) => x.grade === grade);
+          if (meta && $('gen-words')) $('gen-words').value = String(meta.targetWords);
+        }
+        if ($('fluidez-group')) $('fluidez-group').value = g.name;
+        if ($('comp-group')) $('comp-group').value = g.name;
+      }
+      refreshDatalists();
+      renderStudentSupportChipsFor('fluidez-student', 'fluidez-student-support-chips', 'fluidez-group');
+      renderStudentSupportChipsFor('comp-student', 'comp-student-support-chips', 'comp-group');
+      refreshDuaNotices();
+    });
+  }
+  if ($('fluidez-student')) {
+    $('fluidez-student').addEventListener('input', () => renderStudentSupportChipsFor('fluidez-student', 'fluidez-student-support-chips', 'fluidez-group'));
+    $('fluidez-student').addEventListener('change', () => renderStudentSupportChipsFor('fluidez-student', 'fluidez-student-support-chips', 'fluidez-group'));
+  }
+  if ($('comp-student')) {
+    $('comp-student').addEventListener('input', () => renderStudentSupportChipsFor('comp-student', 'comp-student-support-chips', 'comp-group'));
+    $('comp-student').addEventListener('change', () => renderStudentSupportChipsFor('comp-student', 'comp-student-support-chips', 'comp-group'));
+  }
   $('btn-gen-open-ai-cfg').onclick = () => { syncAiSettingsFields(); openModal('modal-ai-settings'); };
   $('btn-gen-run').onclick = generateTextWithAI;
   $('btn-gen-cancel').onclick = () => { if (ui.genAbortController) ui.genAbortController.abort(); };
@@ -3718,11 +3929,13 @@ function registerPWAUpdater() {
 // BOOTSTRAP
 // ============================================================================
 function init() {
+  mountAppSwitcher({ currentSlug: SLUG });
   loadInitialData();
   populateGradeSelects();
   applyTheme();
   bindEvents();
   renderAll();
+  refreshCoreData(null);
   syncAiSettingsFields();
 
   window.addEventListener('load', () => {

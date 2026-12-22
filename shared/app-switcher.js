@@ -220,6 +220,7 @@ export function mountAppSwitcher(options = {}) {
   } else {
     document.body.prepend(nav);
   }
+  document.body.classList.add('sd-has-switcher');
   document.body.appendChild(backdrop);
   document.body.appendChild(popover);
 

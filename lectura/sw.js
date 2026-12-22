@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lectura-';
-const CACHE_NAME = 'lectura-v1';
+const CACHE_NAME = 'lectura-v2';
 
 const ASSETS = [
   './',
@@ -9,7 +9,12 @@ const ASSETS = [
   './manifest.json',
   './icon.svg',
   '../shared/firebase.js',
-  '../shared/recortables.js'
+  '../shared/recortables.js',
+  '../shared/apps-registry.js',
+  '../shared/core-store.js',
+  '../shared/core-bridge.js',
+  '../shared/app-switcher.js',
+  '../shared/app-switcher.css'
 ];
 
 self.addEventListener('install', (event) => {

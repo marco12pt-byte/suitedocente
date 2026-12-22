@@ -337,3 +337,20 @@ textarea:focus-visible {
     -webkit-print-color-adjust: exact;
   }
 }
+
+/* Ajuste sticky bajo la barra compartida App Switcher */
+body.sd-has-switcher #topbar {
+  top: var(--sd-switcher-h, 49px);
+}
+@media (min-width: 1024px) {
+  body.sd-has-switcher #sidebar {
+    top: var(--sd-switcher-h, 49px);
+    height: calc(100vh - var(--sd-switcher-h, 49px));
+  }
+}
+@media print {
+  body.sd-has-switcher #topbar,
+  body.sd-has-switcher #sidebar {
+    top: 0 !important;
+  }
+}

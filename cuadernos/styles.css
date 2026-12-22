@@ -264,7 +264,7 @@ table.results-table { width: 100%; border-collapse: collapse; font-size: 0.8rem;
 /* Modals */
 .modal-backdrop {
   position: fixed; inset: 0; background: rgba(15, 23, 42, 0.52);
-  display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+  display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60;
 }
 .modal-backdrop.open { display: flex; }
 .modal {
@@ -352,6 +352,19 @@ table.results-table { width: 100%; border-collapse: collapse; font-size: 0.8rem;
 
 /* Toast */
 .toast-container { position: fixed; bottom: 18px; right: 18px; z-index: 100; display: flex; flex-direction: column; gap: 8px; max-width: 360px; }
+
+#studentSupportChips {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.roster-item-info {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
 .toast {
   background: #0f172a; color: #fff; padding: 10px 14px; border-radius: 10px;
   font-size: 0.83rem; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.26);

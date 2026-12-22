@@ -1,5 +1,143 @@
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
 import { openCutoutModal } from '../shared/recortables.js';
+import { mountAppSwitcher } from '../shared/app-switcher.js';
+import {
+  fetchCoreDataForApp,
+  getActiveGroups,
+  getStudentsByGroup,
+  getStudentSupportTags,
+  openCoreSyncPreviewModal,
+  renderSupportChipsHtml
+} from '../shared/core-bridge.js';
+
+let coreData = null;
+
+function extractGradeFromCoreGroup(group) {
+  const m = `${(group && group.course) || ''} ${(group && group.name) || ''}`.match(/([1-6])\s*[º°.]?\s*(?:ep|primaria)/i);
+  return m ? `${m[1]}º EP` : '3º EP';
+}
+
+function findMatchingExpresionCourse(group) {
+  const gName = String((group && group.name) || '').trim().toLowerCase();
+  const byExact = state.courses.find((c) => c.name.toLowerCase() === gName);
+  if (byExact) return byExact;
+  const byLink = state.courses.find((c) => c.coreGroupId && c.coreGroupId === group.id);
+  if (byLink) return byLink;
+  const gCourse = extractGradeFromCoreGroup(group);
+  const byContains = state.courses.find((c) => {
+    const cn = c.name.toLowerCase();
+    return (gName && (cn.includes(gName) || gName.includes(cn))) || (c.grade === gCourse && state.courses.filter((x) => x.grade === gCourse).length === 1);
+  });
+  return byContains || null;
+}
+
+function getAllKnownCodesForCourse(course) {
+  const set = new Set();
+  if (course && Array.isArray(course.rosterCodes)) {
+    course.rosterCodes.forEach((code) => { if (code) set.add(String(code).trim()); });
+  }
+  getCourseEvaluations(course ? course.id : undefined).forEach((ev) => {
+    if (ev && ev.studentName) set.add(String(ev.studentName).trim());
+  });
+  return Array.from(set).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+}
+
+function renderEvalSupportChips() {
+  const box = $('eval-student-support-chips');
+  if (!box) return;
+  const code = ($('eval-student-name')?.value || '').trim();
+  const active = getActiveCourse();
+  const tags = code ? getStudentSupportTags(coreData, code, active ? active.name : '') : [];
+  box.innerHTML = renderSupportChipsHtml(tags, { compact: true });
+}
+
+function refreshCoreData(uid = null) {
+  return fetchCoreDataForApp({ uid })
+    .then((data) => {
+      coreData = data;
+      renderEvalSupportChips();
+      if (ui.activeView === 'students') renderStudentsView();
+      return data;
+    })
+    .catch(() => coreData);
+}
+
+function populateNewCourseCoreGroups() {
+  const sel = $('new-course-core-group');
+  if (!sel) return;
+  const groups = getActiveGroups(coreData || {});
+  sel.innerHTML = '<option value="">No precargar códigos</option>' +
+    groups.map((g) => {
+      const cnt = getStudentsByGroup(coreData, g.id, { includeInactive: false }).length;
+      return `<option value="${escapeHtml(g.id)}">${escapeHtml(g.name)} (${cnt} códigos)</option>`;
+    }).join('');
+}
+
+function openExpresionCoreSync() {
+  openCoreSyncPreviewModal({
+    appTitle: 'Expresión Oral y Escrita',
+    coreData,
+    showCreateGroupOption: true,
+    createGroupLabel: 'Crear curso/aula nuevo (Oral + Escrita) si no coincide con ninguno existente',
+    createGroupDefault: true,
+    computePreview(selectedGroups, opts) {
+      const lines = [];
+      selectedGroups.forEach((g) => {
+        const coreStudents = getStudentsByGroup(coreData, g.id, { includeInactive: false });
+        const match = findMatchingExpresionCourse(g);
+        if (!match) {
+          lines.push(opts.createMissingGroups
+            ? `Nuevo curso «${g.name}»: se precargarán ${coreStudents.length} código(s).`
+            : `«${g.name}»: sin curso coincidente (omitido).`);
+          return;
+        }
+        const existing = new Set(getAllKnownCodesForCourse(match).map((x) => x.toLowerCase()));
+        const toAdd = coreStudents.filter((cs) => !existing.has(cs.code.toLowerCase())).length;
+        lines.push(`«${match.name}»: +${toAdd} código(s) nuevo(s) al autocompletado y listado.`);
+      });
+      if (!lines.length) lines.push('Sin cambios previstos.');
+      return { lines };
+    },
+    onConfirm(selectedGroups, opts) {
+      let created = 0;
+      let added = 0;
+      selectedGroups.forEach((g) => {
+        const coreStudents = getStudentsByGroup(coreData, g.id, { includeInactive: false });
+        let target = findMatchingExpresionCourse(g);
+        if (!target) {
+          if (!opts.createMissingGroups) return;
+          const grade = extractGradeFromCoreGroup(g);
+          const cycle = getCycleForGrade(grade);
+          target = {
+            id: `course_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+            name: g.name,
+            grade,
+            cycle,
+            rubrics: buildCourseRubrics(grade, g.name),
+            rosterCodes: [],
+            coreGroupId: g.id,
+            createdAt: Date.now()
+          };
+          state.courses.push(target);
+          created++;
+        }
+        if (!Array.isArray(target.rosterCodes)) target.rosterCodes = [];
+        target.coreGroupId = target.coreGroupId || g.id;
+        const known = new Set(getAllKnownCodesForCourse(target).map((x) => x.toLowerCase()));
+        coreStudents.forEach((cs) => {
+          if (!known.has(cs.code.toLowerCase())) {
+            target.rosterCodes.push(cs.code);
+            known.add(cs.code.toLowerCase());
+            added++;
+          }
+        });
+      });
+      saveState({ touchUpdatedAt: true, syncCloud: true });
+      renderAll();
+      showToast(`Sincronizado: +${added} código(s)${created ? `, +${created} curso(s)` : ''}.`);
+    }
+  });
+}
 
 // ============================================================================
 // CONSTANTES DE AISLAMIENTO POR SLUG ('expresion')
@@ -1151,6 +1289,8 @@ function normalizeLoadedState(raw) {
           grade,
           cycle,
           rubrics: { oral, escrita },
+          rosterCodes: Array.isArray(c.rosterCodes) ? c.rosterCodes.map((x) => String(x || '').trim()).filter(Boolean) : [],
+          coreGroupId: c.coreGroupId || null,
           createdAt: c.createdAt || Date.now()
         };
       })
@@ -1294,7 +1434,10 @@ const cloudSync = createFirebaseSync({
     } catch (_) {}
   },
   onStatusChange: (mode, label) => setSyncStatus(mode, label),
-  onAuthChange: () => renderCloudModal(),
+  onAuthChange: (user) => {
+    renderCloudModal();
+    refreshCoreData(user ? user.uid : null);
+  },
   onPermissionDenied: () => {
     showToast('Nube reservada al titular. Tu trabajo continúa seguro en modo local en este dispositivo.', 'info');
   }
@@ -1671,9 +1814,10 @@ function renderEvaluateView() {
 
   const dl = $('existing-students-list');
   if (dl) {
-    const uniqueNames = Array.from(new Set(getCourseEvaluations().map((e) => e.studentName))).sort((a, b) => a.localeCompare(b, 'es'));
+    const uniqueNames = getAllKnownCodesForCourse(getActiveCourse());
     dl.innerHTML = uniqueNames.map((n) => `<option value="${escapeHtml(n)}"></option>`).join('');
   }
+  renderEvalSupportChips();
 
   const listEl = $('evaluate-criteria-list');
   if (listEl) {
@@ -1800,8 +1944,32 @@ function renderStudentsView() {
   const container = $('students-list');
   if (!container) return;
 
+  const evaluatedKeys = new Set(Object.keys(groups).map((n) => n.toLowerCase()));
+  const searchVal = (ui.studentsSearch || '').trim().toLowerCase();
+  const pendingCodes = (Array.isArray(activeCourse.rosterCodes) ? activeCourse.rosterCodes : [])
+    .filter((code) => !evaluatedKeys.has(code.toLowerCase()))
+    .filter((code) => !searchVal || code.toLowerCase().includes(searchVal));
+
+  const pendingHtml = pendingCodes.length ? `
+    <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-blue-200/80 dark:border-blue-500/30 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">Códigos sincronizados pendientes de evaluar (${pendingCodes.length})</span>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        ${pendingCodes.map((code) => {
+          const tags = getStudentSupportTags(coreData, code, activeCourse.name);
+          return `<div class="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/70">
+            <span class="text-xs font-bold">${escapeHtml(code)}</span>
+            ${renderSupportChipsHtml(tags, { compact: true })}
+            <button type="button" data-quick-eval-code="${escapeHtml(code)}" class="text-[11px] font-bold text-teal-600 dark:text-teal-400 hover:underline">Evaluar →</button>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+  ` : '';
+
   if (!sortedStudents.length) {
-    container.innerHTML = `
+    container.innerHTML = pendingHtml + `
       <div class="rounded-2xl border border-dashed p-12 text-center space-y-3 bg-white dark:bg-zinc-900 border-slate-300 dark:border-zinc-800">
         <h3 class="font-bold text-base">${filteredCount === 0 ? `Sin evaluaciones para este filtro en ${escapeHtml(activeCourse.name)}` : 'Sin resultados para tu búsqueda'}</h3>
         <p class="text-sm max-w-md mx-auto text-slate-500 dark:text-zinc-400">
@@ -1813,7 +1981,7 @@ function renderStudentsView() {
     return;
   }
 
-  container.innerHTML = sortedStudents.map((student) => {
+  container.innerHTML = pendingHtml + sortedStudents.map((student) => {
     const list = groups[student];
     const avg = list.reduce((s, e) => s + (e.totalGrade || 0), 0) / list.length;
     const avgOff = getOfficialGrade(avg);
@@ -1866,6 +2034,7 @@ function renderStudentsView() {
             <div>
               <div class="flex flex-wrap items-center gap-2">
                 <h3 class="font-bold text-base">${escapeHtml(student)}</h3>
+                ${renderSupportChipsHtml(getStudentSupportTags(coreData, student, activeCourse.name), { compact: true })}
                 <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border tabular-nums ${isDark ? avgOff.badgeDark : avgOff.badgeLight}">Media ${avg.toFixed(2)} · ${avgOff.code}</span>
               </div>
               <p class="text-xs text-slate-500 dark:text-zinc-400">${oralCount} oral · ${escCount} escrita</p>
@@ -3551,11 +3720,25 @@ function bindEvents() {
     ui.newCourseGrade = '1º EP';
     ui.newCourseSource = 'cycle_default';
     $('new-course-group').value = '';
+    populateNewCourseCoreGroups();
     renderAddCourseModal();
     openModal('modal-add-course');
   };
   $('btn-add-course-top').addEventListener('click', openAddCourse);
   $('btn-add-course-bottom').addEventListener('click', openAddCourse);
+  if ($('btn-sync-core')) $('btn-sync-core').addEventListener('click', openExpresionCoreSync);
+  if ($('btn-sync-core-students')) $('btn-sync-core-students').addEventListener('click', openExpresionCoreSync);
+  if ($('new-course-core-group')) {
+    $('new-course-core-group').addEventListener('change', () => {
+      const gid = $('new-course-core-group').value;
+      if (!gid) return;
+      const g = getActiveGroups(coreData || {}).find((x) => x.id === gid);
+      if (!g) return;
+      ui.newCourseGrade = extractGradeFromCoreGroup(g);
+      $('new-course-group').value = g.name.replace(new RegExp(`^${ui.newCourseGrade}\\s*[·\\-]?\\s*`, 'i'), '').trim() || g.label || g.name;
+      renderAddCourseModal();
+    });
+  }
   $('new-course-cycles-grid').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-pick-grade]');
     if (!btn) return;
@@ -3577,7 +3760,11 @@ function bindEvents() {
         }
       : buildCourseRubrics(grade, displayName);
 
-    const newCourse = { id: `course_${Date.now()}`, name: displayName, grade, cycle, rubrics, createdAt: Date.now() };
+    const coreGroupId = $('new-course-core-group')?.value || '';
+    const rosterCodes = coreGroupId
+      ? getStudentsByGroup(coreData, coreGroupId, { includeInactive: false }).map((cs) => cs.code)
+      : [];
+    const newCourse = { id: `course_${Date.now()}`, name: displayName, grade, cycle, rubrics, rosterCodes, coreGroupId: coreGroupId || null, createdAt: Date.now() };
     state.courses.push(newCourse);
     state.activeCourseId = newCourse.id;
     ui.previousRubrics = { oral: null, escrita: null };
@@ -3650,7 +3837,10 @@ function bindEvents() {
     ui.activeView = 'designer';
     renderAll();
   });
-  $('eval-student-name').addEventListener('input', updateFloatingScoreBar);
+  $('eval-student-name').addEventListener('input', () => {
+    updateFloatingScoreBar();
+    renderEvalSupportChips();
+  });
   $('eval-task-title').addEventListener('input', updateFloatingScoreBar);
   $('eval-teacher-comment').addEventListener('input', updateFloatingScoreBar);
   $('evaluate-criteria-list').addEventListener('click', (e) => {
@@ -3752,6 +3942,13 @@ function bindEvents() {
     e.target.value = '';
   });
   $('students-list').addEventListener('click', (e) => {
+    const quickEvalBtn = e.target.closest('[data-quick-eval-code]');
+    if (quickEvalBtn) {
+      $('eval-student-name').value = quickEvalBtn.getAttribute('data-quick-eval-code');
+      ui.activeView = 'evaluate';
+      renderAll();
+      return;
+    }
     if (e.target.closest('[data-go-evaluate]')) { ui.activeView = 'evaluate'; renderAll(); return; }
     const evoBtn = e.target.closest('[data-open-evo]');
     if (evoBtn) { openEvolutionModal(evoBtn.getAttribute('data-open-evo')); return; }
@@ -4105,10 +4302,12 @@ function registerPWAUpdater() {
 // BOOTSTRAP (compatible con document.readyState === 'complete')
 // ============================================================================
 function init() {
+  mountAppSwitcher({ currentSlug: SLUG });
   loadInitialData();
   applyTheme();
   bindEvents();
   renderAll();
+  refreshCoreData(null);
   syncAiSettingsFields();
 
   window.addEventListener('load', renderActiveCharts);

@@ -120,6 +120,16 @@
             <div class="px-2 pt-1 text-[10px] leading-snug text-slate-400 dark:text-zinc-500">
               RGPD: usa únicamente códigos anónimos de alumnado (ej. <code>EP3-01</code>).
             </div>
+
+            <div class="pt-2 space-y-1.5 border-t border-slate-200/70 dark:border-zinc-800/80">
+              <label for="sidebar-core-group" class="block px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Grupo de Alumnado único</label>
+              <select id="sidebar-core-group" class="w-full px-2.5 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+                <option value="">Sin vincular</option>
+              </select>
+              <button id="btn-sync-core" type="button" class="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-blue-200 dark:border-blue-500/30 bg-blue-50/70 dark:bg-blue-500/10 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100/70 dark:hover:bg-blue-500/20 transition-colors" title="Cargar grupos y códigos anónimos desde Alumnado único sin borrar evaluaciones">
+                🗂️ Sincronizar con Alumnado único
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -229,6 +239,7 @@
               <div>
                 <label for="fluidez-student" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Código alumno/a (RGPD)</label>
                 <input id="fluidez-student" type="text" list="students-datalist" placeholder="Ej. EP3-01" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+                <div id="fluidez-student-support-chips" class="mt-1.5 no-print"></div>
               </div>
             </div>
 
@@ -444,6 +455,7 @@
               <div>
                 <label for="comp-student" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Código alumno/a (RGPD)</label>
                 <input id="comp-student" type="text" list="students-datalist" placeholder="Ej. EP3-01" class="w-full px-3 py-2.5 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+                <div id="comp-student-support-chips" class="mt-1.5 no-print"></div>
               </div>
             </div>
 
@@ -557,6 +569,8 @@
                 + Crear texto manual
               </button>
             </div>
+
+            <div id="gen-dua-copies-notice" class="hidden no-print"></div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
               <div>
@@ -1035,6 +1049,7 @@
           Imprimir / Guardar PDF A4 (B/N)
         </button>
       </div>
+      <div id="ws-dua-copies-notice" class="hidden px-4 sm:px-5 pt-2.5 bg-slate-200/80 dark:bg-zinc-950 no-print"></div>
 
       <div class="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-200/80 dark:bg-zinc-950">
         <div id="ws-preview-container" class="max-w-[190mm] mx-auto bg-white text-black shadow-lg p-6 sm:p-8 rounded-md"></div>

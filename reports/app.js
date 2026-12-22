@@ -1,5 +1,6 @@
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
+import { cycleTheme, isDarkTheme, onThemeChange } from '../shared/theme.js';
 import {
   fetchCoreDataForApp,
   getActiveGroups,
@@ -2465,12 +2466,12 @@ function styleHabitSelect(sel) {
 }
 
 function applyTheme() {
-  const isDark = Boolean(state.config && state.config.darkMode);
-  document.documentElement.classList.toggle('dark', isDark);
+  const isDark = isDarkTheme();
+  if (state.config) state.config.darkMode = isDark;
   if (dom.darkIconMoon) dom.darkIconMoon.classList.toggle('hidden', isDark);
   if (dom.darkIconSun) dom.darkIconSun.classList.toggle('hidden', !isDark);
   if (dom.btnToggleDark) {
-    dom.btnToggleDark.title = isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
+    dom.btnToggleDark.title = isDark ? 'Cambiar tema (oscuro activo)' : 'Cambiar tema (claro activo)';
   }
 }
 
@@ -3829,11 +3830,7 @@ function bindEvents() {
   }
   if (dom.btnToggleDark) {
     dom.btnToggleDark.addEventListener('click', function () {
-      state.config.darkMode = !Boolean(state.config.darkMode);
-      applyTheme();
-      saveState();
-      const anModal = document.getElementById('modal-analytics');
-      if (anModal && !anModal.classList.contains('hidden')) renderAnalyticsModal();
+      cycleTheme();
     });
   }
   if (dom.courseSelect) {
@@ -4847,6 +4844,11 @@ function init() {
     bindDomRefs();
     loadInitialData();
     applyTheme();
+    onThemeChange(function () {
+      applyTheme();
+      const anModal = document.getElementById('modal-analytics');
+      if (anModal && !anModal.classList.contains('hidden')) renderAnalyticsModal();
+    });
     updateSchoolHeader();
     bindEvents();
     renderAll();

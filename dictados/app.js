@@ -2,6 +2,7 @@ import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase
 import { openCutoutModal } from '../shared/recortables.js';
 import { renderRubricMatrixTable, renderRubricEditorMatrix } from '../shared/rubric-matrix.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
+import { cycleTheme, isDarkTheme, onThemeChange } from '../shared/theme.js';
 import {
   CHART_LAYERS,
   baseChartOptions,
@@ -1382,8 +1383,8 @@ function setSyncStatus(mode, msg) {
 }
 
 function applyTheme() {
-  const dark = Boolean(state.config.darkMode);
-  document.documentElement.classList.toggle('dark', dark);
+  const dark = isDarkTheme();
+  state.config.darkMode = dark;
   const moon = $('icon-moon');
   const sun = $('icon-sun');
   if (moon) moon.classList.toggle('hidden', dark);
@@ -1432,7 +1433,7 @@ function renderNavAndHeader() {
   const activeCourse = getActiveCourse();
   const grouped = getGroupedEvaluations();
   const courseEvals = getCourseEvaluations();
-  const isDark = Boolean(state.config.darkMode);
+  const isDark = isDarkTheme();
 
   // Botones de navegación
   document.querySelectorAll('.nav-btn').forEach((btn) => {
@@ -1569,7 +1570,7 @@ function renderNavAndHeader() {
 // RENDERIZADO: VISTA 1 · EVALUAR DICTADO
 // ============================================================================
 function renderEvaluateView() {
-  const isDark = Boolean(state.config.darkMode);
+  const isDark = isDarkTheme();
   const rubric = ui.rubric || getActiveCourse().rubric;
   const numLevels = (rubric.levelLabels && rubric.levelLabels.length) || 5;
   const totalWeight = getTotalWeight(rubric);
@@ -1608,7 +1609,7 @@ function renderEvaluateView() {
 }
 
 function updateFloatingScoreBar() {
-  const isDark = Boolean(state.config.darkMode);
+  const isDark = isDarkTheme();
   const rubric = ui.rubric || getActiveCourse().rubric;
   const total = calculateTotal(ui.scores, rubric);
   const off = getOfficialGrade(total);
@@ -1646,7 +1647,7 @@ function updateFloatingScoreBar() {
 // RENDERIZADO: VISTA 2 · ALUMNADO
 // ============================================================================
 function renderStudentsView() {
-  const isDark = Boolean(state.config.darkMode);
+  const isDark = isDarkTheme();
   const activeCourse = getActiveCourse();
   const { groups, sortedStudents, allCount } = getGroupedEvaluations();
 
@@ -1810,7 +1811,7 @@ function destroyChart(key) {
 }
 
 function getChartPalette() {
-  const isDark = Boolean(state.config.darkMode);
+  const isDark = isDarkTheme();
   return {
     tick: isDark ? '#a1a1aa' : '#475569',
     tickStrong: isDark ? '#d4d4d8' : '#334155',
@@ -2291,7 +2292,7 @@ function openEvolutionModal(studentName) {
   ui.compareStudent = studentName;
   const activeCourse = getActiveCourse();
   const { history, excludedCount } = getCompatibleEvolutionHistory(studentName);
-  const isDark = Boolean(state.config.darkMode);
+  const isDark = isDarkTheme();
 
   $('evo-avatar').textContent = getInitials(studentName);
   $('evo-title').textContent = `Evolución de ${studentName}`;
@@ -3659,14 +3660,9 @@ function bindEvents() {
     showToast(`Curso "${name}" eliminado.`);
   });
 
-  // Tema claro / oscuro
+  // Tema claro / oscuro / automático compartido
   $('btn-toggle-dark').addEventListener('click', () => {
-    state.config.darkMode = !state.config.darkMode;
-    applyTheme();
-    saveState({ touchUpdatedAt: false, syncCloud: false });
-    if (cloudSync.isConnected()) cloudSync.schedulePush();
-    renderAll();
-    renderActiveCharts();
+    cycleTheme();
   });
 
   // Deshacer cambio de rúbrica
@@ -4202,6 +4198,12 @@ function init() {
   mountAppSwitcher({ currentSlug: SLUG });
   loadInitialData();
   applyTheme();
+  onThemeChange(() => {
+    applyTheme();
+    renderNavAndHeader();
+    if (ui.activeView === 'students') renderStudentsView();
+    renderActiveCharts();
+  });
   bindEvents();
   renderAll();
   refreshCoreData(null);

@@ -27,7 +27,8 @@
   --sd-rm-n5-bg: #ecfdf5; --sd-rm-n5-bd: #6ee7b7; --sd-rm-n5-fg: #047857;
 }
 
-html.dark {
+html.dark,
+html[data-theme="dark"] {
   --sd-rm-bg: #18181b;
   --sd-rm-border: #27272a;
   --sd-rm-text: #f4f4f5;
@@ -58,7 +59,8 @@ html.dark {
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
 }
 
-html.dark .sd-rm-card {
+html.dark .sd-rm-card,
+html[data-theme="dark"] .sd-rm-card {
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
 }
 
@@ -368,7 +370,9 @@ table.sd-rm-editor-table td.sd-rm-crit {
 }
 
 html.dark .sd-rm-input,
-html.dark .sd-rm-textarea {
+html.dark .sd-rm-textarea,
+html[data-theme="dark"] .sd-rm-input,
+html[data-theme="dark"] .sd-rm-textarea {
   background: #09090b;
   border-color: #3f3f46;
 }
@@ -432,6 +436,24 @@ html.dark .sd-rm-textarea {
    Impresión A4 B/N de alto contraste (sin tocar @page de cada app)
    ===================================================================== */
 @media print {
+  :root,
+  html.dark,
+  html[data-theme="dark"] {
+    --sd-rm-bg: #ffffff !important;
+    --sd-rm-border: #555555 !important;
+    --sd-rm-text: #000000 !important;
+    --sd-rm-muted: #222222 !important;
+    --sd-rm-head-bg: #ececec !important;
+    --sd-rm-head-fg: #000000 !important;
+    --sd-rm-head-bd: #000000 !important;
+    --sd-rm-crit-bg: #fafafa !important;
+    --sd-rm-hover-bg: #ffffff !important;
+    --sd-rm-ce-fg: #000000 !important;
+    --sd-rm-ce-bd: #666666 !important;
+    --sd-rm-wt-fg: #000000 !important;
+    --sd-rm-wt-bd: #555555 !important;
+  }
+
   .sd-rm-card {
     background: #ffffff !important;
     border: none !important;

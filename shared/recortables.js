@@ -69,7 +69,8 @@ function injectStylesOnce() {
       box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
       overflow: hidden;
     }
-    html.dark .sd-cutout-dialog {
+    html.dark .sd-cutout-dialog,
+    html[data-theme="dark"] .sd-cutout-dialog {
       background: #18181b;
       color: #f4f4f5;
       border-color: #3f3f46;

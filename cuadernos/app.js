@@ -2,6 +2,7 @@
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
 import { openCutoutModal } from '../shared/recortables.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
+import { onThemeChange } from '../shared/theme.js';
 import {
   CHART_LAYERS,
   baseChartOptions,
@@ -3570,6 +3571,9 @@ function registerPWAUpdater() {
 // 12. ARRANQUE
 // =====================================================================
 mountAppSwitcher({ currentSlug: SLUG });
+onThemeChange(() => {
+  renderCharts();
+});
 bindEvents();
 renderAll();
 refreshCoreData(null);

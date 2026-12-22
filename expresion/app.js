@@ -2,6 +2,7 @@ import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase
 import { openCutoutModal } from '../shared/recortables.js';
 import { renderRubricMatrixTable, renderRubricEditorMatrix } from '../shared/rubric-matrix.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
+import { cycleTheme, isDarkTheme, onThemeChange } from '../shared/theme.js';
 import {
   CHART_LAYERS,
   baseChartOptions,
@@ -1726,8 +1727,8 @@ function setSyncStatus(mode, msg) {
 }
 
 function applyTheme() {
-  const dark = Boolean(state.config.darkMode);
-  document.documentElement.classList.toggle('dark', dark);
+  const dark = isDarkTheme();
+  state.config.darkMode = dark;
   $('icon-moon')?.classList.toggle('hidden', dark);
   $('icon-sun')?.classList.toggle('hidden', !dark);
 }
@@ -1905,7 +1906,7 @@ function renderNavAndHeader() {
 // RENDERIZADO: VISTA 1 · EVALUAR (ORAL / ESCRITA)
 // ============================================================================
 function renderEvaluateView() {
-  const isDark = Boolean(state.config.darkMode);
+  const isDark = isDarkTheme();
   const mod = ui.evalModality;
   const rubric = ui.activeRubric || getActiveCourse().rubrics[mod];
   const numLevels = (rubric.levelLabels && rubric.levelLabels.length) || 5;
@@ -1960,7 +1961,7 @@ function renderEvaluateView() {
 }
 
 function updateFloatingScoreBar() {
-  const isDark = Boolean(state.config.darkMode);
+  const isDark = isDarkTheme();
   const rubric = ui.activeRubric || getActiveCourse().rubrics[ui.evalModality];
   const total = calculateTotal(ui.scores, rubric);
   const off = getOfficialGrade(total);
@@ -1995,7 +1996,7 @@ function updateFloatingScoreBar() {
 // RENDERIZADO: VISTA 2 · ALUMNADO / HISTÓRICO
 // ============================================================================
 function renderStudentsView() {
-  const isDark = Boolean(state.config.darkMode);
+  const isDark = isDarkTheme();
   const activeCourse = getActiveCourse();
   styleSegmentButtons('.students-filter-btn', 'data-students-filter', ui.studentsFilter);
 
@@ -2165,7 +2166,7 @@ function destroyChart(key) {
 }
 
 function getChartPalette() {
-  const isDark = Boolean(state.config.darkMode);
+  const isDark = isDarkTheme();
   return {
     tick: isDark ? '#a1a1aa' : '#475569',
     tickStrong: isDark ? '#d4d4d8' : '#334155',
@@ -2693,7 +2694,7 @@ function renderEvolutionContent() {
   if (!ui.compareStudent) return;
   if (ui.evoFilter !== 'oral' && ui.evoFilter !== 'escrita') ui.evoFilter = 'escrita';
   styleSegmentButtons('.evo-filter-btn', 'data-evo-filter', ui.evoFilter);
-  const isDark = Boolean(state.config.darkMode);
+  const isDark = isDarkTheme();
   const { history, groupCompat, excludedCount, modality } = getCompatibleEvolutionHistory(ui.compareStudent, ui.evoFilter);
 
   $('evo-empty-msg')?.classList.toggle('hidden', history.length > 0);
@@ -4123,14 +4124,9 @@ function bindEvents() {
     showToast(`Curso "${name}" eliminado.`);
   });
 
-  // Tema claro/oscuro
+  // Tema claro/oscuro/automático compartido
   $('btn-toggle-dark').addEventListener('click', () => {
-    state.config.darkMode = !state.config.darkMode;
-    applyTheme();
-    saveState({ touchUpdatedAt: false, syncCloud: false });
-    if (cloudSync.isConnected()) cloudSync.schedulePush();
-    renderAll();
-    renderActiveCharts();
+    cycleTheme();
   });
 
   // Deshacer rúbrica
@@ -4625,6 +4621,12 @@ function init() {
   mountAppSwitcher({ currentSlug: SLUG });
   loadInitialData();
   applyTheme();
+  onThemeChange(() => {
+    applyTheme();
+    renderNavAndHeader();
+    if (ui.activeView === 'students') renderStudentsView();
+    renderActiveCharts();
+  });
   bindEvents();
   renderAll();
   refreshCoreData(null);

@@ -32,10 +32,11 @@
 }
 
 html.dark .sd-switcher,
+html[data-theme="dark"] .sd-switcher,
 body.dark .sd-switcher,
 .dark .sd-switcher {
   --sd-bg: rgba(15, 23, 42, 0.94);
-  --sd-border: #334155;
+  --sd-border: #2b3a55;
   --sd-text: #f1f5f9;
   --sd-muted: #cbd5e1;
   --sd-primary: #93c5fd;
@@ -94,16 +95,38 @@ body.dark .sd-switcher,
 .sd-switcher-brand {
   color: var(--sd-primary);
   font-weight: 800;
-  padding-left: 8px;
+  gap: 7px;
+  padding-left: 7px;
   padding-right: 10px;
 }
 
-.sd-switcher-brand-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #2563eb;
+.sd-switcher-brand-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
   flex-shrink: 0;
+  display: block;
+  object-fit: cover;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.14);
+}
+
+html.dark .sd-switcher-brand-icon,
+html[data-theme="dark"] .sd-switcher-brand-icon {
+  box-shadow: 0 0 0 1px rgba(148, 163, 184, 0.32), 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.sd-switcher-brand-home {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  opacity: 0.62;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.sd-switcher-brand:hover .sd-switcher-brand-home,
+.sd-switcher-brand:focus-visible .sd-switcher-brand-home {
+  opacity: 1;
+  transform: translateY(-0.5px);
 }
 
 .sd-switcher-brand:hover,
@@ -112,6 +135,10 @@ body.dark .sd-switcher,
 .sd-switcher-core:hover {
   background: var(--sd-hover);
   color: var(--sd-text);
+}
+
+.sd-switcher-brand:hover {
+  border-color: var(--sd-border);
 }
 
 .sd-switcher-brand:focus-visible,
@@ -163,6 +190,7 @@ body.dark .sd-switcher,
 }
 
 html.dark .sd-switcher-core[aria-current="page"],
+html[data-theme="dark"] .sd-switcher-core[aria-current="page"],
 body.dark .sd-switcher-core[aria-current="page"] {
   background: #2563eb;
   border-color: #3b82f6;
@@ -203,6 +231,7 @@ body.dark .sd-switcher-core[aria-current="page"] {
 }
 
 html.dark .sd-switcher-popover,
+html[data-theme="dark"] .sd-switcher-popover,
 body.dark .sd-switcher-popover {
   background: #0f172a;
   color: #f1f5f9;
@@ -220,6 +249,7 @@ body.dark .sd-switcher-popover {
 }
 
 html.dark .sd-switcher-popover-head,
+html[data-theme="dark"] .sd-switcher-popover-head,
 body.dark .sd-switcher-popover-head {
   color: #cbd5e1;
 }
@@ -236,6 +266,7 @@ body.dark .sd-switcher-popover-head {
 }
 
 html.dark .sd-switcher-popover-close,
+html[data-theme="dark"] .sd-switcher-popover-close,
 body.dark .sd-switcher-popover-close {
   border-color: #334155;
 }
@@ -263,6 +294,7 @@ body.dark .sd-switcher-popover-close {
 }
 
 html.dark .sd-switcher-item,
+html[data-theme="dark"] .sd-switcher-item,
 body.dark .sd-switcher-item {
   background: #1e293b;
   border-color: #334155;
@@ -276,6 +308,7 @@ body.dark .sd-switcher-item {
 }
 
 html.dark .sd-switcher-item[aria-current="page"],
+html[data-theme="dark"] .sd-switcher-item[aria-current="page"],
 body.dark .sd-switcher-item[aria-current="page"] {
   background: rgba(37, 99, 235, 0.25);
   color: #bfdbfe;
@@ -289,6 +322,14 @@ body.dark .sd-switcher-item[aria-current="page"] {
   place-items: center;
   font-size: 1rem;
   flex-shrink: 0;
+  background: var(--sd-item-bg, #eff6ff);
+  border: 1px solid var(--sd-item-bd, #dbe3f0);
+}
+
+html.dark .sd-switcher-item-emoji,
+html[data-theme="dark"] .sd-switcher-item-emoji {
+  background: color-mix(in srgb, var(--sd-item-accent, #60a5fa) 20%, #0f172a);
+  border-color: color-mix(in srgb, var(--sd-item-accent, #60a5fa) 42%, #334155);
 }
 
 .sd-switcher-item-label {
@@ -328,11 +369,32 @@ body.dark .sd-switcher-item[aria-current="page"] {
 /* Móvil estrecho */
 @media (max-width: 520px) {
   .sd-switcher-inner {
-    padding: 6px 10px;
+    padding: 6px 8px;
+    gap: 6px;
   }
 
-  .sd-switcher-brand-text {
+  .sd-switcher-brand {
+    min-width: 40px;
+    min-height: 36px;
+    padding: 0 7px;
+    justify-content: center;
+  }
+
+  .sd-switcher-brand-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .sd-switcher-brand-text,
+  .sd-switcher-brand-home {
     display: none;
+  }
+
+  .sd-switcher-toggle,
+  .sd-switcher-core {
+    min-height: 36px;
+    padding: 0 9px;
+    font-size: 0.78rem;
   }
 
   .sd-switcher-core-text-long {

@@ -42,7 +42,10 @@ function readCssVar(styles, name, fallback) {
  * Lee los tokens semánticos actuales (:root o html.dark) para Chart.js.
  */
 export function getChartTheme() {
-  const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+  const isDark = typeof document !== 'undefined' && (
+    document.documentElement.getAttribute('data-theme') === 'dark' ||
+    document.documentElement.classList.contains('dark')
+  );
   const styles = typeof window !== 'undefined' && typeof document !== 'undefined'
     ? window.getComputedStyle(document.documentElement)
     : null;

@@ -10,7 +10,8 @@
   --scrollbar-thumb-hover: #94a3b8;
 }
 
-html.dark {
+html.dark,
+html[data-theme="dark"] {
   color-scheme: dark;
   --bg-page: #09090b;
   --text-main: #f4f4f5;
@@ -313,9 +314,12 @@ textarea:focus-visible {
   html,
   body,
   html.dark,
-  html.dark body {
+  html.dark body,
+  html[data-theme="dark"],
+  html[data-theme="dark"] body {
     background: #ffffff !important;
     color: #000000 !important;
+    color-scheme: light !important;
     margin: 0 !important;
     padding: 0 !important;
     print-color-adjust: exact;

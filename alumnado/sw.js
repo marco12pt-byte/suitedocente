@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'alumnado-';
-const CACHE_NAME = 'alumnado-v2';
+const CACHE_NAME = 'alumnado-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -14,7 +14,10 @@ const ASSETS = [
   '../shared/apps-registry.js',
   '../shared/core-store.js',
   '../shared/app-switcher.js',
-  '../shared/app-switcher.css'
+  '../shared/app-switcher.css',
+  '../shared/theme.js',
+  '../shared/theme.css',
+  '../favicon.svg'
 ];
 
 self.addEventListener('install', event => {
@@ -43,21 +46,19 @@ self.addEventListener('fetch', event => {
 
   const scopeUrl = self.registration.scope;
   const sharedUrl = new URL('../shared/', scopeUrl).href;
-  const inScope = req.url.startsWith(scopeUrl) || req.url.startsWith(sharedUrl);
+  const rootIconUrl = new URL('../favicon.svg', scopeUrl).href;
+  const inScope = req.url.startsWith(scopeUrl) || req.url.startsWith(sharedUrl) || req.url === rootIconUrl;
   if (!inScope) return;
 
   event.respondWith(
-    caches.match(req).then(cached => {
-      const fetchPromise = fetch(req)
-        .then(res => {
-          if (res && res.status === 200 && res.type === 'basic') {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || fetchPromise;
-    })
+    fetch(req)
+      .then(res => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(req, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(req))
   );
 });

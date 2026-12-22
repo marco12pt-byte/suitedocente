@@ -1,5 +1,6 @@
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
+import { cycleTheme, isDarkTheme, onThemeChange } from '../shared/theme.js';
 import {
   CHART_LAYERS,
   baseChartOptions,
@@ -1131,8 +1132,8 @@ function formatDaysAgo(daysAgo) {
 // TEMA, ESTADO DE NUBE, NAVEGACIÓN Y MODALES
 // ============================================================================
 function applyTheme() {
-  const isDark = Boolean(state.config.darkMode);
-  document.documentElement.classList.toggle('dark', isDark);
+  const isDark = isDarkTheme();
+  state.config.darkMode = isDark;
   $('icon-moon')?.classList.toggle('hidden', isDark);
   $('icon-sun')?.classList.toggle('hidden', !isDark);
 }
@@ -2615,12 +2616,9 @@ function bindEvents() {
     }
   });
 
-  // Tema claro/oscuro
+  // Tema claro/oscuro/automático compartido
   $('btn-toggle-dark').addEventListener('click', () => {
-    state.config.darkMode = !state.config.darkMode;
-    applyTheme();
-    saveState({ touchUpdatedAt: false, syncCloud: true });
-    if (ui.activeView === 'analytics') renderDiarioCharts();
+    cycleTheme();
   });
 
   // Botones de cabecera: nube e IA
@@ -3722,6 +3720,10 @@ function init() {
   loadInitialState();
   loadOfflineQueue();
   applyTheme();
+  onThemeChange(() => {
+    applyTheme();
+    if (ui.activeView === 'analytics') renderAnalyticsView();
+  });
   bindEvents();
   syncAiModelSelects();
   renderAll();

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'proyectos-';
-const CACHE_NAME = 'proyectos-v6';
+const CACHE_NAME = 'proyectos-v7';
 
 const ASSETS = [
   './',
@@ -21,7 +21,10 @@ const ASSETS = [
   '../shared/rubric-matrix.css',
   '../shared/rubric-matrix.js',
   '../shared/charts-theme.js',
-  '../shared/charts-theme.css'
+  '../shared/charts-theme.css',
+  '../shared/theme.js',
+  '../shared/theme.css',
+  '../favicon.svg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -51,9 +54,10 @@ self.addEventListener('fetch', (event) => {
 
   const scopeUrl = self.registration.scope;
   const sharedUrl = new URL('../shared/', scopeUrl).href;
+  const rootIconUrl = new URL('../favicon.svg', scopeUrl).href;
   const reqUrl = event.request.url;
 
-  if (!reqUrl.startsWith(scopeUrl) && !reqUrl.startsWith(sharedUrl)) return;
+  if (!reqUrl.startsWith(scopeUrl) && !reqUrl.startsWith(sharedUrl) && reqUrl !== rootIconUrl) return;
 
   event.respondWith(
     fetch(event.request)

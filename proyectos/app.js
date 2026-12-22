@@ -2,6 +2,7 @@ import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase
 import { openCutoutModal } from '../shared/recortables.js';
 import { renderRubricMatrixTable, renderRubricEditorMatrix } from '../shared/rubric-matrix.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
+import { cycleTheme, isDarkTheme, onThemeChange } from '../shared/theme.js';
 import {
   CHART_LAYERS,
   baseChartOptions,
@@ -1141,8 +1142,8 @@ function ensureMemberAdj(code) {
 // TEMA, NAVEGACIÓN Y HEADER
 // ============================================================================
 function applyTheme() {
-  const isDark = Boolean(state.config.darkMode);
-  document.documentElement.classList.toggle('dark', isDark);
+  const isDark = isDarkTheme();
+  state.config.darkMode = isDark;
   $('icon-moon')?.classList.toggle('hidden', isDark);
   $('icon-sun')?.classList.toggle('hidden', !isDark);
 }
@@ -3188,13 +3189,9 @@ function bindEvents() {
     el.addEventListener('click', () => closeModal(el.getAttribute('data-close-modal')));
   });
 
-  // Tema claro/oscuro
+  // Tema claro/oscuro/automático compartido
   $('btn-toggle-dark').addEventListener('click', () => {
-    state.config.darkMode = !state.config.darkMode;
-    applyTheme();
-    saveState({ touchUpdatedAt: false, syncCloud: false });
-    if (cloudSync.isConnected()) cloudSync.schedulePush();
-    if (ui.activeView === 'analytics') renderAnalyticsView();
+    cycleTheme();
   });
 
   // Undo rúbrica
@@ -3732,6 +3729,10 @@ function init() {
   mountAppSwitcher({ currentSlug: SLUG });
   loadInitialData();
   applyTheme();
+  onThemeChange(() => {
+    applyTheme();
+    if (ui.activeView === 'analytics') renderAnalyticsView();
+  });
   bindEvents();
   renderAll();
   refreshCoreData(null);

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'diario-';
-const CACHE_NAME = 'diario-v4';
+const CACHE_NAME = 'diario-v5';
 
 const ASSETS = [
   './',
@@ -18,7 +18,10 @@ const ASSETS = [
   '../shared/app-switcher.js',
   '../shared/app-switcher.css',
   '../shared/charts-theme.js',
-  '../shared/charts-theme.css'
+  '../shared/charts-theme.css',
+  '../shared/theme.js',
+  '../shared/theme.css',
+  '../favicon.svg'
 ];
 
 self.addEventListener('install', (event) => {
@@ -48,9 +51,10 @@ self.addEventListener('fetch', (event) => {
 
   const scopeUrl = self.registration.scope;
   const sharedUrl = new URL('../shared/', scopeUrl).href;
+  const rootIconUrl = new URL('../favicon.svg', scopeUrl).href;
   const reqUrl = event.request.url;
 
-  if (!reqUrl.startsWith(scopeUrl) && !reqUrl.startsWith(sharedUrl)) return;
+  if (!reqUrl.startsWith(scopeUrl) && !reqUrl.startsWith(sharedUrl) && reqUrl !== rootIconUrl) return;
 
   event.respondWith(
     fetch(event.request)

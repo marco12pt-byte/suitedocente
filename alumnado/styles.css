@@ -628,6 +628,226 @@ table.preview-table {
   margin-top: 14px;
 }
 
+/* Modo oscuro · Alumnado único y apoyos */
+html.dark,
+html[data-theme="dark"] {
+  --primary: #93c5fd;
+  --primary-light: #3b82f6;
+  --primary-soft: rgba(59, 130, 246, 0.18);
+  --bg: #0b1120;
+  --card: #111c33;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --border: #25344f;
+  --danger: #fca5a5;
+  --danger-soft: rgba(239, 68, 68, 0.16);
+  --warn: #fde68a;
+  --warn-soft: rgba(245, 158, 11, 0.15);
+  --ok: #6ee7b7;
+  --ok-soft: rgba(16, 185, 129, 0.16);
+  --shadow: 0 4px 18px rgba(0, 0, 0, 0.34);
+}
+
+html.dark,
+html.dark body,
+html[data-theme="dark"],
+html[data-theme="dark"] body {
+  background: linear-gradient(180deg, #0f1a33 0%, var(--bg) 300px, var(--bg) 100%);
+  color: var(--text);
+}
+
+html.dark .page-title-block h1,
+html[data-theme="dark"] .page-title-block h1 {
+  color: #f8fafc;
+}
+
+html.dark .term-btn.active,
+html[data-theme="dark"] .term-btn.active,
+html.dark .tool-tab.active,
+html[data-theme="dark"] .tool-tab.active,
+html.dark .btn-primary,
+html[data-theme="dark"] .btn-primary {
+  background: #2563eb;
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+
+html.dark .btn:hover,
+html[data-theme="dark"] .btn:hover {
+  background: #17233b;
+  border-color: #3b527a;
+}
+
+html.dark .btn-primary:hover,
+html[data-theme="dark"] .btn-primary:hover {
+  background: #3b82f6;
+  border-color: #60a5fa;
+}
+
+html.dark .btn-soft,
+html[data-theme="dark"] .btn-soft {
+  background: rgba(59, 130, 246, 0.18);
+  border-color: rgba(96, 165, 250, 0.42);
+  color: #bfdbfe;
+}
+
+html.dark .btn-soft:hover,
+html[data-theme="dark"] .btn-soft:hover {
+  background: rgba(59, 130, 246, 0.28);
+}
+
+html.dark .btn-danger,
+html[data-theme="dark"] .btn-danger {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.42);
+  color: #fecaca;
+}
+
+html.dark .btn-danger:hover,
+html[data-theme="dark"] .btn-danger:hover {
+  background: rgba(239, 68, 68, 0.26);
+}
+
+html.dark .rgpd-banner,
+html[data-theme="dark"] .rgpd-banner {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(96, 165, 250, 0.36);
+  color: #dbeafe;
+}
+
+html.dark .backup-meta,
+html[data-theme="dark"] .backup-meta {
+  color: #cbd5e1;
+}
+
+html.dark .group-item,
+html[data-theme="dark"] .group-item,
+html.dark .summary-strip,
+html[data-theme="dark"] .summary-strip,
+html.dark .quick-add,
+html[data-theme="dark"] .quick-add,
+html.dark .catalog-card,
+html[data-theme="dark"] .catalog-card,
+html.dark .empty-state,
+html[data-theme="dark"] .empty-state {
+  background: #17233b;
+  border-color: #283a58;
+  color: var(--text);
+}
+
+html.dark .group-item.active,
+html[data-theme="dark"] .group-item.active {
+  background: rgba(59, 130, 246, 0.22);
+  border-color: #60a5fa;
+  color: #eff6ff;
+}
+
+html.dark .group-count,
+html[data-theme="dark"] .group-count,
+html.dark .summary-chip,
+html[data-theme="dark"] .summary-chip,
+html.dark .student-card,
+html[data-theme="dark"] .student-card {
+  background: #111c33;
+  border-color: #2b3d5c;
+  color: var(--text);
+}
+
+html.dark .student-card.inactive,
+html[data-theme="dark"] .student-card.inactive {
+  background: #0f172a;
+}
+
+html.dark .student-code-badge,
+html[data-theme="dark"] .student-code-badge {
+  color: #93c5fd;
+}
+
+html.dark input[type="text"],
+html.dark input[type="search"],
+html.dark input[type="color"],
+html.dark select,
+html.dark textarea,
+html[data-theme="dark"] input[type="text"],
+html[data-theme="dark"] input[type="search"],
+html[data-theme="dark"] input[type="color"],
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background: #0f172a;
+  border-color: #334668;
+  color: #f1f5f9;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder,
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder {
+  color: #94a3b8;
+}
+
+html.dark .inline-warning,
+html[data-theme="dark"] .inline-warning,
+html.dark .warn-tag,
+html[data-theme="dark"] .warn-tag {
+  background: var(--warn-soft);
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #fde68a;
+}
+
+html.dark .tag-chip,
+html[data-theme="dark"] .tag-chip {
+  background: #17233b;
+  border-color: #314568;
+  color: #e2e8f0;
+}
+
+html.dark .tag-chip.selected,
+html[data-theme="dark"] .tag-chip.selected {
+  color: #ffffff;
+}
+
+html.dark .preview-table th,
+html[data-theme="dark"] .preview-table th {
+  background: #17233b;
+  color: #e2e8f0;
+}
+
+html.dark .pill-dup,
+html[data-theme="dark"] .pill-dup {
+  background: #1e293b;
+  color: #cbd5e1;
+}
+
+html.dark .modal-backdrop,
+html[data-theme="dark"] .modal-backdrop {
+  background: rgba(2, 6, 23, 0.72);
+}
+
+html.dark .modal-card,
+html[data-theme="dark"] .modal-card {
+  background: #111c33;
+  border-color: #2b3d5c;
+  color: var(--text);
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.6);
+}
+
+html.dark .form-grid label,
+html[data-theme="dark"] .form-grid label {
+  color: #cbd5e1;
+}
+
+html.dark .toast,
+html[data-theme="dark"] .toast {
+  background: #1e293b;
+  border: 1px solid #334155;
+}
+html.dark .toast.warn,
+html[data-theme="dark"] .toast.warn { background: #92400e; border-color: #f59e0b; }
+html.dark .toast.ok,
+html[data-theme="dark"] .toast.ok { background: #065f46; border-color: #10b981; }
+html.dark .toast.err,
+html[data-theme="dark"] .toast.err { background: #991b1b; border-color: #ef4444; }
+
 .hidden { display: none !important; }
 
 @media (max-width: 900px) {
@@ -669,7 +889,21 @@ table.preview-table {
     display: none !important;
   }
 
-  body {
+  html,
+  body,
+  html.dark,
+  html.dark body,
+  html[data-theme="dark"],
+  html[data-theme="dark"] body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .panel,
+  .student-card,
+  .summary-strip,
+  .summary-chip,
+  .rgpd-banner {
     background: #fff !important;
     color: #000 !important;
   }

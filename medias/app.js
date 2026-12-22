@@ -1,5 +1,6 @@
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
+import { cycleTheme, isDarkTheme, onThemeChange } from '../shared/theme.js';
 import {
   fetchCoreDataForApp,
   getActiveGroups,
@@ -935,8 +936,8 @@ function setSyncStatus(mode, label) {
 }
 
 function applyTheme() {
-  const dark = Boolean(state.config.darkMode);
-  document.documentElement.classList.toggle('dark', dark);
+  const dark = isDarkTheme();
+  state.config.darkMode = dark;
   $('icon-moon')?.classList.toggle('hidden', dark);
   $('icon-sun')?.classList.toggle('hidden', !dark);
 }
@@ -3123,10 +3124,7 @@ function bindEvents() {
 
   // Tema y nube
   $('btn-toggle-dark').addEventListener('click', () => {
-    state.config.darkMode = !state.config.darkMode;
-    applyTheme();
-    saveState({ touchUpdatedAt: false, syncCloud: true });
-    if (ui.activeView === 'analytics') renderAnalyticsView();
+    cycleTheme();
   });
   $('btn-sync-status').addEventListener('click', () => { renderCloudModal(); openModal('modal-cloud'); });
   $('btn-cloud-signin').addEventListener('click', async () => {
@@ -3735,6 +3733,10 @@ function init() {
   mountAppSwitcher({ currentSlug: SLUG });
   loadInitialData();
   applyTheme();
+  onThemeChange(() => {
+    applyTheme();
+    if (ui.activeView === 'analytics') renderAnalyticsView();
+  });
   bindEvents();
   refreshCoreData(null);
   renderAll();

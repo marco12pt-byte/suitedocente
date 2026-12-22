@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <script>(function(){try{var m=localStorage.getItem('suitedocente_theme');if(m!=='light'&&m!=='dark'&&m!=='system')m='system';var d=m==='dark'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-theme-mode',m);r.classList.toggle('dark',d);}catch(e){}})();</script>
   <title>SuiteDocente · Herramientas docentes</title>
   <meta name="description" content="Suite personal de herramientas docentes para evaluación educativa conforme a LOMLOE (Decreto 61/2022, Comunidad de Madrid).">
   <meta name="theme-color" content="#1e3a8a">
@@ -14,6 +15,7 @@
   <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png">
   <link rel="icon" href="./favicon.ico" sizes="16x16 32x32">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="stylesheet" href="./shared/theme.css">
   <style>
     :root {
       --primary: #1e3a8a;
@@ -83,11 +85,12 @@
       letter-spacing: 0.02em;
     }
 
-    .brand-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--primary-light);
+    .brand-icon-mini {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      flex-shrink: 0;
+      display: block;
     }
 
     .hero-actions {
@@ -366,11 +369,20 @@
       border-radius: 13px;
       display: grid;
       place-items: center;
-      background: var(--primary-soft);
-      border: 1px solid #dbeafe;
+      background: var(--icon-bg, var(--primary-soft));
+      border: 1px solid var(--icon-bd, #dbeafe);
       overflow: hidden;
       flex-shrink: 0;
     }
+
+    .icon-box--cuadernos { --icon-bg: #eff6ff; --icon-bd: #bfdbfe; --icon-accent: #2563eb; }
+    .icon-box--reports { --icon-bg: #f4f7f1; --icon-bd: #cadbc0; --icon-accent: #4d7c0f; }
+    .icon-box--dictados { --icon-bg: #eef2ff; --icon-bd: #c7d2fe; --icon-accent: #4f46e5; }
+    .icon-box--expresion { --icon-bg: #ecfdf5; --icon-bd: #a7f3d0; --icon-accent: #059669; }
+    .icon-box--lectura { --icon-bg: #f5f3ff; --icon-bd: #ddd6fe; --icon-accent: #7c3aed; }
+    .icon-box--diario { --icon-bg: #fffbeb; --icon-bd: #fde68a; --icon-accent: #d97706; }
+    .icon-box--proyectos { --icon-bg: #f0f9ff; --icon-bd: #bae6fd; --icon-accent: #0284c7; }
+    .icon-box--medias { --icon-bg: #f0fdfa; --icon-bd: #99f6e4; --icon-accent: #0d9488; }
 
     .icon-box img {
       width: 100%;
@@ -592,7 +604,251 @@
     .launcher-toast.warn { background: #92400e; }
     .launcher-toast.err { background: #991b1b; }
 
+    .launcher-theme-slot {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    /* =================================================================
+     * Modo oscuro · Portada SuiteDocente
+     * ================================================================= */
+    html.dark,
+    html[data-theme="dark"] {
+      --primary: #93c5fd;
+      --primary-light: #60a5fa;
+      --primary-soft: rgba(59, 130, 246, 0.18);
+      --bg: #0b1120;
+      --card: #111c33;
+      --text: #f1f5f9;
+      --muted: #cbd5e1;
+      --border: #25344f;
+      --warn: #fde68a;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --warn-border: rgba(251, 191, 36, 0.42);
+      --shadow: 0 6px 22px rgba(0, 0, 0, 0.36);
+      --shadow-hover: 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    html.dark,
+    html.dark body,
+    html[data-theme="dark"],
+    html[data-theme="dark"] body {
+      background: linear-gradient(180deg, #0f1a33 0%, #0b1120 340px, #0b1120 100%);
+      color: var(--text);
+    }
+
+    html.dark .brand,
+    html[data-theme="dark"] .brand,
+    html.dark .sync-status-pill,
+    html[data-theme="dark"] .sync-status-pill {
+      background: #111c33;
+      border-color: #25344f;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
+    }
+
+    html.dark .pill-link,
+    html[data-theme="dark"] .pill-link,
+    html.dark .sync-btn,
+    html[data-theme="dark"] .sync-btn {
+      background: #111c33;
+      border-color: #2b446e;
+      color: #bfdbfe;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
+    }
+
+    html.dark .pill-link:hover,
+    html[data-theme="dark"] .pill-link:hover,
+    html.dark .sync-btn:hover,
+    html[data-theme="dark"] .sync-btn:hover {
+      background: rgba(59, 130, 246, 0.2);
+      border-color: #60a5fa;
+      color: #eff6ff;
+    }
+
+    html.dark .hero-logo,
+    html[data-theme="dark"] .hero-logo {
+      border-color: rgba(148, 163, 184, 0.3);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48);
+    }
+
+    html.dark .hero-copy h1,
+    html[data-theme="dark"] .hero-copy h1 {
+      color: #f8fafc;
+    }
+
+    html.dark .stat-card,
+    html[data-theme="dark"] .stat-card {
+      background: #17233b;
+      border-color: #283a58;
+    }
+
+    html.dark a.stat-card:hover,
+    html[data-theme="dark"] a.stat-card:hover {
+      background: #1c2e4f;
+      border-color: #60a5fa;
+    }
+
+    html.dark .stat-card.is-warn,
+    html[data-theme="dark"] .stat-card.is-warn {
+      background: var(--warn-soft);
+      border-color: var(--warn-border);
+    }
+
+    html.dark .stat-label,
+    html.dark .stat-sub,
+    html.dark .panel-hint,
+    html.dark .optin-label,
+    html[data-theme="dark"] .stat-label,
+    html[data-theme="dark"] .stat-sub,
+    html[data-theme="dark"] .panel-hint,
+    html[data-theme="dark"] .optin-label {
+      color: #94a3b8;
+    }
+
+    html.dark .status-actions,
+    html[data-theme="dark"] .status-actions {
+      border-top-color: #22314a;
+    }
+
+    html.dark .btn-panel,
+    html[data-theme="dark"] .btn-panel {
+      background: #17233b;
+      border-color: #314568;
+      color: #f1f5f9;
+    }
+
+    html.dark .btn-panel:hover,
+    html[data-theme="dark"] .btn-panel:hover {
+      background: #1e2f4f;
+      border-color: #4b6591;
+    }
+
+    html.dark .btn-panel-primary,
+    html[data-theme="dark"] .btn-panel-primary {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #ffffff;
+    }
+
+    html.dark .btn-panel-primary:hover,
+    html[data-theme="dark"] .btn-panel-primary:hover {
+      background: #3b82f6;
+      border-color: #60a5fa;
+    }
+
+    html.dark .icon-box,
+    html[data-theme="dark"] .icon-box {
+      background: color-mix(in srgb, var(--icon-accent, #60a5fa) 22%, #0f172a);
+      border-color: color-mix(in srgb, var(--icon-accent, #60a5fa) 45%, #25344f);
+    }
+
+    html.dark .badge-active,
+    html[data-theme="dark"] .badge-active {
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+
+    html.dark .chip,
+    html[data-theme="dark"] .chip {
+      background: #17233b;
+      border-color: #2c3f5e;
+      color: #e2e8f0;
+    }
+
+    html.dark .card p,
+    html[data-theme="dark"] .card p {
+      color: #cbd5e1;
+    }
+
+    html.dark .modal-backdrop,
+    html[data-theme="dark"] .modal-backdrop {
+      background: rgba(2, 6, 23, 0.72);
+    }
+
+    html.dark .modal-card,
+    html[data-theme="dark"] .modal-card {
+      background: #111c33;
+      border-color: #2b3d5c;
+      color: #f1f5f9;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.62);
+    }
+
+    html.dark .modal-head,
+    html[data-theme="dark"] .modal-head {
+      border-bottom-color: #24344f;
+    }
+
+    html.dark .modal-foot,
+    html[data-theme="dark"] .modal-foot {
+      border-top-color: #24344f;
+    }
+
+    html.dark .modal-close,
+    html[data-theme="dark"] .modal-close {
+      color: #cbd5e1;
+      border-color: #334668;
+    }
+
+    html.dark .modal-close:hover,
+    html[data-theme="dark"] .modal-close:hover {
+      background: #1e2f4f;
+      color: #f8fafc;
+    }
+
+    html.dark .restore-row,
+    html[data-theme="dark"] .restore-row {
+      background: #17233b;
+      border-color: #2b3d5c;
+      color: #f1f5f9;
+    }
+
+    html.dark .restore-row-left small,
+    html[data-theme="dark"] .restore-row-left small {
+      color: #94a3b8;
+    }
+
+    html.dark .restore-badge,
+    html[data-theme="dark"] .restore-badge {
+      background: rgba(239, 68, 68, 0.22);
+      color: #fecaca;
+    }
+
+    html.dark .launcher-toast,
+    html[data-theme="dark"] .launcher-toast {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #f8fafc;
+    }
+    html.dark .launcher-toast.ok,
+    html[data-theme="dark"] .launcher-toast.ok { background: #065f46; border-color: #10b981; }
+    html.dark .launcher-toast.warn,
+    html[data-theme="dark"] .launcher-toast.warn { background: #92400e; border-color: #f59e0b; }
+    html.dark .launcher-toast.err,
+    html[data-theme="dark"] .launcher-toast.err { background: #991b1b; border-color: #ef4444; }
+
     .hidden { display: none !important; }
+
+    @media print {
+      html, body, html.dark, html.dark body, html[data-theme="dark"], html[data-theme="dark"] body {
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .card, .status-panel, .stat-card, .brand, .pill-link, .sync-status-pill {
+        background: #ffffff !important;
+        color: #000000 !important;
+        border-color: #444444 !important;
+        box-shadow: none !important;
+      }
+      .chip, .badge-active {
+        background: #ffffff !important;
+        color: #000000 !important;
+        border: 1px solid #555555 !important;
+      }
+      .launcher-theme-slot, .sync-btn, .backup-controls, .modal-backdrop, .launcher-toast {
+        display: none !important;
+      }
+    }
 
     @media (max-width: 1079px) {
       .grid {
@@ -630,10 +886,11 @@
     <header class="hero">
       <div class="hero-top">
         <div class="brand">
-          <span class="brand-dot" aria-hidden="true"></span>
+          <img src="./favicon.svg" alt="" width="18" height="18" class="brand-icon-mini" aria-hidden="true">
           <span>SuiteDocente · LOMLOE</span>
         </div>
         <div class="hero-actions">
+          <span id="launcherThemeSlot" class="launcher-theme-slot"></span>
           <a class="pill-link" href="./alumnado/">
             <span aria-hidden="true">🗂️</span>
             <span>Alumnado único y apoyos</span>
@@ -698,7 +955,7 @@
       <section class="grid" aria-label="Aplicaciones disponibles">
         <a class="card" href="./cuadernos/">
           <div class="card-top">
-            <div class="icon-box">
+            <div class="icon-box icon-box--cuadernos">
               <img src="./cuadernos/icon-192.png" alt="Icono de Cuadernos" width="48" height="48">
             </div>
             <span class="badge badge-active">Activa</span>
@@ -715,7 +972,7 @@
 
         <a class="card" href="./reports/">
           <div class="card-top">
-            <div class="icon-box" style="background:#f4f7f1; border-color:#cadbc0;">
+            <div class="icon-box icon-box--reports">
               <img src="./reports/icon-192.png" alt="Icono de Reports" width="48" height="48">
             </div>
             <span class="badge badge-active">Activa</span>
@@ -732,7 +989,7 @@
 
         <a class="card" href="./dictados/">
           <div class="card-top">
-            <div class="icon-box" style="background:#eef2ff; border-color:#c7d2fe;">
+            <div class="icon-box icon-box--dictados">
               <img src="./dictados/icon-192.png" alt="Icono de Dictados" width="48" height="48">
             </div>
             <span class="badge badge-active">Activa</span>
@@ -749,7 +1006,7 @@
 
         <a class="card" href="./expresion/">
           <div class="card-top">
-            <div class="icon-box" style="background:#ecfdf5; border-color:#a7f3d0;">
+            <div class="icon-box icon-box--expresion">
               <img src="./expresion/icon-192.png" alt="Icono de Expresión Oral y Escrita" width="48" height="48">
             </div>
             <span class="badge badge-active">Activa</span>
@@ -766,7 +1023,7 @@
 
         <a class="card" href="./lectura/">
           <div class="card-top">
-            <div class="icon-box" style="background:#f5f3ff; border-color:#ddd6fe;">
+            <div class="icon-box icon-box--lectura">
               <img src="./lectura/icon-192.png" alt="Icono de Lectura" width="48" height="48">
             </div>
             <span class="badge badge-active">Activa</span>
@@ -783,7 +1040,7 @@
 
         <a class="card" href="./diario/">
           <div class="card-top">
-            <div class="icon-box" style="background:#fffbeb; border-color:#fde68a;">
+            <div class="icon-box icon-box--diario">
               <img src="./diario/icon-192.png" alt="Icono de Diario de Aula" width="48" height="48">
             </div>
             <span class="badge badge-active">Activa</span>
@@ -800,7 +1057,7 @@
 
         <a class="card" href="./proyectos/">
           <div class="card-top">
-            <div class="icon-box" style="background:#f0f9ff; border-color:#bae6fd;">
+            <div class="icon-box icon-box--proyectos">
               <img src="./proyectos/icon-192.png" alt="Icono de Proyectos y Sociales" width="48" height="48">
             </div>
             <span class="badge badge-active">Activa</span>
@@ -817,7 +1074,7 @@
 
         <a class="card" href="./medias/">
           <div class="card-top">
-            <div class="icon-box" style="background:#f0fdfa; border-color:#99f6e4;">
+            <div class="icon-box icon-box--medias">
               <img src="./medias/icon-192.png" alt="Icono de Puente de Medias" width="48" height="48">
             </div>
             <span class="badge badge-active">Activa</span>

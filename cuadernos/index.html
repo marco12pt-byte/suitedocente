@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <script>(function(){try{var m=localStorage.getItem('suitedocente_theme');if(m!=='light'&&m!=='dark'&&m!=='system')m='system';var d=m==='dark'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-theme-mode',m);r.classList.toggle('dark',d);}catch(e){}})();</script>
   <title>Rúbricas de Cuadernos · LOMLOE</title>
   <meta name="description" content="Evaluación interactiva de cuadernos de Lengua Castellana y Ciencias Sociales en Educación Primaria (LOMLOE — Decreto 61/2022, Comunidad de Madrid).">
   <meta name="theme-color" content="#1e3a8a">
@@ -16,6 +17,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+  <link rel="stylesheet" href="../shared/theme.css">
   <link rel="stylesheet" href="../shared/charts-theme.css">
   <link rel="stylesheet" href="./styles.css">
 </head>
@@ -228,7 +230,7 @@
           <summary style="cursor:pointer; font-size:0.84rem; font-weight:700; color:var(--ai);" id="aiKeySummary">
             Configurar API Key gratuita de Google AI Studio (Gemini Flash)
           </summary>
-          <div style="margin-top:10px; display:flex; flex-direction:column; gap:10px; padding:10px; border:1px solid #ddd6fe; border-radius:10px; background:#faf5ff;">
+          <div class="ai-key-box">
             <div class="ai-row-2">
               <div class="field">
                 <label for="aiApiKeyInput">API Key de Google AI Studio</label>

@@ -2,6 +2,7 @@ import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase
 import { openCutoutModal } from '../shared/recortables.js';
 import { renderRubricMatrixTable, renderRubricEditorMatrix } from '../shared/rubric-matrix.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
+import { cycleTheme, isDarkTheme, onThemeChange } from '../shared/theme.js';
 import {
   CHART_LAYERS,
   baseChartOptions,
@@ -1393,8 +1394,8 @@ function setSyncStatus(mode, msg) {
 }
 
 function applyTheme() {
-  const dark = Boolean(state.config.darkMode);
-  document.documentElement.classList.toggle('dark', dark);
+  const dark = isDarkTheme();
+  state.config.darkMode = dark;
   $('icon-moon')?.classList.toggle('hidden', dark);
   $('icon-sun')?.classList.toggle('hidden', !dark);
 }
@@ -1879,7 +1880,7 @@ function updateFloatingBar() {
   const saveLbl = $('btn-eval-save-label');
   if (!barScore || !badge || !prog || !saveLbl) return;
 
-  const isDark = Boolean(state.config.darkMode);
+  const isDark = isDarkTheme();
   let score = 0;
   let progressText = '';
 
@@ -3243,7 +3244,7 @@ function renderHistoryView() {
                   ${ev.teacherComment ? `<div class="text-xs text-slate-500 dark:text-zinc-400">${escapeHtml(ev.teacherComment)}</div>` : ''}
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
-                  <span class="text-sm font-black tabular-nums px-2.5 py-1 rounded-lg border ${state.config.darkMode ? off.badgeDark : off.badgeLight}">${(ev.totalGrade || 0).toFixed(2)} · ${off.code}</span>
+                  <span class="text-sm font-black tabular-nums px-2.5 py-1 rounded-lg border ${isDarkTheme() ? off.badgeDark : off.badgeLight}">${(ev.totalGrade || 0).toFixed(2)} · ${off.code}</span>
                   <button type="button" data-edit-eval="${escapeHtml(ev.id)}" class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 hover:bg-slate-50">Editar</button>
                   <button type="button" data-del-eval="${escapeHtml(ev.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:underline">Borrar</button>
                 </div>
@@ -3545,11 +3546,7 @@ function bindEvents() {
   $('btn-topbar-cutouts').onclick = openLecturaCutouts;
   $('btn-topbar-generator').onclick = () => { ui.activeView = 'textos'; renderAll(); };
   $('btn-toggle-dark').onclick = () => {
-    state.config.darkMode = !state.config.darkMode;
-    applyTheme();
-    saveState({ touchUpdatedAt: false, syncCloud: false });
-    if (cloudSync.isConnected()) cloudSync.schedulePush();
-    renderAll();
+    cycleTheme();
   };
 
   // Fluidez events
@@ -4129,6 +4126,11 @@ function init() {
   loadInitialData();
   populateGradeSelects();
   applyTheme();
+  onThemeChange(() => {
+    applyTheme();
+    if (ui.activeView === 'historial') renderHistoryView();
+    else renderNavAndHeader();
+  });
   bindEvents();
   renderAll();
   refreshCoreData(null);

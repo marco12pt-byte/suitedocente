@@ -116,6 +116,7 @@ export function ensureCoreBridgeStyles() {
   flex-shrink: 0;
 }
 html.dark .sd-support-chip,
+html[data-theme="dark"] .sd-support-chip,
 body.dark .sd-support-chip,
 .dark .sd-support-chip {
   background: #1e293b;

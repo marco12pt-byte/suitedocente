@@ -10,8 +10,28 @@ import {
   getResolvedSuiteApps,
   resolveSuiteUrl
 } from './apps-registry.js';
+import { createThemeToggleButton, initTheme } from './theme.js';
 
 const CSS_ID = 'sd-app-switcher-css';
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function createHomeChevronSvg() {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '14');
+  svg.setAttribute('height', '14');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.85');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('class', 'sd-switcher-brand-home');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', 'M3 10.5L12 3l9 7.5M5.5 9.5V20a1 1 0 0 0 1 1H10v-5.5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1V21h3.5a1 1 0 0 0 1-1V9.5');
+  svg.appendChild(path);
+  return svg;
+}
 
 function ensureStylesheet() {
   if (typeof document === 'undefined') return;
@@ -53,12 +73,14 @@ export function mountAppSwitcher(options = {}) {
   const existing = document.querySelector('nav.sd-switcher');
   if (existing) return existing;
 
+  initTheme();
   ensureStylesheet();
 
   const currentSlug = options.currentSlug || detectCurrentSlug();
   const showCoreButton = options.showCoreButton !== false;
   const apps = getResolvedSuiteApps();
   const rootHref = resolveSuiteUrl('');
+  const rootIconHref = resolveSuiteUrl('favicon.svg');
   const coreHref = resolveSuiteUrl(CORE_TOOL.relPath);
 
   const nav = createEl('nav', 'sd-switcher', {
@@ -69,20 +91,25 @@ export function mountAppSwitcher(options = {}) {
   const left = createEl('div', 'sd-switcher-left');
   const right = createEl('div', 'sd-switcher-right');
 
-  // Enlace a portada raíz
+  // Enlace a portada raíz con icono SVG propio de la suite
   const brand = createEl('a', 'sd-switcher-brand', {
     href: rootHref,
-    title: 'Volver a la portada de SuiteDocente',
+    title: 'Ir a la portada de SuiteDocente',
+    'aria-label': 'Ir a la portada de SuiteDocente',
     'aria-current': currentSlug === 'root' ? 'page' : null
   });
-  brand.appendChild(createEl('span', 'sd-switcher-brand-dot', { 'aria-hidden': 'true' }));
+  const brandIcon = createEl('img', 'sd-switcher-brand-icon', {
+    src: rootIconHref,
+    alt: '',
+    width: '22',
+    height: '22',
+    'aria-hidden': 'true'
+  });
+  brand.appendChild(brandIcon);
   const brandText = createEl('span', 'sd-switcher-brand-text');
   brandText.textContent = 'SuiteDocente';
   brand.appendChild(brandText);
-  const brandHomeHint = createEl('span', '', { 'aria-hidden': 'true' });
-  brandHomeHint.textContent = '⌂';
-  brandHomeHint.style.fontSize = '0.95rem';
-  brand.appendChild(brandHomeHint);
+  brand.appendChild(createHomeChevronSvg());
   left.appendChild(brand);
 
   left.appendChild(createEl('span', 'sd-switcher-divider', { 'aria-hidden': 'true' }));
@@ -115,6 +142,10 @@ export function mountAppSwitcher(options = {}) {
   });
   toggleBtn.textContent = `Apps (${apps.length}) ▾`;
   left.appendChild(toggleBtn);
+
+  // Selector global de tema (claro / oscuro / automático)
+  const themeBtn = createThemeToggleButton({ variant: 'switcher', showLabel: false });
+  right.appendChild(themeBtn);
 
   // Botón rápido «Alumnado y apoyos»
   if (showCoreButton) {
@@ -176,8 +207,9 @@ export function mountAppSwitcher(options = {}) {
       'aria-current': currentSlug === app.slug ? 'page' : null
     });
     const emojiBox = createEl('span', 'sd-switcher-item-emoji', { 'aria-hidden': 'true' });
-    emojiBox.style.backgroundColor = app.softBg;
-    emojiBox.style.border = `1px solid ${app.borderColor}`;
+    emojiBox.style.setProperty('--sd-item-bg', app.softBg);
+    emojiBox.style.setProperty('--sd-item-bd', app.borderColor);
+    emojiBox.style.setProperty('--sd-item-accent', app.accent);
     emojiBox.textContent = app.emoji;
 
     const label = createEl('span', 'sd-switcher-item-label');

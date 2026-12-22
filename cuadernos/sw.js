@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'cuadernos-';
-const CACHE_NAME = 'cuadernos-v15';
+const CACHE_NAME = 'cuadernos-v16';
 
 const ASSETS = [
   './',
@@ -16,6 +16,9 @@ const ASSETS = [
   '../shared/app-switcher.css',
   '../shared/charts-theme.js',
   '../shared/charts-theme.css',
+  '../shared/theme.js',
+  '../shared/theme.css',
+  '../favicon.svg',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png',
@@ -49,9 +52,10 @@ self.addEventListener('fetch', (event) => {
 
   const scopeUrl = self.registration.scope;
   const sharedUrl = new URL('../shared/', scopeUrl).href;
+  const rootIconUrl = new URL('../favicon.svg', scopeUrl).href;
   const reqUrl = event.request.url;
 
-  if (!reqUrl.startsWith(scopeUrl) && !reqUrl.startsWith(sharedUrl)) return;
+  if (!reqUrl.startsWith(scopeUrl) && !reqUrl.startsWith(sharedUrl) && reqUrl !== rootIconUrl) return;
 
   event.respondWith(
     fetch(event.request)

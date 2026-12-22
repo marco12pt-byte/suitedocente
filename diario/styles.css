@@ -74,7 +74,8 @@
   --bottom-nav-h: 64px;
 }
 
-html.dark {
+html.dark,
+html[data-theme="dark"] {
   color-scheme: dark;
   --bg: #121110;
   --surface: #1c1a18;
@@ -565,7 +566,8 @@ code {
   box-shadow: 0 2px 8px rgba(180, 83, 9, 0.25);
 }
 
-html.dark .btn-primary {
+html.dark .btn-primary,
+html[data-theme="dark"] .btn-primary {
   background: #d97706;
   color: #1c1917;
 }
@@ -574,7 +576,8 @@ html.dark .btn-primary {
   background: #92400e;
 }
 
-html.dark .btn-primary:hover:not(:disabled) {
+html.dark .btn-primary:hover:not(:disabled),
+html[data-theme="dark"] .btn-primary:hover:not(:disabled) {
   background: #f59e0b;
 }
 
@@ -847,7 +850,8 @@ html.dark .btn-primary:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.55);
 }
 
-html.dark .student-btn.is-selected .student-count {
+html.dark .student-btn.is-selected .student-count,
+html[data-theme="dark"] .student-btn.is-selected .student-count {
   background: rgba(0, 0, 0, 0.25);
 }
 
@@ -1166,7 +1170,8 @@ html.dark .student-btn.is-selected .student-count {
   justify-content: center;
 }
 
-html.dark .bottom-badge {
+html.dark .bottom-badge,
+html[data-theme="dark"] .bottom-badge {
   color: #1c1917;
 }
 
@@ -1780,7 +1785,8 @@ html.dark .bottom-badge {
   animation: toastIn 0.18s ease-out;
 }
 
-html.dark .toast {
+html.dark .toast,
+html[data-theme="dark"] .toast {
   background: #f5f5f4;
   color: #1c1917;
 }
@@ -2249,6 +2255,7 @@ body.sd-has-switcher .topbar {
   font-weight: 600;
 }
 html.dark .offline-queue-bar,
+html[data-theme="dark"] .offline-queue-bar,
 body.dark .offline-queue-bar {
   background: rgba(245, 158, 11, 0.14);
   border-color: rgba(251, 191, 36, 0.45);
@@ -2266,7 +2273,7 @@ body.dark .offline-queue-bar {
   margin-bottom: 10px;
   border-radius: 10px;
   border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface-2, #f8fafc) 85%, transparent);
+  background: color-mix(in srgb, var(--surface-alt) 85%, transparent);
   font-size: 0.78rem;
 }
 .blind-spots-text {
@@ -2288,6 +2295,16 @@ body.dark .offline-queue-bar {
   border-color: #f59e0b;
   color: #92400e;
   font-weight: 700;
+}
+html.dark #btn-filter-blind-spots.is-active-filter,
+html[data-theme="dark"] #btn-filter-blind-spots.is-active-filter {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+html.dark .blind-spots-inline,
+html[data-theme="dark"] .blind-spots-inline {
+  color: #fbbf24;
 }
 .student-btn.is-blind-spot:not(.is-selected) {
   border-color: #f59e0b;
@@ -2346,6 +2363,20 @@ body.dark .offline-queue-bar {
 }
 
 @media print {
+  :root,
+  html.dark,
+  html[data-theme="dark"] {
+    color-scheme: light !important;
+    --bg: #ffffff !important;
+    --surface: #ffffff !important;
+    --surface-alt: #f5f5f5 !important;
+    --border: #333333 !important;
+    --border-strong: #000000 !important;
+    --text: #000000 !important;
+    --text-muted: #333333 !important;
+    --text-subtle: #444444 !important;
+  }
+
   .diario-analytics-stack .sd-chart-card,
   .diario-analytics-stack .sd-kpi-card {
     background: #ffffff !important;

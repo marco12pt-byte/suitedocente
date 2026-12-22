@@ -52,7 +52,8 @@
   --sd-trend-flat-bd: #cbd5e1;
 }
 
-html.dark {
+html.dark,
+html[data-theme="dark"] {
   --sd-chart-surface: #18181b;
   --sd-chart-surface-alt: #27272a;
   --sd-chart-border: #3f3f46;
@@ -358,7 +359,8 @@ html.dark {
 /* Impresión A4: siempre fondos claros, alto contraste y sin cortar tarjetas */
 @media print {
   :root,
-  html.dark {
+  html.dark,
+  html[data-theme="dark"] {
     --sd-chart-surface: #ffffff !important;
     --sd-chart-surface-alt: #ffffff !important;
     --sd-chart-border: #000000 !important;

@@ -16,6 +16,7 @@ import {
 } from './core-store.js';
 import { fetchCoreDataForApp } from './core-bridge.js';
 import { readSuiteAppDoc } from './cross-reader.js';
+import { createThemeToggleButton, initTheme } from './theme.js';
 
 const FIREBASE_SDK_VERSION = '10.12.5';
 const BLIND_SPOT_DAYS_ROOT = 21;
@@ -500,6 +501,11 @@ function bindEvents() {
 }
 
 function init() {
+  initTheme();
+  const themeSlot = $('launcherThemeSlot');
+  if (themeSlot && !themeSlot.querySelector('.sd-theme-toggle')) {
+    themeSlot.appendChild(createThemeToggleButton({ variant: 'hero', showLabel: true }));
+  }
   bindEvents();
   refreshStatusPanel();
   setupCloud();

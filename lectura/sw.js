@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lectura-';
-const CACHE_NAME = 'lectura-v2';
+const CACHE_NAME = 'lectura-v3';
 
 const ASSETS = [
   './',
@@ -8,6 +8,9 @@ const ASSETS = [
   './app.js',
   './manifest.json',
   './icon.svg',
+  './apple-touch-icon.png',
+  './icon-192.png',
+  './icon-512.png',
   '../shared/firebase.js',
   '../shared/recortables.js',
   '../shared/apps-registry.js',

@@ -6,6 +6,14 @@
   <title>SuiteDocente · Herramientas docentes</title>
   <meta name="description" content="Suite personal de herramientas docentes para evaluación educativa conforme a LOMLOE (Decreto 61/2022, Comunidad de Madrid).">
   <meta name="theme-color" content="#1e3a8a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SuiteDocente">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png">
+  <link rel="icon" href="./favicon.ico" sizes="16x16 32x32">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
   <style>
     :root {
       --primary: #1e3a8a;
@@ -16,6 +24,9 @@
       --text: #0f172a;
       --muted: #64748b;
       --border: #dbe3f0;
+      --warn: #92400e;
+      --warn-soft: #fffbeb;
+      --warn-border: #fcd34d;
       --radius: 16px;
       --shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
       --shadow-hover: 0 10px 28px rgba(30, 58, 138, 0.14);
@@ -39,53 +50,13 @@
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
-      max-width: 1120px;
+      max-width: 1220px;
       margin: 0 auto;
-      padding: 32px 20px 28px;
+      padding: 28px 20px 26px;
     }
 
     header.hero {
-      text-align: left;
-      padding: 12px 4px 28px;
-    }
-
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 12px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--primary);
-      letter-spacing: 0.02em;
-    }
-
-    .brand-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: var(--primary-light);
-    }
-
-    h1 {
-      margin: 0 0 8px;
-      font-size: clamp(1.9rem, 4vw, 2.5rem);
-      line-height: 1.15;
-      letter-spacing: -0.02em;
-      color: var(--primary);
-    }
-
-    .subtitle {
-      margin: 0;
-      font-size: clamp(0.95rem, 2vw, 1.05rem);
-      line-height: 1.5;
-      color: var(--muted);
-      max-width: 62ch;
+      padding: 6px 2px 20px;
     }
 
     .hero-top {
@@ -94,21 +65,40 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px 16px;
-      margin-bottom: 12px;
+      margin-bottom: 18px;
     }
 
-    .hero-top .brand {
-      margin-bottom: 0;
-    }
-
-    .core-utility-bar {
+    .brand {
       display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--primary);
+      letter-spacing: 0.02em;
+    }
+
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary-light);
+    }
+
+    .hero-actions {
+      display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
     }
 
-    .core-link {
+    .pill-link,
+    .sync-btn {
       display: inline-flex;
       align-items: center;
       gap: 7px;
@@ -118,56 +108,230 @@
       background: var(--card);
       border: 1px solid #bfdbfe;
       color: var(--primary);
-      font-size: 0.82rem;
+      font-size: 0.81rem;
       font-weight: 700;
       text-decoration: none;
+      cursor: pointer;
+      font-family: inherit;
       box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
       transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.14s ease;
     }
 
-    .core-link:hover,
-    .core-link:focus-visible {
+    .pill-link:hover,
+    .pill-link:focus-visible,
+    .sync-btn:hover,
+    .sync-btn:focus-visible {
       background: var(--primary-soft);
       border-color: var(--primary-light);
       transform: translateY(-1px);
       outline: none;
     }
 
-    .core-meta {
+    .sync-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
       font-size: 0.78rem;
+      font-weight: 600;
       color: var(--muted);
-      white-space: nowrap;
     }
 
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+      flex-shrink: 0;
+    }
+    .sync-dot.is-cloud { background: #10b981; }
+    .sync-dot.is-syncing { background: #f59e0b; }
+
+    .hero-identity {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .hero-logo {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      box-shadow: 0 8px 22px rgba(30, 58, 138, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .hero-copy h1 {
+      margin: 0 0 4px;
+      font-size: clamp(1.8rem, 3.6vw, 2.35rem);
+      line-height: 1.1;
+      letter-spacing: -0.025em;
+      color: var(--primary);
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: clamp(0.92rem, 1.8vw, 1.02rem);
+      line-height: 1.48;
+      color: var(--muted);
+      max-width: 66ch;
+    }
+
+    /* Panel compacto de estado y copia global */
+    .status-panel {
+      margin-bottom: 20px;
+      padding: 14px 16px;
+      border-radius: var(--radius);
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat-card {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 0.14s ease, background-color 0.14s ease;
+    }
+
+    a.stat-card:hover {
+      border-color: #93c5fd;
+      background: #eff6ff;
+    }
+
+    .stat-card.is-warn {
+      background: var(--warn-soft);
+      border-color: var(--warn-border);
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .stat-card.is-warn .stat-label,
+    .stat-card.is-warn .stat-value {
+      color: var(--warn);
+    }
+
+    .stat-value {
+      font-size: 1.18rem;
+      font-weight: 800;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.25;
+    }
+
+    .stat-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .status-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 14px;
+      padding-top: 10px;
+      border-top: 1px solid #eef2f6;
+    }
+
+    .backup-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-panel {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 0 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.81rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .btn-panel:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .btn-panel:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-panel-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .btn-panel-primary:hover {
+      background: var(--primary-light);
+      border-color: var(--primary-light);
+    }
+
+    .optin-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.76rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .optin-label input {
+      accent-color: var(--primary-light);
+    }
+
+    .panel-hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    /* Grid equilibrado 4x2 (PC) / 2x4 (tablet) / 1x8 (móvil) */
     main {
       flex: 1;
     }
 
     .grid {
       display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 18px;
-    }
-
-    .grid > .card {
-      grid-column: span 2;
-    }
-
-    .grid > .card:nth-last-child(2):nth-child(3n + 1),
-    .grid > .card:nth-last-child(1):nth-child(3n + 2),
-    .grid > .card:nth-last-child(4):nth-child(3n + 1),
-    .grid > .card:nth-last-child(3):nth-child(3n + 2),
-    .grid > .card:nth-last-child(2):nth-child(3n + 3),
-    .grid > .card:nth-last-child(1):nth-child(3n + 1) {
-      grid-column: span 3;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
     }
 
     .card {
       position: relative;
       display: flex;
       flex-direction: column;
-      gap: 14px;
-      padding: 24px;
+      gap: 12px;
+      padding: 20px;
       border-radius: var(--radius);
       background: var(--card);
       border: 1px solid var(--border);
@@ -193,13 +357,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
     }
 
     .icon-box {
-      width: 52px;
-      height: 52px;
-      border-radius: 14px;
+      width: 48px;
+      height: 48px;
+      border-radius: 13px;
       display: grid;
       place-items: center;
       background: var(--primary-soft);
@@ -218,9 +382,9 @@
     .badge {
       display: inline-flex;
       align-items: center;
-      padding: 4px 10px;
+      padding: 3px 9px;
       border-radius: 999px;
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       font-weight: 700;
       letter-spacing: 0.01em;
     }
@@ -230,23 +394,17 @@
       color: #166534;
     }
 
-    .badge-soon {
-      background: #f1f5f9;
-      color: #475569;
-      border: 1px solid #e2e8f0;
-    }
-
     .card h2 {
       margin: 0;
-      font-size: 1.35rem;
+      font-size: 1.15rem;
       line-height: 1.25;
       color: var(--text);
     }
 
     .card p {
       margin: 0;
-      font-size: 0.94rem;
-      line-height: 1.55;
+      font-size: 0.87rem;
+      line-height: 1.48;
       color: var(--muted);
       flex: 1;
     }
@@ -254,14 +412,14 @@
     .card-meta {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 5px;
     }
 
     .chip {
-      font-size: 0.75rem;
+      font-size: 0.7rem;
       font-weight: 600;
-      padding: 3px 9px;
-      border-radius: 8px;
+      padding: 2px 8px;
+      border-radius: 7px;
       background: #f8fafc;
       border: 1px solid #e2e8f0;
       color: #334155;
@@ -271,91 +429,198 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      margin-top: 4px;
-      font-size: 0.92rem;
+      margin-top: 2px;
+      font-size: 0.86rem;
       font-weight: 700;
       color: var(--primary-light);
     }
 
-    .card-disabled {
-      background: #f8fafc;
-      border-style: dashed;
-      border-color: #cbd5e1;
-      box-shadow: none;
-      opacity: 0.8;
-      cursor: default;
-      user-select: none;
-    }
-
-    .card-disabled .icon-box {
-      background: #eef2f6;
-      border-color: #e2e8f0;
-      color: #64748b;
-    }
-
-    .card-disabled h2 {
-      color: #475569;
-    }
-
-    .card-disabled .card-action {
-      color: #94a3b8;
-      font-weight: 600;
-    }
-
     footer {
-      margin-top: 32px;
-      padding-top: 16px;
+      margin-top: 28px;
+      padding-top: 14px;
       border-top: 1px solid var(--border);
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      gap: 10px 20px;
-      font-size: 0.82rem;
+      gap: 8px 20px;
+      font-size: 0.8rem;
       color: var(--muted);
     }
 
-    @media (max-width: 959px) {
+    /* Modal restaurar copia global */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      width: min(520px, 100%);
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 22px 50px rgba(15, 23, 42, 0.28);
+      overflow: hidden;
+    }
+
+    .modal-head {
+      padding: 16px 18px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .modal-head h3 {
+      margin: 0;
+      font-size: 1.02rem;
+      color: var(--primary);
+    }
+
+    .modal-head p {
+      margin: 3px 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .modal-close {
+      min-width: 34px;
+      min-height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+
+    .modal-body {
+      padding: 14px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .restore-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .restore-row-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .restore-row-left input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary-light);
+      flex-shrink: 0;
+    }
+
+    .restore-row-left small {
+      display: block;
+      font-size: 0.73rem;
+      color: var(--muted);
+    }
+
+    .restore-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #fee2e2;
+      color: #991b1b;
+      white-space: nowrap;
+    }
+
+    .restore-warn {
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--warn-soft);
+      border: 1px solid var(--warn-border);
+      color: var(--warn);
+      font-size: 0.78rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .modal-foot {
+      padding: 12px 18px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .launcher-toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 70;
+      max-width: min(400px, calc(100vw - 36px));
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.83rem;
+      font-weight: 600;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.25);
+    }
+    .launcher-toast.ok { background: #065f46; }
+    .launcher-toast.warn { background: #92400e; }
+    .launcher-toast.err { background: #991b1b; }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 1079px) {
       .grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .grid > .card,
-      .grid > .card:nth-last-child(2):nth-child(3n + 1),
-      .grid > .card:nth-last-child(1):nth-child(3n + 2),
-      .grid > .card:nth-last-child(4):nth-child(3n + 1),
-      .grid > .card:nth-last-child(3):nth-child(3n + 2),
-      .grid > .card:nth-last-child(2):nth-child(3n + 3),
-      .grid > .card:nth-last-child(1):nth-child(3n + 1) {
-        grid-column: auto;
-      }
-
-      .grid > .card:last-child:nth-child(odd) {
-        grid-column: 1 / -1;
       }
     }
 
     @media (max-width: 680px) {
       .page {
-        padding: 20px 14px 24px;
+        padding: 18px 14px 24px;
+      }
+
+      .hero-logo {
+        width: 52px;
+        height: 52px;
+        border-radius: 13px;
+      }
+
+      .status-grid {
+        grid-template-columns: 1fr;
       }
 
       .grid {
         grid-template-columns: 1fr;
       }
 
-      .grid > .card,
-      .grid > .card:nth-last-child(2):nth-child(3n + 1),
-      .grid > .card:nth-last-child(1):nth-child(3n + 2),
-      .grid > .card:nth-last-child(4):nth-child(3n + 1),
-      .grid > .card:nth-last-child(3):nth-child(3n + 2),
-      .grid > .card:nth-last-child(2):nth-child(3n + 3),
-      .grid > .card:nth-last-child(1):nth-child(3n + 1),
-      .grid > .card:last-child:nth-child(odd) {
-        grid-column: auto;
-      }
-
       .card {
-        padding: 20px;
+        padding: 18px;
       }
     }
   </style>
@@ -368,38 +633,82 @@
           <span class="brand-dot" aria-hidden="true"></span>
           <span>SuiteDocente · LOMLOE</span>
         </div>
-        <div class="core-utility-bar">
-          <span id="coreSummaryBadge" class="core-meta" hidden></span>
-          <a class="core-link" href="./alumnado/">
+        <div class="hero-actions">
+          <a class="pill-link" href="./alumnado/">
             <span aria-hidden="true">🗂️</span>
             <span>Alumnado único y apoyos</span>
           </a>
+          <span class="sync-status-pill" aria-live="polite">
+            <span id="launcherSyncDot" class="sync-dot" aria-hidden="true"></span>
+            <span id="launcherSyncText">Modo local aislado</span>
+          </span>
+          <button id="btnLauncherAuth" type="button" class="sync-btn">Iniciar sesión Google</button>
         </div>
       </div>
-      <h1>Herramientas docentes</h1>
-      <p class="subtitle">
-        Espacio personal de aplicaciones educativas ligeras, listas para PC, iPad y móvil, con almacenamiento local aislado y sincronización opcional en la nube.
-      </p>
+
+      <div class="hero-identity">
+        <img src="./favicon.svg" alt="Icono de SuiteDocente" class="hero-logo" width="64" height="64">
+        <div class="hero-copy">
+          <h1>SuiteDocente</h1>
+          <p class="subtitle">
+            Espacio personal de herramientas educativas ligeras para PC, iPad y móvil, con almacenamiento local aislado, alumnado anónimo compartido y copias de seguridad en un clic.
+          </p>
+        </div>
+      </div>
     </header>
+
+    <section class="status-panel" aria-label="Estado general y copias de seguridad">
+      <div class="status-grid">
+        <a class="stat-card" href="./alumnado/">
+          <span class="stat-label">Alumnado único (core_app)</span>
+          <span id="statCoreValue" class="stat-value">—</span>
+          <span id="statCoreSub" class="stat-sub">Cargando resumen…</span>
+        </a>
+        <div id="statBackupCard" class="stat-card">
+          <span class="stat-label">Última copia global</span>
+          <span id="statBackupValue" class="stat-value">Sin registrar</span>
+          <span id="statBackupSub" class="stat-sub">Recomendado hacer una copia</span>
+        </div>
+        <a class="stat-card" href="./diario/">
+          <span class="stat-label">Puntos ciegos · Diario</span>
+          <span id="statBlindValue" class="stat-value">—</span>
+          <span id="statBlindSub" class="stat-sub">sin apunte ≥21 días</span>
+        </a>
+      </div>
+
+      <div class="status-actions">
+        <div class="backup-controls">
+          <button id="btnGlobalBackup" type="button" class="btn-panel btn-panel-primary">
+            Copia de seguridad global (JSON)
+          </button>
+          <button id="btnGlobalRestore" type="button" class="btn-panel">
+            Restaurar copia global
+          </button>
+          <input id="inputGlobalRestore" type="file" accept=".json,application/json" class="hidden">
+          <label class="optin-label" title="Por seguridad RGPD, las claves API de Gemini (_privateAi) se excluyen por defecto.">
+            <input id="chkIncludePrivateAi" type="checkbox">
+            <span>Incluir <code>_privateAi</code> (bajo mi responsabilidad)</span>
+          </label>
+        </div>
+        <span id="panelScopeHint" class="panel-hint">Modo local · Inicia sesión Google para incluir también Firestore</span>
+      </div>
+    </section>
 
     <main>
       <section class="grid" aria-label="Aplicaciones disponibles">
         <a class="card" href="./cuadernos/">
           <div class="card-top">
             <div class="icon-box">
-              <img src="./cuadernos/icon-192.png" alt="Icono de Cuadernos" width="52" height="52">
+              <img src="./cuadernos/icon-192.png" alt="Icono de Cuadernos" width="48" height="48">
             </div>
             <span class="badge badge-active">Activa</span>
           </div>
           <h2>Cuadernos</h2>
-          <p>
-            Rúbricas interactivas para evaluar cuadernos de Lengua Castellana y Ciencias Sociales conforme al Decreto 61/2022 (Comunidad de Madrid).
-          </p>
-          <div class="card-meta" aria-label="Características principales">
-            <span class="chip">Escalas 4/5 niveles</span>
-            <span class="chip">Art. 22.2 (IN–SB)</span>
-            <span class="chip">Asistente IA</span>
-            <span class="chip">Impresión A4</span>
+          <p>Rúbricas para cuadernos de Lengua y Sociales conforme al Decreto 61/2022 con escalas 4/5 niveles e impresión A4.</p>
+          <div class="card-meta">
+            <span class="chip">Escalas 4/5</span>
+            <span class="chip">Art. 22.2</span>
+            <span class="chip">Recortables</span>
           </div>
           <span class="card-action">Abrir aplicación <span aria-hidden="true">&rarr;</span></span>
         </a>
@@ -407,19 +716,16 @@
         <a class="card" href="./reports/">
           <div class="card-top">
             <div class="icon-box" style="background:#f4f7f1; border-color:#cadbc0;">
-              <img src="./reports/icon.svg" alt="Icono de Reports" width="52" height="52">
+              <img src="./reports/icon-192.png" alt="Icono de Reports" width="48" height="48">
             </div>
             <span class="badge badge-active">Activa</span>
           </div>
           <h2>Reports</h2>
-          <p>
-            Report Studio para redactar informes de Español con Spanish Tracker, auditoría QA, analítica de clase y exportación a Google Docs y Word.
-          </p>
-          <div class="card-meta" aria-label="Características principales">
-            <span class="chip">Spanish Tracker</span>
+          <p>Report Studio para informes de Español con Spanish Tracker, auditoría QA, apoyos ILP y exportación a Word/Docs.</p>
+          <div class="card-meta">
+            <span class="chip">Tracker</span>
             <span class="chip">Auditoría QA</span>
-            <span class="chip">Analítica</span>
-            <span class="chip">Asistente IA</span>
+            <span class="chip">Diario ILP</span>
           </div>
           <span class="card-action">Abrir aplicación <span aria-hidden="true">&rarr;</span></span>
         </a>
@@ -427,18 +733,15 @@
         <a class="card" href="./dictados/">
           <div class="card-top">
             <div class="icon-box" style="background:#eef2ff; border-color:#c7d2fe;">
-              <img src="./dictados/icon.svg" alt="Icono de Dictados" width="52" height="52">
+              <img src="./dictados/icon-192.png" alt="Icono de Dictados" width="48" height="48">
             </div>
             <span class="badge badge-active">Activa</span>
           </div>
           <h2>Dictados</h2>
-          <p>
-            Rúbrica Studio para evaluar dictados de 1º a 6º de Educación Primaria (Decreto 61/2022) con seguimiento evolutivo, analítica de aula y Copiloto IA.
-          </p>
-          <div class="card-meta" aria-label="Características principales">
+          <p>Rúbrica Studio para dictados de 1º a 6º EP (Decreto 61/2022) con evolución, analítica de aula y Copiloto IA.</p>
+          <div class="card-meta">
             <span class="chip">1º–6º EP</span>
-            <span class="chip">Decreto 61/2022</span>
-            <span class="chip">Evolución y Radar</span>
+            <span class="chip">Radar</span>
             <span class="chip">Copiloto IA</span>
           </div>
           <span class="card-action">Abrir aplicación <span aria-hidden="true">&rarr;</span></span>
@@ -447,18 +750,15 @@
         <a class="card" href="./expresion/">
           <div class="card-top">
             <div class="icon-box" style="background:#ecfdf5; border-color:#a7f3d0;">
-              <img src="./expresion/icon.svg" alt="Icono de Expresión Oral y Escrita" width="52" height="52">
+              <img src="./expresion/icon-192.png" alt="Icono de Expresión Oral y Escrita" width="48" height="48">
             </div>
             <span class="badge badge-active">Activa</span>
           </div>
           <h2>Expresión Oral y Escrita</h2>
-          <p>
-            Rúbrica Studio para evaluar expresión oral y escrita de 1º a 6º de Educación Primaria (Decreto 61/2022) con evolución, analítica y Copiloto IA.
-          </p>
-          <div class="card-meta" aria-label="Características principales">
-            <span class="chip">1º–6º EP</span>
-            <span class="chip">Oral y Escrita</span>
-            <span class="chip">Decreto 61/2022</span>
+          <p>Rúbrica Studio para evaluar expresión oral y escrita (1º–6º EP) con snapshots históricos, analítica y Copiloto IA.</p>
+          <div class="card-meta">
+            <span class="chip">Oral/Escrita</span>
+            <span class="chip">Snapshots</span>
             <span class="chip">Copiloto IA</span>
           </div>
           <span class="card-action">Abrir aplicación <span aria-hidden="true">&rarr;</span></span>
@@ -467,19 +767,16 @@
         <a class="card" href="./lectura/">
           <div class="card-top">
             <div class="icon-box" style="background:#f5f3ff; border-color:#ddd6fe;">
-              <img src="./lectura/icon.svg" alt="Icono de Lectura" width="52" height="52">
+              <img src="./lectura/icon-192.png" alt="Icono de Lectura" width="48" height="48">
             </div>
             <span class="badge badge-active">Activa</span>
           </div>
           <h2>Lectura</h2>
-          <p>
-            Evaluación de fluidez lectora en voz alta (cronómetro y PPM) y comprensión literal, inferencial y crítica para 1º a 6º EP (Decreto 61/2022), con generador IA de textos y fichas A4.
-          </p>
-          <div class="card-meta" aria-label="Características principales">
-            <span class="chip">1º–6º EP</span>
-            <span class="chip">Fluidez y PPM</span>
+          <p>Fluidez lectora (cronómetro y PPM) y comprensión literal, inferencial y crítica con fichas A4 y avisos DUA.</p>
+          <div class="card-meta">
+            <span class="chip">PPM</span>
             <span class="chip">Comprensión</span>
-            <span class="chip">Copiloto IA</span>
+            <span class="chip">Fichas A4</span>
           </div>
           <span class="card-action">Abrir aplicación <span aria-hidden="true">&rarr;</span></span>
         </a>
@@ -487,18 +784,15 @@
         <a class="card" href="./diario/">
           <div class="card-top">
             <div class="icon-box" style="background:#fffbeb; border-color:#fde68a;">
-              <img src="./diario/icon.svg" alt="Icono de Diario de Aula" width="52" height="52">
+              <img src="./diario/icon-192.png" alt="Icono de Diario de Aula" width="48" height="48">
             </div>
             <span class="badge badge-active">Activa</span>
           </div>
           <h2>Diario de Aula</h2>
-          <p>
-            Registro rápido de observaciones de clase en móvil o iPad con códigos anónimos, etiquetas en un toque, bloque ILP para Reports y hoja imprimible A4 para tutorías.
-          </p>
-          <div class="card-meta" aria-label="Características principales">
-            <span class="chip">Móvil e iPad</span>
-            <span class="chip">Apunte &lt;5 s</span>
-            <span class="chip">Bloque ILP / Reports</span>
+          <p>Registro rápido móvil/iPad con cola sin conexión, detector de puntos ciegos, bloque ILP y tutorías A4.</p>
+          <div class="card-meta">
+            <span class="chip">Offline</span>
+            <span class="chip">Puntos ciegos</span>
             <span class="chip">Tutorías A4</span>
           </div>
           <span class="card-action">Abrir aplicación <span aria-hidden="true">&rarr;</span></span>
@@ -507,19 +801,16 @@
         <a class="card" href="./proyectos/">
           <div class="card-top">
             <div class="icon-box" style="background:#f0f9ff; border-color:#bae6fd;">
-              <img src="./proyectos/icon.svg" alt="Icono de Proyectos y Sociales" width="52" height="52">
+              <img src="./proyectos/icon-192.png" alt="Icono de Proyectos y Sociales" width="48" height="48">
             </div>
             <span class="badge badge-active">Activa</span>
           </div>
           <h2>Proyectos y Sociales</h2>
-          <p>
-            Evaluación de Ciencias Sociales, proyectos y trabajo cooperativo (1º–6º EP, Decreto 61/2022) con doble nota, dianas A4 B/N, resumen para Reports y Copiloto IA.
-          </p>
-          <div class="card-meta" aria-label="Características principales">
-            <span class="chip">1º–6º EP</span>
+          <p>Ciencias Sociales, proyectos y trabajo cooperativo (1º–6º EP) con doble nota, roles, dianas A4 y apoyos DUA.</p>
+          <div class="card-meta">
             <span class="chip">Doble nota</span>
-            <span class="chip">Sociales / Reports</span>
-            <span class="chip">Copiloto IA</span>
+            <span class="chip">Cooperativo</span>
+            <span class="chip">Dianas A4</span>
           </div>
           <span class="card-action">Abrir aplicación <span aria-hidden="true">&rarr;</span></span>
         </a>
@@ -527,19 +818,16 @@
         <a class="card" href="./medias/">
           <div class="card-top">
             <div class="icon-box" style="background:#f0fdfa; border-color:#99f6e4;">
-              <img src="./medias/icon.svg" alt="Icono de Puente de Medias" width="52" height="52">
+              <img src="./medias/icon-192.png" alt="Icono de Puente de Medias" width="48" height="48">
             </div>
             <span class="badge badge-active">Activa</span>
           </div>
           <h2>Puente de Medias</h2>
-          <p>
-            Centraliza los CSV de Cuadernos, Dictados, Expresión, Lectura y Proyectos, añade notas manuales y calcula medias ponderadas con trazabilidad listas para Reports.
-          </p>
-          <div class="card-meta" aria-label="Características principales">
-            <span class="chip">Importador CSV</span>
-            <span class="chip">Pesos y recálculo</span>
+          <p>Centraliza notas directo desde SuiteDocente o CSV, calcula medias ponderadas con trazabilidad y distingue 0 de sin dato.</p>
+          <div class="card-meta">
+            <span class="chip">Sync directo</span>
+            <span class="chip">CSV</span>
             <span class="chip">Trazabilidad</span>
-            <span class="chip">Listo para Reports</span>
           </div>
           <span class="card-action">Abrir aplicación <span aria-hidden="true">&rarr;</span></span>
         </a>
@@ -547,28 +835,39 @@
     </main>
 
     <footer>
-      <span>Uso docente personal · Datos locales en cada dispositivo</span>
+      <span>Uso docente personal · Datos locales aislados por app</span>
       <span>Sin claves privadas ni nombres reales de alumnado en el código</span>
     </footer>
   </div>
-  <script type="module">
-    import { loadCoreData, getActiveGroups } from './shared/core-store.js';
-    try {
-      const hasLocalCore = window.localStorage.getItem('core_datos') !== null;
-      const badge = document.getElementById('coreSummaryBadge');
-      if (badge && hasLocalCore) {
-        const core = loadCoreData();
-        const groups = getActiveGroups(core).length;
-        const students = core.students.filter(s => s.active !== false).length;
-        const backupText = core.lastGlobalBackupAt
-          ? ` · Copia ${new Date(core.lastGlobalBackupAt).toLocaleDateString('es-ES')}`
-          : '';
-        badge.textContent = `${groups} grupos · ${students} códigos${backupText}`;
-        badge.hidden = false;
-      }
-    } catch {
-      // Sin acceso a localStorage: portada sigue intacta
-    }
-  </script>
+
+  <!-- Modal vista previa de restauración global -->
+  <div id="modalGlobalRestore" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="restoreModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="restoreModalTitle">Restaurar copia de seguridad global</h3>
+          <p id="restoreMetaInfo">Selecciona explícitamente qué colecciones deseas sobrescribir.</p>
+        </div>
+        <button type="button" class="modal-close" data-close-restore aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="restorePrivateAiWarn" class="restore-warn hidden">
+          <input id="chkRestorePrivateAi" type="checkbox" style="margin-top:2px; accent-color:#b45309;">
+          <label for="chkRestorePrivateAi" style="cursor:pointer;">
+            Esta copia contiene <code>_privateAi</code> (API Key). Márcalo solo si deseas sobrescribir tu configuración IA actual.
+          </label>
+        </div>
+        <div id="restoreCollectionsList" style="display:flex; flex-direction:column; gap:7px;"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-panel" data-close-restore>Cancelar</button>
+        <button id="btnConfirmGlobalRestore" type="button" class="btn-panel btn-panel-primary">Confirmar restauración</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="launcherToast" class="launcher-toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./shared/launcher-panel.js"></script>
 </body>
 </html>

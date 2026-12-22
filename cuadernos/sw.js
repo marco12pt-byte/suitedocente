@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'cuadernos-';
-const CACHE_NAME = 'cuadernos-v12';
+const CACHE_NAME = 'cuadernos-v13';
 
 const ASSETS = [
   './',
@@ -15,7 +15,9 @@ const ASSETS = [
   '../shared/app-switcher.js',
   '../shared/app-switcher.css',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './apple-touch-icon.png',
+  './favicon-32x32.png'
 ];
 
 self.addEventListener('install', (event) => {

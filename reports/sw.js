@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'reports-';
-const CACHE_NAME = 'reports-v4';
+const CACHE_NAME = 'reports-v5';
 
 const ASSETS = [
   './',
@@ -8,6 +8,9 @@ const ASSETS = [
   './app.js',
   './manifest.json',
   './icon.svg',
+  './apple-touch-icon.png',
+  './icon-192.png',
+  './icon-512.png',
   '../shared/firebase.js',
   '../shared/apps-registry.js',
   '../shared/core-store.js',

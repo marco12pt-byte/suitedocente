@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'alumnado-';
-const CACHE_NAME = 'alumnado-v1';
+const CACHE_NAME = 'alumnado-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,9 @@ const ASSETS = [
   './app.js',
   './manifest.json',
   './icon.svg',
+  './apple-touch-icon.png',
+  './icon-192.png',
+  './icon-512.png',
   '../shared/firebase.js',
   '../shared/apps-registry.js',
   '../shared/core-store.js',

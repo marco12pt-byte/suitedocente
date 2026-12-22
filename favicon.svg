@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="SuiteDocente">
+  <defs>
+    <linearGradient id="sd-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="55%" stop-color="#1d4ed8"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <linearGradient id="sd-accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+    <linearGradient id="sd-gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="44" fill="url(#sd-bg)"/>
+  <rect x="4" y="4" width="184" height="184" rx="40" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="3"/>
+  <!-- 2x2 modular grid emblem (high legibility even at 16x16 and 32x32) -->
+  <rect x="36" y="36" width="54" height="54" rx="14" fill="#ffffff"/>
+  <rect x="102" y="36" width="54" height="54" rx="14" fill="url(#sd-accent)"/>
+  <rect x="36" y="102" width="54" height="54" rx="14" fill="#bfdbfe"/>
+  <rect x="102" y="102" width="54" height="54" rx="14" fill="#ffffff"/>
+  <!-- Subtle check / sparkle motif inside the accent tiles -->
+  <path d="M117 63l8 8 16-16" fill="none" stroke="#064e3b" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M51 129h24M51 117h16M51 141h18" fill="none" stroke="#1e3a8a" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M129 116l3.4 9.6 9.6 3.4-9.6 3.4-3.4 9.6-3.4-9.6-9.6-3.4 9.6-3.4z" fill="url(#sd-gold)"/>
+  <circle cx="63" cy="63" r="11" fill="#1e3a8a"/>
+  <circle cx="63" cy="63" r="4.5" fill="#93c5fd"/>
+</svg>

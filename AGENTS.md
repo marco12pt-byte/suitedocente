@@ -56,7 +56,11 @@ Cada aplicación de la suite se identifica mediante un `slug` único en minúscu
 
 - **Esquema de datos**: mantener `CURRENT_SCHEMA_VERSION = 4` y la función idempotente `migrarDatos` compatible con versiones anteriores.
 - **Normativa**: Decreto 61/2022, de 13 de julio (BOCM n.º 169), Comunidad de Madrid.
-- **Referencia curricular rápida**: al crear o ajustar rúbricas, criterios de evaluación o prompts de IA en las apps educativas, consultar primero `docs/curriculo/lengua-ep.md` y `docs/curriculo/sociales-ep.md`, y acudir al decreto completo (`docs/curriculo/BOCM-20220718-1.md`) solo si hace falta detalle adicional.
+- **Referencias documentales (`docs/`)**:
+  - `docs/curriculo/` = normativa oficial prescriptiva. Al crear o ajustar rúbricas, criterios de evaluación o prompts de IA en las apps educativas, consultar primero `docs/curriculo/lengua-ep.md` y `docs/curriculo/sociales-ep.md`, y acudir al decreto completo (`docs/curriculo/BOCM-20220718-1.md`) solo si hace falta detalle adicional.
+  - `docs/inclusion/` = apoyo metodológico no normativo; consultar al diseñar adaptaciones DUA/DEA, apoyos de acceso y prompts inclusivos (ej. en `lectura`, `materiales`, `dictados`, `expresion`, `reports`).
+  - `docs/pedagogia/` = dinámicas cooperativas, rutinas de pensamiento, calentamientos y técnicas de feedback; consultar al diseñar actividades o recursos didácticos (ej. en `proyectos`, `materiales`).
+  - `docs/privado/` = estrictamente local e ignorado por Git (`.gitignore`) para documentos internos de centro o material con derechos de autor; **no subir nunca** contenido de esa carpeta a GitHub.
 - **Áreas y criterios v5**:
   - Lengua Castellana: códigos `4.1`, `5.1`, `9.1`, `9.2`.
   - Ciencias Sociales: códigos `1.1`, `1.2`, `3.1`.

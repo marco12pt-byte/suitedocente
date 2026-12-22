@@ -235,7 +235,9 @@ textarea:focus-visible {
   }
 
   html,
-  body {
+  body,
+  html.dark,
+  html.dark body {
     background: #ffffff !important;
     color: #000000 !important;
     print-color-adjust: exact;

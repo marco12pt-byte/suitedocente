@@ -1,5 +1,6 @@
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
 import { openCutoutModal } from '../shared/recortables.js';
+import { renderRubricMatrixTable, renderRubricEditorMatrix } from '../shared/rubric-matrix.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
 import {
   fetchCoreDataForApp,
@@ -197,11 +198,11 @@ function buildDefaultRubricForCycle(cycle, kind) {
           curriculumRef: ceCont,
           reportsBlock: 'contenidos',
           levels: [
-            `Aún no identifica ideas básicas sobre ${scopeLabel}.`,
-            `Necesita apoyo guiado para recordar y explicar conceptos básicos de ${scopeLabel}.`,
-            `Explica correctamente las ideas principales sobre ${scopeLabel} con algún ejemplo.`,
-            `Relaciona conceptos y causas/consecuencias sobre ${scopeLabel} con claridad.`,
-            `Domina los contenidos de ${scopeLabel}, establece conexiones precisas y aporta ejemplos propios.`
+            `No identifica ideas básicas sobre ${scopeLabel} ni con guía.`,
+            `Reconoce 1–2 conceptos de ${scopeLabel} solo con apoyo guiado.`,
+            `Explica las ideas principales de ${scopeLabel} con un ejemplo.`,
+            is3 ? `Relaciona causas, consecuencias y etapas de ${scopeLabel} con datos.` : `Relaciona conceptos clave de ${scopeLabel} con ejemplos claros.`,
+            is3 ? `Integra hechos, cronología y contexto de ${scopeLabel} con rigor.` : `Conecta ideas de ${scopeLabel} y aporta ejemplos propios precisos.`
           ]
         },
         {
@@ -211,11 +212,11 @@ function buildDefaultRubricForCycle(cycle, kind) {
           curriculumRef: ceFuen,
           reportsBlock: 'fuentes',
           levels: [
-            'No utiliza la información propuesta ni responde a las preguntas guía.',
-            'Necesita apoyo para localizar datos en una fuente sencilla o completar las preguntas guía.',
-            is1 ? 'Recoge datos básicos de imágenes o textos dados con ayuda.' : 'Selecciona información relevante de al menos dos fuentes adecuadas al tema.',
-            is3 ? 'Contrasta varias fuentes fiables, cita su procedencia y sintetiza ideas clave.' : 'Organiza datos correctos a partir de fuentes variadas y los reelabora con sus palabras.',
-            is3 ? 'Evalúa con sentido crítico las fuentes, integra mapas/gráficos (TIG) y cita con rigor.' : 'Integra con acierto fuentes variadas (mapas, imágenes o textos) sin copiar literalmente.'
+            'No emplea los materiales dados ni responde a las preguntas guía.',
+            'Localiza datos sueltos en una fuente sencilla solo con acompañamiento.',
+            is1 ? 'Extrae datos básicos de imágenes o textos breves con guía.' : 'Selecciona datos relevantes de 2 fuentes adecuadas al tema.',
+            is3 ? 'Contrasta fuentes fiables, cita procedencia y sintetiza ideas.' : 'Organiza datos de fuentes variadas y los expresa con sus palabras.',
+            is3 ? 'Evalúa fiabilidad, integra mapas/gráficos (TIG) y cita con rigor.' : 'Combina mapas, imágenes y textos sin copiar de forma literal.'
           ]
         },
         {
@@ -225,11 +226,11 @@ function buildDefaultRubricForCycle(cycle, kind) {
           curriculumRef: ceCuad,
           reportsBlock: 'cuaderno',
           levels: [
-            'Entrega incompleta, desordenada o sin limpieza básica.',
-            'Necesita apoyo para organizar el cuaderno/soporte y completar las secciones.',
-            'Presentación ordenada, legible y con los apartados pedidos completos.',
-            'Buen diseño visual, esquemas claros, buena ortografía y cuidado del detalle.',
-            'Producto muy cuidado, visualmente atractivo, estructurado y revisado con autonomía.'
+            'Entrega incompleta o desordenada acorde a sus posibilidades individuales.',
+            'Faltan apartados o estructura básica acorde a sus posibilidades individuales.',
+            'Apartados completos y lectura clara acorde a sus posibilidades individuales.',
+            'Esquemas claros, ortografía cuidada y orden acorde a sus posibilidades individuales.',
+            'Soporte estructurado, limpio y revisado acorde a sus posibilidades individuales.'
           ]
         },
         {
@@ -239,11 +240,11 @@ function buildDefaultRubricForCycle(cycle, kind) {
           curriculumRef: ceExpo,
           reportsBlock: 'exposicion',
           levels: [
-            'No logra explicar su parte ni con apoyo visual o preguntas.',
-            'Necesita apoyo para proyectar la voz o seguir el guion preparado.',
-            'Comunica las ideas básicas con volumen adecuado y apoyo visual.',
-            is3 ? 'Expone con fluidez, registro adecuado, buena prosodia y responde preguntas.' : 'Explica con claridad, orden y contacto visual, usando vocabulario del tema.',
-            is3 ? 'Oratoria segura y coherente, argumenta con precisión y dinamiza el turno de preguntas.' : 'Exposición muy clara, expresiva y bien organizada con uso preciso del vocabulario.'
+            'No expone su parte ni con apoyo visual o preguntas guía.',
+            'Lee o recita con volumen bajo; requiere guía para seguir el guion.',
+            'Comunica sus ideas básicas con volumen audible y apoyo visual.',
+            is3 ? 'Expone con fluidez, registro formal sencillo y responde preguntas.' : 'Explica con orden, voz clara y vocabulario propio del tema.',
+            is3 ? 'Oratoria segura: argumenta con datos y gestiona turnos de preguntas.' : 'Exposición clara, expresiva y precisa sin lectura literal.'
           ]
         }
       ]
@@ -268,11 +269,11 @@ function buildDefaultRubricForCycle(cycle, kind) {
         curriculumRef: cePart,
         reportsBlock: 'participacion',
         levels: [
-          'Apenas interviene o acapara todo impidiendo participar al resto.',
-          'Necesita apoyo frecuente del docente para involucrarse o compartir turnos.',
-          'Participa en las tareas asignadas y deja espacio al resto del equipo.',
-          'Aporta ideas útiles de forma equilibrada y anima a sus compañeros.',
-          'Favorece una participación ejemplar e integradora durante todo el proyecto.'
+          'No interviene o acapara la tarea impidiendo participar al equipo.',
+          'Requiere avisos frecuentes para sumarse o compartir la palabra.',
+          'Realiza su parte y permite intervenir al resto del equipo.',
+          'Aporta ideas pertinentes y da paso a otros compañeros.',
+          'Promueve el reparto equilibrado e integra todas las voces del grupo.'
         ]
       },
       {
@@ -282,11 +283,11 @@ function buildDefaultRubricForCycle(cycle, kind) {
         curriculumRef: ceRol,
         reportsBlock: 'participacion',
         levels: [
-          'No asume las tareas propias de su rol asignado.',
-          'Necesita apoyo para recordar y realizar las funciones de su rol.',
-          'Cumple las tareas básicas de su rol cuando se le recuerda la rutina.',
-          'Ejerce su rol con constancia y colabora cuando el equipo lo necesita.',
-          'Desempeña su rol con autonomía, iniciativa y gran sentido de la responsabilidad.'
+          'No ejecuta las tareas propias de su rol asignado.',
+          'Cumple su rol solo cuando se le recuerda cada paso.',
+          'Desempeña las funciones básicas de su rol con pauta visible.',
+          'Sostiene su rol con constancia y apoya al equipo cuando hace falta.',
+          'Ejerce su rol con iniciativa y anticipa necesidades del grupo.'
         ]
       },
       {
@@ -296,11 +297,11 @@ function buildDefaultRubricForCycle(cycle, kind) {
         curriculumRef: ceResp,
         reportsBlock: 'comportamiento',
         levels: [
-          'Interrumpe habitualmente o muestra poco respeto a las ideas ajenas.',
-          'Necesita apoyo para esperar su turno y mantener una escucha atenta.',
-          'Escucha a sus compañeros y respeta turnos en la mayoría de ocasiones.',
-          'Practica la escucha activa, valora ideas distintas y responde con cortesía.',
-          'Mantiene un clima de respeto excelente, empatía y comunicación asertiva.'
+          'Interrumpe de continuo o desatiende las aportaciones ajenas.',
+          'Necesita recordatorios para esperar turno y escuchar al hablar.',
+          'Escucha y espera su turno en la mayoría de intercambios.',
+          'Valora ideas distintas, espera turno y responde con cortesía.',
+          'Practica escucha activa constante y favorece un diálogo respetuoso.'
         ]
       },
       {
@@ -310,11 +311,11 @@ function buildDefaultRubricForCycle(cycle, kind) {
         curriculumRef: ceConf,
         reportsBlock: 'comportamiento',
         levels: [
-          'Bloquea los acuerdos o reacciona sin dialogar ante los desacuerdos.',
-          'Necesita apoyo adulto para calmar desacuerdos y aceptar consensos.',
-          'Acepta acuerdos del grupo con pequeñas indicaciones cuando hay dudas.',
-          'Dialoga con calma para proponer soluciones y llegar a acuerdos justos.',
-          'Media de forma constructiva y ayuda a transformar desacuerdos en mejoras.'
+          'Bloquea los consensos o responde sin dialogar ante desacuerdos.',
+          'Requiere mediación adulta constante para aceptar acuerdos.',
+          'Acepta el consenso del equipo tras una breve orientación.',
+          'Dialoga con calma, propone soluciones y cumple los acuerdos.',
+          'Media de forma pacífica y transforma desacuerdos en propuestas.'
         ]
       },
       {
@@ -324,11 +325,11 @@ function buildDefaultRubricForCycle(cycle, kind) {
         curriculumRef: ceComp,
         reportsBlock: 'comportamiento',
         levels: [
-          'Descuida los plazos, el material común o deja tareas sin recoger.',
-          'Necesita apoyo para gestionar el tiempo, traer material o mantener el orden.',
-          'Cumple los plazos habituales y cuida el material con supervisión puntual.',
-          'Gestiona bien su tiempo, mantiene el espacio ordenado y cumple sus compromisos.',
-          'Demuestra constancia, puntualidad y cuidado del bien común durante todo el trabajo.'
+          'Incumple plazos, deja material sin recoger o descuida el espacio.',
+          'Necesita supervisión frecuente para gestionar tiempos o material.',
+          'Cumple plazos habituales y recoge el material con aviso puntual.',
+          'Gestiona el tiempo, mantiene el orden y cuida el material común.',
+          'Puntual, organizado y referente en el cuidado del bien común.'
         ]
       }
     ]
@@ -1414,44 +1415,20 @@ function rotateTeamRoles(team, rolesCatalog) {
 // ============================================================================
 // VISTA 2: EVALUAR (DOBLE NOTA + AJUSTES INDIVIDUALES)
 // ============================================================================
-function renderEvaluateCriteriaBlock(containerId, rubric, scoresObj, scope, accent) {
+function renderEvaluateCriteriaBlock(containerId, rubric, scoresObj, scope, _accent) {
   const container = $(containerId);
-  if (!container) return;
-  const numLevels = rubric.levelLabels.length;
-  const activeBorder = accent === 'sky' ? 'border-sky-500 bg-sky-50 dark:bg-sky-500/20 text-sky-900 dark:text-sky-100 ring-1 ring-sky-500' : 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/20 text-emerald-900 dark:text-emerald-100 ring-1 ring-emerald-500';
-  const numBadgeCls = accent === 'sky' ? 'bg-sky-600 text-white' : 'bg-emerald-600 text-white';
-
-  container.innerHTML = rubric.criteria.map((crit) => {
-    const selected = Number(scoresObj[crit.id]) || 0;
-    return `
-      <div class="rounded-xl border p-3.5 bg-slate-50/50 dark:bg-zinc-950/50 border-slate-200/80 dark:border-zinc-800 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span class="text-sm font-bold">${escapeHtml(crit.name)}</span>
-            <span class="ml-2 text-[11px] font-semibold text-slate-500 dark:text-zinc-400">(${Number(crit.weight) || 0}%)</span>
-          </div>
-          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300">${escapeHtml(crit.curriculumRef || 'Decreto 61/2022')}</span>
-        </div>
-        <div class="criteria-levels-grid">
-          ${rubric.levelLabels.map((lbl, idx) => {
-            const lvl = idx + 1;
-            const isSel = selected === lvl;
-            return `
-              <button type="button" data-eval-scope="${scope}" data-eval-crit="${escapeHtml(crit.id)}" data-eval-lvl="${lvl}" class="level-btn text-left p-2.5 rounded-xl border text-xs ${
-                isSel ? activeBorder : 'bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-600 text-slate-700 dark:text-zinc-300'
-              }">
-                <div class="flex items-center justify-between gap-1 mb-1">
-                  <span class="font-bold">${escapeHtml(lbl)}</span>
-                  <span class="w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center ${isSel ? numBadgeCls : 'bg-slate-100 dark:bg-zinc-800 text-slate-500'}">${lvl}/${numLevels}</span>
-                </div>
-                <p class="text-[11px] leading-snug opacity-85">${escapeHtml(crit.levels[idx] || '')}</p>
-              </button>
-            `;
-          }).join('')}
-        </div>
-      </div>
-    `;
-  }).join('');
+  if (!container || !rubric) return;
+  const totalWeight = getTotalWeight(rubric);
+  const numLevels = (rubric.levelLabels && rubric.levelLabels.length) || 5;
+  container.innerHTML = renderRubricMatrixTable({
+    rubric,
+    scores: scoresObj || {},
+    showPartialScore: true,
+    totalWeight: totalWeight > 0 ? totalWeight : 100,
+    caption: rubric.title || 'Rúbrica de proyecto',
+    headerNote: `${rubric.title || 'Rúbrica'} · Escala de ${numLevels} niveles · Ponderación: ${totalWeight}%`,
+    getCellAttrs: (crit, levelVal) => `data-eval-scope="${escapeHtml(scope)}" data-eval-crit="${escapeHtml(crit.id)}" data-eval-lvl="${levelVal}"`
+  });
 }
 
 function updateEvalScoresSummary() {
@@ -1723,41 +1700,25 @@ function renderRubricsView() {
     </div>
   `).join('');
 
-  $('rubric-criteria-editor').innerHTML = rubric.criteria.map((c, cIdx) => `
-    <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 space-y-3">
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
-        <div class="md:col-span-4">
-          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Criterio</label>
-          <input type="text" data-crit-field="name" data-crit-idx="${cIdx}" value="${escapeHtml(c.name)}" class="w-full px-3 py-1.5 rounded-lg border text-xs font-bold bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
-        </div>
-        <div class="md:col-span-2">
-          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Peso (%)</label>
-          <input type="number" min="1" max="100" data-crit-field="weight" data-crit-idx="${cIdx}" value="${Number(c.weight) || 0}" class="w-full px-3 py-1.5 rounded-lg border text-xs font-bold text-center bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
-        </div>
-        <div class="md:col-span-3">
-          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Ref. Decreto 61/2022</label>
-          <input type="text" data-crit-field="curriculumRef" data-crit-idx="${cIdx}" value="${escapeHtml(c.curriculumRef || '')}" class="w-full px-3 py-1.5 rounded-lg border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
-        </div>
-        <div class="md:col-span-2">
-          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Bloque Reports</label>
-          <select data-crit-field="reportsBlock" data-crit-idx="${cIdx}" class="w-full px-2 py-1.5 rounded-lg border text-[11px] bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
-            ${REPORTS_BLOCKS.map((b) => `<option value="${b.id}" ${c.reportsBlock === b.id ? 'selected' : ''}>${escapeHtml(b.label)}</option>`).join('')}
-          </select>
-        </div>
-        <div class="md:col-span-1 flex justify-end">
-          ${rubric.criteria.length > 1 ? `<button type="button" data-delete-crit="${cIdx}" class="px-2.5 py-1.5 rounded-lg border text-xs font-bold text-rose-600 border-rose-200 dark:border-rose-500/30 hover:bg-rose-50" title="Eliminar criterio">×</button>` : ''}
-        </div>
+  $('rubric-criteria-editor').innerHTML = renderRubricEditorMatrix({
+    rubric,
+    headerLabelAttr: 'data-proj-hdr-lbl',
+    getCritNameAttrs: (_c, cIdx) => `data-crit-field="name" data-crit-idx="${cIdx}"`,
+    getCritWeightAttrs: (_c, cIdx) => `data-crit-field="weight" data-crit-idx="${cIdx}"`,
+    getCritRefAttrs: (_c, cIdx) => `data-crit-field="curriculumRef" data-crit-idx="${cIdx}"`,
+    getDescAttrs: (_c, cIdx, lIdx) => `data-crit-level="${cIdx}|${lIdx}"`,
+    getExtraCritHtml: (c, cIdx) => `
+      <div>
+        <span class="sd-rm-ed-label">Bloque Reports</span>
+        <select data-crit-field="reportsBlock" data-crit-idx="${cIdx}" class="sd-rm-input">
+          ${REPORTS_BLOCKS.map((b) => `<option value="${b.id}" ${c.reportsBlock === b.id ? 'selected' : ''}>${escapeHtml(b.label)}</option>`).join('')}
+        </select>
       </div>
-      <div class="criteria-levels-grid">
-        ${rubric.levelLabels.map((lbl, lIdx) => `
-          <div>
-            <label class="block text-[10px] font-bold text-slate-400 mb-0.5">N${lIdx + 1} · ${escapeHtml(lbl)}</label>
-            <textarea rows="3" data-crit-level="${cIdx}|${lIdx}" class="w-full px-2.5 py-1.5 rounded-lg border text-[11px] bg-slate-50/70 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">${escapeHtml(c.levels[lIdx] || '')}</textarea>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-  `).join('');
+    `,
+    getRemoveButtonHtml: (_c, cIdx) => rubric.criteria.length > 1
+      ? `<button type="button" data-delete-crit="${cIdx}" class="px-2 py-0.5 rounded-lg border text-xs font-bold text-rose-600 border-rose-200 dark:border-rose-500/30 hover:bg-rose-50" title="Eliminar criterio">×</button>`
+      : ''
+  });
 }
 
 function pushRubricUndo() {
@@ -2802,7 +2763,8 @@ Reglas estrictas:
 2. Genera exactamente ${teamSize} roles cooperativos adaptados a ${grade}.
 3. Los pesos de cada rúbrica deben sumar 100.
 4. Incluye entre 4 y 5 criterios en cada rúbrica (incluyendo exposición oral en producto final y respeto/conflictos/rol en trabajo en equipo).
-5. Respeta rigurosamente la progresión de ${cycle} (${grade}) del Decreto 61/2022.`;
+5. Respeta rigurosamente la progresión de ${cycle} (${grade}) del Decreto 61/2022.
+6. Redacta cada descriptor siguiendo el estilo compacto y clásico de Cuadernos: frases breves, directas y escaneables en 1–2 segundos, centradas en evidencias observables graduadas entre niveles (sin vaguedades como «bien», «regular», «algo» o «mucho»). En criterios de cuaderno o presentación, incluye formulaciones inclusivas («acorde a sus posibilidades individuales»).`;
 
   const userMsg = `Tema del proyecto: ${topic}\nCurso: ${grade} (${cycle})\nTamaño de equipo: ${teamSize} miembros\n${extra ? `Indicaciones adicionales: ${extra}` : ''}`;
 
@@ -3315,7 +3277,11 @@ function bindEvents() {
   $('rubric-level-labels').addEventListener('input', (e) => {
     const idx = e.target.getAttribute('data-r-label-idx');
     if (idx === null) return;
-    getActiveProject().rubrics[ui.activeRubricTab].levelLabels[Number(idx)] = e.target.value;
+    const val = e.target.value;
+    getActiveProject().rubrics[ui.activeRubricTab].levelLabels[Number(idx)] = val;
+    document.querySelectorAll(`[data-proj-hdr-lbl="${idx}"]`).forEach((span) => {
+      span.textContent = `N${Number(idx) + 1} · ${val || `Nivel ${Number(idx) + 1}`}`;
+    });
     scheduleProjectSave();
   });
   $('btn-add-criterion').addEventListener('click', () => {

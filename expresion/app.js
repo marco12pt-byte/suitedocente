@@ -1,5 +1,6 @@
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
 import { openCutoutModal } from '../shared/recortables.js';
+import { renderRubricMatrixTable, renderRubricEditorMatrix } from '../shared/rubric-matrix.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
 import {
   fetchCoreDataForApp,
@@ -290,11 +291,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 20,
           curriculumRef: 'CE 3.1 · Bloque B (Voz y pronunciación)',
           levels: [
-            'Habla tan bajito que casi no se le oye. Le cuesta pronunciar con claridad.',
-            'Volumen bajo; se le oye desde cerca pero no desde el final del aula.',
-            'Volumen adecuado en la mayor parte de la intervención. Voz comprensible.',
-            'Se le escucha con claridad en toda la clase y da entonación a sus frases.',
-            'Voz clara, alegre y bien proyectada; entona con mucha expresividad.'
+            'Voz apenas audible desde la primera fila; pronunciación confusa.',
+            'Volumen bajo (solo audible cerca) y tono plano en toda la intervención.',
+            'Volumen audible en la mayor parte de frases; entonación básica comprensible.',
+            'Voz clara desde todo el aula; marca preguntas y exclamaciones.',
+            'Proyección vocal firme y nítida; entonación expresiva acorde al mensaje.'
           ]
         },
         {
@@ -303,11 +304,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 3.1 · Bloque B (Comunicación no verbal)',
           levels: [
-            'Se esconde o da la espalda al grupo. Evita mirar a sus compañeros.',
-            'Mira al suelo con nerviosismo o se mueve constantemente sin control.',
-            'Se coloca frente a la clase y mira a los compañeros de vez en cuando.',
-            'Postura relajada y atenta; mira a los compañeros mientras habla.',
-            'Muestra seguridad, mira con naturalidad a la clase y acompaña con gestos.'
+            'Da la espalda al grupo o evita dirigirse a los oyentes incluso con guía.',
+            'Mantiene postura cerrada y dirige la mirada al suelo casi todo el turno.',
+            'Se orienta hacia la clase y mira puntualmente al grupo acorde a sus posibilidades.',
+            'Postura abierta y atención sostenida hacia el grupo durante la intervención.',
+            'Presencia segura acorde a sus posibilidades; acompaña sus ideas con gestos claros.'
           ]
         },
         {
@@ -316,11 +317,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 20,
           curriculumRef: 'CE 3.1 · Bloque B (Planificación acompañada)',
           levels: [
-            'No recuerda de qué tenía que hablar ni con ayuda del docente.',
-            'Necesita mucha ayuda para recordar las ideas principales del tema.',
-            'Cuenta las ideas básicas con alguna indicación puntual del maestro/a.',
-            'Recuerda bien lo preparado y explica sus ideas con apoyo mínimo.',
-            'Conoce muy bien su tema y lo cuenta con seguridad y naturalidad.'
+            'No recuerda el tema elegido ni con preguntas de apoyo.',
+            'Necesita guía constante para recordar las ideas principales.',
+            'Explica las ideas básicas con alguna indicación puntual.',
+            'Recuerda lo preparado y desarrolla 2–3 ideas con apoyo mínimo.',
+            'Explica el tema con sus propias palabras, seguridad y detalles concretos.'
           ]
         },
         {
@@ -329,11 +330,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 3.1 · Bloque B (Orden de ideas)',
           levels: [
-            'Dice frases sueltas sin orden; no se entiende el principio ni el final.',
-            'Empieza o termina de golpe, olvidando saludar o cerrar su turno.',
-            'Tiene un orden básico (cuenta qué es y algún detalle) con ayuda.',
-            'Saluda, explica dos o tres ideas ordenadas y se despide correctamente.',
-            'Organiza muy bien su exposición de principio a fin y cierra con claridad.'
+            'Emite frases sueltas sin comienzo ni cierre reconocibles.',
+            'Inicia o termina de golpe, omitiendo saludo o despedida.',
+            'Sigue un orden básico (tema y un detalle) con apoyo guiado.',
+            'Saluda, expone 2–3 ideas ordenadas y cierra su turno.',
+            'Secuencia clara de principio a fin con saludo, enlace de ideas y cierre.'
           ]
         },
         {
@@ -342,11 +343,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 3.1 · Bloque D (Léxico básico)',
           levels: [
-            'Vocabulario muy limitado; cuesta entender lo que quiere decir.',
-            'Repite mucho las mismas palabras sencillas al explicarse.',
-            'Usa palabras cotidianas correctas y comprensibles para su edad.',
-            'Utiliza palabras adecuadas y alguna palabra nueva del tema trabajado.',
-            'Emplea un vocabulario variado y preciso que enriquece su explicación.'
+            'Repertorio muy escaso; dificulta comprender lo que comunica.',
+            'Repite de continuo las mismas palabras sencillas en varias frases.',
+            'Emplea palabras cotidianas precisas para expresar sus ideas.',
+            'Incorpora adjetivos o palabras nuevas trabajadas en el tema.',
+            'Léxico variado y preciso que aporta claridad y detalle a su explicación.'
           ]
         },
         {
@@ -355,11 +356,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 3.1 · Bloque B (Fluidez oral)',
           levels: [
-            'Se bloquea con mucha frecuencia y le cuesta enlazar palabras.',
-            'Hace pausas muy largas o habla demasiado rápido sin detenerse.',
-            'Ritmo aceptable con algunas dudas o repeticiones propias de su edad.',
-            'Habla con soltura y ritmo cómodo que permite seguirle fácilmente.',
-            'Se expresa con gran fluidez, naturalidad y pausas adecuadas.'
+            'Bloqueos constantes que impiden enlazar enunciados breves.',
+            'Pausas muy largas o ritmo precipitado que corta el mensaje.',
+            'Ritmo comprensible con dudas o repeticiones propias del ciclo.',
+            'Habla de forma continua con pausas que facilitan la escucha.',
+            'Discurso fluido, pausas en lugar oportuno y ritmo sostenido.'
           ]
         }
       ]
@@ -376,11 +377,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 5.1 · Bloque B (Propósito comunicativo)',
           levels: [
-            'El escrito no responde a la consigna propuesta ni con apoyo.',
-            'Responde solo parcialmente a lo pedido; faltan ideas clave.',
-            'Se ajusta a la tarea pedida de forma sencilla y comprensible.',
-            'Cumple bien el objetivo de la actividad (cuento, nota, descripción...).',
-            'Responde con creatividad y total adecuación al tipo de texto y lector.'
+            'El texto no responde al tema ni al modelo propuesto incluso con guía.',
+            'Incluye solo algún dato suelto; omite el propósito principal.',
+            'Responde a la consigna con formato sencillo y comprensible.',
+            'Cumple el objetivo del género trabajado (nota, cuento o descripción).',
+            'Se ajusta con precisión al propósito y lector, añadiendo detalles propios.'
           ]
         },
         {
@@ -389,11 +390,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 20,
           curriculumRef: 'CE 5.1 · Bloque B (Secuencia textual)',
           levels: [
-            'Frases inconexas que no permiten seguir el sentido del texto.',
-            'Ideas algo mezcladas; cuesta identificar inicio y final.',
-            'Secuencia comprensible con un orden básico guiado.',
-            'Ideas bien ordenadas (principio, desarrollo y final claros).',
-            'Texto muy claro, bien secuenciado y completo para su nivel.'
+            'Oraciones inconexas sin sentido global reconocible.',
+            'Ideas mezcladas; cuesta distinguir el principio del final.',
+            'Secuencia comprensible siguiendo un orden básico guiado.',
+            'Ideas ordenadas con inicio, desarrollo y cierre diferenciados.',
+            'Texto coherente y secuenciado de principio a fin sin saltos bruscos.'
           ]
         },
         {
@@ -402,11 +403,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 5.1 · Bloque B (Enlace de oraciones)',
           levels: [
-            'No enlaza las oraciones ni repite referencias con claridad.',
-            'Repite constantemente el mismo nexo ("y... y...") en todo el texto.',
-            'Enlaza oraciones sencillas usando conectores básicos (y, pero, luego).',
-            'Varía algunos conectores temporales sencillos (primero, después, al final).',
-            'Une las ideas con fluidez y naturalidad usando conectores variados.'
+            'No enlaza las oraciones ni mantiene la referencia de quién actúa.',
+            'Repite el mismo nexo ("y... y...") en casi todo el escrito.',
+            'Enlaza oraciones breves con nexos básicos (y, pero, luego).',
+            'Alterna conectores temporales (primero, después, al final).',
+            'Conecta las ideas con variedad de nexos básicos y fluidez.'
           ]
         },
         {
@@ -415,11 +416,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 20,
           curriculumRef: 'CE 5.1 · Bloque D (Ortografía natural y punto)',
           levels: [
-            'Numerosas omisiones o sustituciones; sin mayúscula ni punto.',
-            'Frecuentes errores de ortografía natural y olvidos de puntuación básica.',
-            'Ortografía comprensible; aplica mayúscula inicial y punto final en casi todo.',
-            'Pocos errores; cuida mayúsculas, puntos y signos trabajados (¿? ¡!).',
-            'Ortografía natural muy precisa y uso correcto de los signos básicos.'
+            'Múltiples omisiones o sustituciones; sin mayúscula ni punto.',
+            '4 o más fallos en ortografía natural u olvidos reiterados de punto.',
+            'Texto comprensible; usa mayúscula inicial y punto final en casi todo.',
+            '1–2 fallos leves; aplica mayúsculas, puntos y signos básicos (¿? ¡!).',
+            'Ortografía natural precisa y uso correcto de los signos trabajados.'
           ]
         },
         {
@@ -428,11 +429,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 5.1 · Bloque D (Vocabulario y concordancia)',
           levels: [
-            'Frases muy incompletas con frecuentes fallos de concordancia.',
-            'Vocabulario muy pobre y varias discordancias de género o número.',
-            'Oraciones sencillas correctas y vocabulario cotidiano adecuado.',
-            'Concordancia correcta y uso de adjetivos o palabras nuevas del tema.',
-            'Vocabulario variado y oraciones bien construidas para su edad.'
+            'Frases incompletas con fallos continuos de concordancia.',
+            'Vocabulario repetitivo y varias discordancias de género o número.',
+            'Oraciones sencillas completas con concordancia básica correcta.',
+            'Concordancia estable e inclusión de adjetivos o léxico del tema.',
+            'Vocabulario variado y oraciones claras sin errores de concordancia.'
           ]
         },
         {
@@ -441,11 +442,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 9.2 · CPSAA5 (Revisión acompañada)',
           levels: [
-            'Presentación difícilmente legible acorde a sus posibilidades individuales, hoja desordenada y no revisa ni con ayuda.',
-            'Presentación descuidada acorde a sus posibilidades individuales y revisión muy superficial.',
-            'Letra legible, orden básico y corrige algún fallo con guía.',
-            'Cuida la limpieza, los espacios entre palabras y revisa con atención.',
-            'Presentación muy cuidada y revisión eficaz con interés por mejorar.'
+            'Presentación apenas legible acorde a sus posibilidades individuales; no revisa ni con guía.',
+            'Orden irregular acorde a sus posibilidades individuales; corrige solo un error señalado.',
+            'Escritura legible acorde a sus posibilidades individuales; corrige errores evidentes con guía.',
+            'Hoja limpia y espaciada acorde a sus posibilidades individuales; revisa con apoyo mínimo.',
+            'Presentación cuidada acorde a sus posibilidades individuales y autocorrección eficaz.'
           ]
         }
       ]
@@ -465,11 +466,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 20,
           curriculumRef: 'CE 3.1 · Bloque B (Voz y entonación)',
           levels: [
-            'Voz muy baja, casi no se le escucha. Tono monótono que aburre.',
-            'Volumen bajo. Intenta cambiar la entonación pero le cuesta mantenerla.',
-            'Volumen adecuado la mayor parte del tiempo. Entonación correcta pero poco expresiva.',
-            'Buena voz, se le escucha bien. Usa la entonación para dar sentido a lo que dice.',
-            'Voz clara y fuerte. Entonación muy expresiva que capta totalmente la atención.'
+            'Voz apenas audible y tono plano que impide seguir la exposición.',
+            'Volumen insuficiente desde el fondo; escasa variación de tono.',
+            'Volumen audible en todo el turno; entonación estable con poca modulación.',
+            'Voz proyectada y clara; usa la entonación para resaltar ideas clave.',
+            'Dicción nítida, volumen firme y entonación expresiva adaptada al discurso.'
           ]
         },
         {
@@ -478,11 +479,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 3.1 · Bloque B (Comunicación no verbal)',
           levels: [
-            'Mira siempre al suelo o al papel. Se mueve sin control o da la espalda.',
-            'Poco contacto visual con los compañeros. Postura cerrada o algo nerviosa.',
-            'Mira al público a ratos. Postura aceptable, aunque con algunos movimientos de nerviosismo.',
-            'Mantiene contacto visual frecuente. Postura relajada y natural la mayor parte del tiempo.',
-            'Mira a todos los compañeros con seguridad. Postura abierta, usando gestos que ayudan a explicar.'
+            'Da la espalda o fija la vista en el papel/suelo durante todo el turno.',
+            'Contacto visual muy puntual con el grupo; postura tensa o cerrada.',
+            'Alterna la mirada hacia el grupo y sus notas acorde a sus posibilidades.',
+            'Postura abierta y contacto visual frecuente con distintas zonas del aula.',
+            'Presencia segura acorde a sus posibilidades; gestos que apoyan cada idea.'
           ]
         },
         {
@@ -491,11 +492,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 20,
           curriculumRef: 'CE 3.1 · Bloque B (Planificación y ensayo)',
           levels: [
-            'No parece haber preparado el tema. Duda constantemente y no sabe seguir.',
-            'Preparación mínima. Lee casi todo el tiempo o se queda en blanco a menudo.',
-            'Conoce el tema básico, pero necesita mirar sus notas frecuentemente.',
-            'Domina bien el tema. Usa notas solo como apoyo puntual. Se nota que ha ensayado.',
-            'Dominio absoluto del tema. No necesita leer, explica con sus propias palabras y mucha seguridad.'
+            'Desconoce los datos básicos; se detiene sin poder continuar.',
+            'Lee textualmente casi todo el guion y pierde el hilo con facilidad.',
+            'Conoce las ideas principales, aunque consulta notas de forma reiterada.',
+            'Explica el tema con soltura usando notas solo como apoyo puntual.',
+            'Domina el tema sin leer; ejemplifica y responde preguntas con seguridad.'
           ]
         },
         {
@@ -504,11 +505,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 3.1 · Bloque B (Organización del discurso)',
           levels: [
-            'Desordenado. No se sabe de qué habla o termina de golpe sin avisar.',
-            'Falta una parte clara (ej. empieza sin saludar o no hay conclusión). Ideas algo desordenadas.',
-            'Tiene un orden básico, pero a veces mezcla ideas o la conclusión es muy rápida.',
-            'Estructura clara: saluda, explica el tema con orden y hace una buena despedida.',
-            'Excelente organización. Conecta las ideas perfectamente y cierra la exposición dejando un gran mensaje.'
+            'Ideas desordenadas sin presentación del tema ni cierre.',
+            'Omite una parte clave (saludo/introducción o conclusión) o mezcla bloques.',
+            'Mantiene orden básico, con cierre breve o alguna transición brusca.',
+            'Presenta el tema, desarrolla apartados ordenados y concluye con claridad.',
+            'Estructura cohesionada: introducción clara, transiciones lógicas y cierre preciso.'
           ]
         },
         {
@@ -517,11 +518,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 3.1 · Bloque D (Precisión léxica)',
           levels: [
-            'Usa palabras muy repetitivas o incorrectas. Difícil de entender.',
-            'Vocabulario muy básico. Le faltan palabras para explicar bien su idea.',
-            'Usa palabras adecuadas, aunque sencillas. Se entiende bien el mensaje.',
-            'Usa vocabulario variado y algunas palabras nuevas relacionadas con el tema.',
-            'Vocabulario rico y preciso. Explica palabras difíciles si aparecen para que todos lo entiendan.'
+            'Términos imprecisos o repetitivos que dificultan captar el contenido.',
+            'Léxico básico con carencias para nombrar conceptos propios del tema.',
+            'Palabras cotidianas correctas y comprensibles para el mensaje.',
+            'Vocabulario variado con términos específicos trabajados en clase.',
+            'Léxico preciso y rico; aclara los términos técnicos para sus oyentes.'
           ]
         },
         {
@@ -530,11 +531,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 3.1 · Bloque B (Ritmo y pausas)',
           levels: [
-            'Habla a trompicones, muy lento o demasiado rápido. Cuesta mucho seguirle.',
-            'Se atasca a menudo o hace pausas muy largas y silenciosas.',
-            'Ritmo normal, aunque con algunas dudas o muletillas ("ehhh", "y...").',
-            'Habla con fluidez, a buen ritmo, haciendo pausas adecuadas para respirar.',
-            'Ritmo perfecto y muy natural. Hace pausas intencionadas para dar emoción.'
+            'Discurso entrecortado o excesivamente rápido que dificulta el seguimiento.',
+            'Vacilaciones y pausas largas frecuentes al enlazar ideas.',
+            'Ritmo sostenido con muletillas aisladas ("eh", "y...").',
+            'Exposición fluida, ritmo equilibrado y pausas adecuadas entre ideas.',
+            'Fluidez natural y constante con pausas intencionadas para enfatizar.'
           ]
         }
       ]
@@ -551,11 +552,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 5.1 · Bloque B (Tipo textual y destinatario)',
           levels: [
-            'No se ajusta al tema ni al tipo de texto solicitado.',
-            'Adecuación parcial; omite elementos básicos de la consigna.',
+            'El escrito no responde al tema ni al género solicitado.',
+            'Omite rasgos esenciales de la consigna o del destinatario.',
             'Cumple el propósito principal con formato básico reconocible.',
-            'Buena adecuación al propósito, género (cuento, carta, noticia...) y lector.',
-            'Excelente adecuación comunicativa; tono y formato plenamente logrados.'
+            'Ajusta formato, contenido y registro al género (cuento, carta, noticia...).',
+            'Adecuación completa al propósito comunicativo, género y lector.'
           ]
         },
         {
@@ -564,11 +565,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 20,
           curriculumRef: 'CE 5.1 · Bloque B (Organización en párrafos)',
           levels: [
-            'Texto sin orden ni sentido global; todo en un bloque confuso.',
-            'Ideas desordenadas o incompletas; separación en párrafos poco clara.',
-            'Orden lógico básico (inicio, desarrollo y cierre), aunque con párrafos irregulares.',
-            'Buena organización en párrafos diferenciados con progresión clara.',
-            'Estructura sobresaliente en párrafos equilibrados y gran coherencia global.'
+            'Bloque único sin orden lógico ni progresión comprensible.',
+            'Ideas incompletas o saltos bruscos; párrafos sin diferenciar.',
+            'Orden lógico (inicio, desarrollo, cierre) con párrafos desiguales.',
+            'Párrafos diferenciados con una idea principal en cada bloque.',
+            'Párrafos equilibrados, progresión clara y coherencia global sólida.'
           ]
         },
         {
@@ -577,11 +578,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 5.1 · Bloque B (Cohesión textual)',
           levels: [
-            'Oraciones sueltas sin conexión ni uso adecuado de pronombres.',
-            'Repeticiones constantes de palabras y uso muy limitado de conectores.',
-            'Usa conectores sencillos (y, pero, porque, después) de forma correcta.',
-            'Emplea conectores variados y evita repeticiones innecesarias.',
-            'Texto muy fluido; integra conectores temporales, causales y de orden con naturalidad.'
+            'Oraciones yuxtapuestas sin nexos ni referentes claros.',
+            'Repetición constante de palabras y uso de un único conector.',
+            'Emplea conectores básicos (y, pero, porque, después) con acierto.',
+            'Combina conectores variados y sustituye repeticiones innecesarias.',
+            'Cohesión fluida mediante conectores temporales, causales y de orden.'
           ]
         },
         {
@@ -590,11 +591,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 20,
           curriculumRef: 'CE 5.1 · Bloque D (Ortografía reglada básica)',
           levels: [
-            'Numerosos errores ortográficos y ausencia de signos que dificultan leer.',
-            'Abundantes fallos en reglas trabajadas (b/v, g/j, h, r/rr) y puntos/comas.',
-            'Algunos errores aislados en ortografía reglada o mayúsculas tras punto.',
-            'Escasos errores leves; usa bien puntos, comas, interrogación y exclamación.',
-            'Ortografía y puntuación muy precisas conforme a las reglas del ciclo.'
+            'Más de 6 faltas ortográficas y ausencia de signos que impide leer.',
+            '4–6 fallos en reglas trabajadas (b/v, g/j, h, r/rr) o puntos/comas.',
+            '2–3 errores puntuales en ortografía reglada o mayúscula tras punto.',
+            '1 error leve; aplica puntos, comas, interrogación y exclamación.',
+            'Ortografía reglada y puntuación exactas conforme al 2º Ciclo.'
           ]
         },
         {
@@ -603,11 +604,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 5.1 · Bloque D (Vocabulario y concordancia)',
           levels: [
-            'Vocabulario muy pobre y frecuentes errores gramaticales o de concordancia.',
-            'Expresiones repetitivas y varios fallos en tiempos verbales o concordancias.',
-            'Léxico adecuado y gramática mayoritariamente correcta.',
-            'Vocabulario variado y preciso; buena construcción de oraciones.',
-            'Riqueza léxica notable y dominio gramatical claro y expresivo.'
+            'Vocabulario muy limitado y fallos continuos de concordancia verbal.',
+            'Expresiones repetitivas y 3 o más discordancias de género, número o tiempo.',
+            'Oraciones correctas y léxico apropiado al tema.',
+            'Vocabulario variado y preciso con tiempos verbales consistentes.',
+            'Riqueza léxica y variedad sintáctica claras para el 2º Ciclo.'
           ]
         },
         {
@@ -616,11 +617,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 9.2 · CPSAA5 (Autocorrección y orden)',
           levels: [
-            'Presentación difícilmente legible acorde a sus posibilidades individuales, sin márgenes y sin intento de revisión del borrador.',
-            'Presentación poco limpia o con tachones acorde a sus posibilidades individuales; corrige muy pocos errores evidentes.',
-            'Presentación aceptable y realiza una revisión básica guiada.',
-            'Letra clara, márgenes respetados y revisa corrigiendo la mayoría de fallos.',
-            'Presentación impecable y revisión autónoma eficaz antes de entregar.'
+            'Presentación apenas legible acorde a sus posibilidades individuales; no revisa el borrador.',
+            'Tachones frecuentes o falta de márgenes acorde a sus posibilidades individuales; corrige pocos fallos.',
+            'Presentación ordenada acorde a sus posibilidades individuales y revisión básica guiada.',
+            'Márgenes claros, limpieza acorde a sus posibilidades individuales y corrige casi todos sus fallos.',
+            'Presentación cuidada acorde a sus posibilidades individuales y revisión autónoma eficaz.'
           ]
         }
       ]
@@ -640,11 +641,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 20,
           curriculumRef: 'CE 3.1 · Bloque B (Dicción y prosodia)',
           levels: [
-            'Voz inaudible o tono completamente plano que impide seguir el mensaje.',
-            'Volumen insuficiente o dicción imprecisa en gran parte de la intervención.',
-            'Volumen correcto y entonación adecuada con escasa modulación.',
-            'Voz clara, proyectada y entonación variada adaptada al contenido.',
-            'Dominio prosódico sobresaliente: dicción nítida, énfasis y gran capacidad expresiva.'
+            'Voz apenas audible o tono monótono que impide seguir el mensaje.',
+            'Volumen inestable o dicción poco nítida en gran parte del turno.',
+            'Volumen adecuado y entonación correcta con escasa modulación.',
+            'Voz firme y proyectada; modula el tono según la intención del discurso.',
+            'Dicción nítida, énfasis estratégico y prosodia adaptada al auditorio.'
           ]
         },
         {
@@ -653,11 +654,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 3.1 · Bloque B (Comunicación no verbal)',
           levels: [
-            'Evita mirar al público y mantiene postura rígida o inadecuada.',
-            'Contacto visual escaso; depende demasiado del soporte o notas.',
-            'Alterna contacto visual aceptable con momentos de inseguridad corporal.',
-            'Postura segura y abierta; conecta visualmente con todo el grupo.',
-            'Presencia escénica muy natural; gestualidad intencionada que refuerza cada idea.'
+            'Evita orientarse al público y lee con la mirada baja todo el turno.',
+            'Contacto visual escaso; dependencia constante de las notas.',
+            'Combina mirada al grupo con consultas puntuales acorde a sus posibilidades.',
+            'Postura abierta y reparto equilibrado de la mirada en todo el grupo.',
+            'Presencia segura acorde a sus posibilidades; gestualidad que refuerza argumentos.'
           ]
         },
         {
@@ -666,11 +667,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 20,
           curriculumRef: 'CE 3.1 · Bloque B (Planificación y rigor)',
           levels: [
-            'Sin preparación aparente; información errónea o bloqueos constantes.',
-            'Lee de forma literal la mayoría del tiempo sin sintetizar ideas.',
-            'Conoce los datos esenciales, aunque recurre frecuentemente al guion.',
-            'Domina con soltura los contenidos y responde preguntas con coherencia.',
-            'Dominio profundo y crítico del tema; argumenta con ejemplos y sin leer.'
+            'Información errónea o bloqueos continuos por falta de preparación.',
+            'Lectura literal casi continua sin sintetizar con sus palabras.',
+            'Maneja los datos esenciales, aunque recurre con frecuencia al guion.',
+            'Domina los contenidos y responde preguntas con coherencia.',
+            'Exposición rigurosa sin leer: argumenta, ejemplifica y sintetiza.'
           ]
         },
         {
@@ -679,11 +680,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 3.1 · Bloque B (Cohesión del discurso)',
           levels: [
-            'Sin estructura identificable; salta entre ideas sin hilo conductor.',
-            'Estructura incompleta (falta introducción motivadora o conclusión).',
+            'Sin estructura reconocible; salta entre ideas sin hilo conductor.',
+            'Carece de introducción clara o de cierre conclusivo.',
             'Desarrollo comprensible con inicio y cierre convencionales.',
-            'Discurso bien estructurado con transiciones claras y resumen final.',
-            'Estructura excelente con gancho inicial, progresión sólida y cierre memorable.'
+            'Apartados ordenados con transiciones explícitas y síntesis final.',
+            'Apertura motivadora, progresión argumental sólida y cierre preciso.'
           ]
         },
         {
@@ -692,11 +693,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 3.1 · Bloque D (Registro y léxico específico)',
           levels: [
-            'Registro inadecuado y vocabulario muy pobre o impreciso.',
-            'Uso de términos coloquiales o repetitivos en un contexto formal.',
-            'Vocabulario correcto y comprensible acorde a 3º Ciclo.',
-            'Registro adecuado con léxico específico del tema tratado.',
-            'Léxico rico, variado y riguroso; aclara tecnicismos con naturalidad.'
+            'Registro inadecuado y léxico impreciso que confunde conceptos.',
+            'Predominio de términos coloquiales o repetitivos en contexto formal.',
+            'Vocabulario correcto y registro apropiado al 3º Ciclo.',
+            'Registro formal sencillo con terminología específica del tema.',
+            'Léxico variado y riguroso; define tecnicismos con claridad.'
           ]
         },
         {
@@ -705,11 +706,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 3.1 · Bloque B (Fluidez y control del tiempo)',
           levels: [
-            'Discurso entrecortado, con pausas largas o ritmo acelerado difícil de seguir.',
-            'Frecuentes muletillas o vacilaciones que rompen el hilo comunicativo.',
-            'Fluidez aceptable con alguna muletilla ocasional o desajuste de tiempo.',
-            'Habla con fluidez, ritmo equilibrado y buen control del tiempo asignado.',
-            'Fluidez excelente, pausas estratégicas y dominio completo del ritmo expositivo.'
+            'Discurso entrecortado o acelerado que impide seguir el hilo.',
+            'Vacilaciones y muletillas frecuentes que rompen la continuidad.',
+            'Fluidez sostenida con muletilla aislada o leve desajuste temporal.',
+            'Ritmo equilibrado, discurso fluido y respeto del tiempo asignado.',
+            'Fluidez natural, pausas estratégicas y control exacto del tiempo.'
           ]
         }
       ]
@@ -726,11 +727,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 5.1 · Bloque B (Registro, género y audiencia)',
           levels: [
-            'No respeta la tipología textual ni el registro requerido.',
-            'Se desvía parcialmente de la finalidad o carece de rasgos propios del género.',
-            'Adecuación general correcta a la consigna y al destinatario.',
-            'Ajuste preciso al propósito, estructura del género y registro formal/informal.',
-            'Adecuación sobresaliente; voz propia, propósito claro y gran eficacia comunicativa.'
+            'Incumple la tipología textual y el registro solicitados.',
+            'Se aparta de la finalidad o carece de rasgos propios del género.',
+            'Responde a la consigna y al destinatario en un registro apropiado.',
+            'Ajusta estructura, contenido y registro formal/informal al género.',
+            'Propósito claro, voz propia y plena eficacia comunicativa.'
           ]
         },
         {
@@ -739,11 +740,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 20,
           curriculumRef: 'CE 5.1 · Bloque B (Progresión temática)',
           levels: [
-            'Ideas contradictorias o sin orden; carece de párrafos funcionales.',
-            'Párrafos descompensados o salto brusco entre argumentos/hechos.',
-            'Organización comprensible en introducción, desarrollo y conclusión.',
-            'Párrafos bien delimitados con una idea principal clara en cada uno.',
-            'Excelente arquitectura textual: progresión temática rigurosa y cierre sólido.'
+            'Ideas contradictorias o sin orden; sin párrafos funcionales.',
+            'Párrafos descompensados o saltos bruscos entre hechos/argumentos.',
+            'Introducción, desarrollo y conclusión diferenciados.',
+            'Párrafos delimitados con una idea principal clara en cada uno.',
+            'Progresión temática rigurosa, ideas enlazadas y conclusión sólida.'
           ]
         },
         {
@@ -752,11 +753,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 5.1 · Bloque B (Conectores discursivos)',
           levels: [
-            'Ausencia de conectores; abundantes repeticiones que empobrecen el texto.',
-            'Uso repetitivo de nexos básicos sin mecanismos de referencia.',
-            'Conectores adecuados y algunas sustituciones léxicas o pronominales.',
-            'Variedad de conectores (de contraste, causa, consecuencia, orden).',
-            'Cohesión ejemplar con conectores precisos y fluidez estilística notable.'
+            'Sin conectores y con repeticiones continuas que entorpecen la lectura.',
+            'Nexos básicos repetitivos sin sustituciones léxicas ni pronominales.',
+            'Conectores correctos y algunas sustituciones para evitar repetición.',
+            'Variedad de conectores (contraste, causa, consecuencia y orden).',
+            'Cohesión precisa con referencias pronominales y fluidez estilística.'
           ]
         },
         {
@@ -765,11 +766,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 20,
           curriculumRef: 'CE 5.1 · Bloque D (Ortografía y acentuación)',
           levels: [
-            'Numerosas faltas ortográficas, de tildes y de puntuación esencial.',
-            'Frecuentes errores en reglas generales de acentuación y signos.',
-            'Errores puntuales en hiatos, homófonos o signos menos frecuentes.',
-            'Escasos errores leves; domina acentuación general y puntuación variada.',
-            'Corrección ortográfica, acentual y de puntuación excelente (raya, comillas, dos puntos).'
+            'Más de 6 faltas en ortografía, tildes o puntuación esencial.',
+            '4–6 fallos en reglas generales de acentuación o signos básicos.',
+            '2–3 errores puntuales en hiatos, homófonos o signos menos comunes.',
+            '1 fallo leve; aplica acentuación general y puntuación variada.',
+            'Exactitud ortográfica, acentual y de signos (raya, comillas, dos puntos).'
           ]
         },
         {
@@ -778,11 +779,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 5.1 · Bloque D (Sintaxis y riqueza léxica)',
           levels: [
-            'Estructuras sintácticas incorrectas y vocabulario muy limitado.',
-            'Repeticiones frecuentes y fallos en concordancias o tiempos verbales.',
-            'Construcción gramatical correcta y vocabulario apropiado.',
-            'Léxico preciso, variedad de estructuras oracionales y buen manejo verbal.',
-            'Riqueza léxica y precisión sintáctica sobresalientes para el nivel.'
+            'Sintaxis incorrecta y repertorio léxico muy reducido.',
+            'Repeticiones frecuentes y 3 o más fallos de concordancia o tiempo verbal.',
+            'Oraciones gramaticalmente correctas y léxico apropiado.',
+            'Léxico preciso, variedad oracional y correlación verbal estable.',
+            'Riqueza léxica y control sintáctico precisos para el 3º Ciclo.'
           ]
         },
         {
@@ -791,11 +792,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
           weight: 15,
           curriculumRef: 'CE 9.2 · CPSAA5 (Edición y revisión autónoma)',
           levels: [
-            'Sin cuidado formal ni evidencias de revisión previa.',
-            'Presentación irregular y revisión insuficiente del borrador.',
-            'Escrito limpio y ordenado con corrección básica de errores.',
-            'Buena maquetación/caligrafía y mejora visible tras la revisión.',
-            'Presentación sobresaliente y revisión crítica autónoma muy rigurosa.'
+            'Presentación descuidada acorde a sus posibilidades individuales; sin revisión previa.',
+            'Orden irregular acorde a sus posibilidades individuales; revisión superficial del borrador.',
+            'Escrito limpio y ordenado acorde a sus posibilidades individuales; corrige errores básicos.',
+            'Estructura visual clara acorde a sus posibilidades individuales y mejora visible tras revisar.',
+            'Edición impecable acorde a sus posibilidades individuales y revisión autónoma rigurosa.'
           ]
         }
       ]
@@ -1821,65 +1822,15 @@ function renderEvaluateView() {
 
   const listEl = $('evaluate-criteria-list');
   if (listEl) {
-    listEl.innerHTML = rubric.criteria.map((crit, critIndex) => {
-      const selectedLevel = ui.scores[crit.id];
-      const maxPartial = ((Number(crit.weight) || 0) / weightBase) * 10;
-      const partialGrade = selectedLevel ? (selectedLevel / numLevels) * maxPartial : 0;
-
-      const idxBadgeCls = selectedLevel
-        ? (mod === 'oral' ? 'bg-teal-600 text-white' : 'bg-indigo-600 text-white')
-        : 'bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400';
-      const scoreBadgeCls = selectedLevel
-        ? 'bg-slate-900 dark:bg-zinc-800 border-slate-900 dark:border-zinc-700 text-white'
-        : 'bg-slate-50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 text-slate-400 dark:text-zinc-500';
-      const weightPillCls = mod === 'oral'
-        ? 'bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300'
-        : 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300';
-
-      const levelsHtml = crit.levels.map((levelText, levelIdx) => {
-        const levelVal = levelIdx + 1;
-        const isSelected = selectedLevel === levelVal;
-        const vis = getLevelVisual(levelIdx, numLevels, isDark);
-        const lbl = rubric.levelLabels[levelIdx] || `Nivel ${levelVal}`;
-        const btnCls = isSelected
-          ? vis.selected
-          : 'bg-slate-50/50 dark:bg-zinc-950/60 border-slate-200/80 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 hover:bg-white dark:hover:bg-zinc-800/40 text-slate-700 dark:text-zinc-300';
-        const checkSvg = isSelected
-          ? `<svg class="w-4 h-4 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`
-          : '';
-        return `
-          <button type="button" data-score-crit="${escapeHtml(crit.id)}" data-score-level="${levelVal}" class="level-btn text-left p-3.5 rounded-xl border flex flex-col justify-between gap-2 ${btnCls}">
-            <div class="flex items-center justify-between gap-2 w-full">
-              <span class="flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full ${vis.dot}"></span>
-                <span class="text-[11px] font-bold uppercase tracking-wide">N${levelVal} · ${escapeHtml(lbl)}</span>
-              </span>
-              ${checkSvg}
-            </div>
-            <p class="text-xs leading-relaxed opacity-90">${escapeHtml(levelText)}</p>
-          </button>
-        `;
-      }).join('');
-
-      return `
-        <div class="print-card rounded-2xl border p-4 sm:p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <div class="flex flex-wrap items-start justify-between gap-3 mb-3.5">
-            <div class="space-y-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center ${idxBadgeCls}">${critIndex + 1}</span>
-                <h3 class="text-base font-bold tracking-tight">${escapeHtml(crit.name)}</h3>
-                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${weightPillCls}">${Number(crit.weight) || 0}%</span>
-              </div>
-              ${crit.curriculumRef ? `<p class="text-xs pl-8 text-slate-500 dark:text-zinc-400">${escapeHtml(crit.curriculumRef)}</p>` : ''}
-            </div>
-            <div class="px-3 py-1 rounded-xl border text-xs font-bold tabular-nums ${scoreBadgeCls}">
-              ${selectedLevel ? `${partialGrade.toFixed(2)} / ${maxPartial.toFixed(2)} pts` : `Sin valorar (máx. ${maxPartial.toFixed(1)})`}
-            </div>
-          </div>
-          <div class="criteria-levels-grid">${levelsHtml}</div>
-        </div>
-      `;
-    }).join('');
+    listEl.innerHTML = renderRubricMatrixTable({
+      rubric,
+      scores: ui.scores,
+      showPartialScore: true,
+      totalWeight: weightBase,
+      caption: rubric.title || `Rúbrica de ${MODALITY_META[mod].label}`,
+      headerNote: `${rubric.title || MODALITY_META[mod].label} · Escala de ${numLevels} niveles · Ponderación: ${totalWeight}%`,
+      getCellAttrs: (crit, levelVal) => `data-score-crit="${escapeHtml(crit.id)}" data-score-level="${levelVal}"`
+    });
   }
 
   updateFloatingScoreBar();
@@ -2281,39 +2232,19 @@ function renderDesignerView() {
 
   const critList = $('designer-criteria-list');
   if (critList) {
-    critList.innerHTML = rubric.criteria.map((crit, idx) => {
-      const descHtml = crit.levels.map((text, lIdx) => `
-        <div class="space-y-1">
-          <span data-des-lbl="${lIdx}" class="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">N${lIdx + 1} · ${escapeHtml(rubric.levelLabels[lIdx] || `Nivel ${lIdx + 1}`)}</span>
-          <textarea rows="3" data-crit-desc="${escapeHtml(crit.id)}" data-level-idx="${lIdx}" class="w-full p-2.5 rounded-xl border text-xs leading-relaxed resize-none bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15">${escapeHtml(text)}</textarea>
-        </div>
-      `).join('');
-
-      return `
-        <div class="rounded-2xl border p-5 space-y-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <div class="md:col-span-5">
-              <label class="block text-[11px] font-bold uppercase mb-1 text-slate-500 dark:text-zinc-400">Criterio #${idx + 1}</label>
-              <input type="text" data-crit-field="name" data-crit-id="${escapeHtml(crit.id)}" value="${escapeHtml(crit.name)}" class="w-full px-3 py-2 rounded-xl border text-sm font-bold bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15" />
-            </div>
-            <div class="md:col-span-2">
-              <label class="block text-[11px] font-bold uppercase mb-1 text-slate-500 dark:text-zinc-400">Peso (%)</label>
-              <input type="number" min="1" max="100" data-crit-field="weight" data-crit-id="${escapeHtml(crit.id)}" value="${Number(crit.weight) || 0}" class="w-full px-3 py-2 rounded-xl border text-sm font-bold bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15" />
-            </div>
-            <div class="md:col-span-4">
-              <label class="block text-[11px] font-bold uppercase mb-1 text-slate-500 dark:text-zinc-400">Ref. Decreto 61/2022</label>
-              <input type="text" data-crit-field="curriculumRef" data-crit-id="${escapeHtml(crit.id)}" value="${escapeHtml(crit.curriculumRef || '')}" class="w-full px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/15" />
-            </div>
-            <div class="md:col-span-1 flex justify-end">
-              <button type="button" data-remove-crit="${escapeHtml(crit.id)}" title="Eliminar criterio" class="p-2.5 rounded-xl text-rose-500 hover:bg-rose-500/10 transition-colors">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-              </button>
-            </div>
-          </div>
-          <div class="criteria-levels-grid">${descHtml}</div>
-        </div>
-      `;
-    }).join('');
+    critList.innerHTML = renderRubricEditorMatrix({
+      rubric,
+      headerLabelAttr: 'data-des-lbl',
+      getCritNameAttrs: (crit) => `data-crit-field="name" data-crit-id="${escapeHtml(crit.id)}"`,
+      getCritWeightAttrs: (crit) => `data-crit-field="weight" data-crit-id="${escapeHtml(crit.id)}"`,
+      getCritRefAttrs: (crit) => `data-crit-field="curriculumRef" data-crit-id="${escapeHtml(crit.id)}"`,
+      getDescAttrs: (crit, _cIdx, lIdx) => `data-crit-desc="${escapeHtml(crit.id)}" data-level-idx="${lIdx}"`,
+      getRemoveButtonHtml: (crit) => `
+        <button type="button" data-remove-crit="${escapeHtml(crit.id)}" title="Eliminar criterio" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        </button>
+      `
+    });
   }
 
   renderTemplatesList();
@@ -2913,7 +2844,8 @@ REGLAS ESTRICTAS:
 4. Incluye siempre en "curriculumRef" la referencia exacta al Decreto 61/2022 para ${activeCourse.cycle} (recuerda: comunicación no verbal en producción oral es CE 3.1; interacción/escucha/turnos es CE 3.2).
 5. Conserva los "id" existentes en los criterios que se mantengan o editen para no perder puntuaciones ya marcadas; asigna nuevos IDs únicamente a criterios nuevos.
 6. En criterios de presentación o caligrafía, usa formulaciones inclusivas ("acorde a sus posibilidades individuales") que no penalicen dificultades grafomotoras.
-7. Devuelve estrictamente el JSON solicitado.`;
+7. Redacta cada descriptor siguiendo el estilo compacto y clásico de Cuadernos: frases breves, directas y escaneables en 1–2 segundos, centradas en evidencias observables claramente graduadas entre niveles (evita vaguedades como «bien», «regular», «algo» o «mucho»).
+8. Devuelve estrictamente el JSON solicitado.`;
 
       const userText = `MODALIDAD: ${modLabel}\nCURSO: ${activeCourse.name} (${activeCourse.grade} · ${activeCourse.cycle})\nRÚBRICA ACTUAL:\n${JSON.stringify(rubric, null, 2)}\n\nINSTRUCCIÓN DEL DOCENTE:\n${promptText || `Adapta la rúbrica de ${modLabel} basándote en los archivos adjuntos.`}`;
 

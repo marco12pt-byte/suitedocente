@@ -128,6 +128,11 @@ textarea:focus-visible {
 
 /* Limpieza en impresión */
 @media print {
+  @page {
+    size: A4 landscape;
+    margin: 9mm 11mm;
+  }
+
   #sidebar,
   #mobile-sidebar-overlay,
   #topbar,
@@ -139,9 +144,13 @@ textarea:focus-visible {
   }
 
   body,
-  html {
+  html,
+  html.dark,
+  html.dark body {
     background: #ffffff !important;
     color: #000000 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
   main {
@@ -152,7 +161,9 @@ textarea:focus-visible {
   section,
   .print-card {
     box-shadow: none !important;
-    border-color: #94a3b8 !important;
+    border-color: #000000 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
     break-inside: avoid;
   }
 }

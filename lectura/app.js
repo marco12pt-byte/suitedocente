@@ -1,5 +1,6 @@
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
 import { openCutoutModal } from '../shared/recortables.js';
+import { renderRubricMatrixTable, renderRubricEditorMatrix } from '../shared/rubric-matrix.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
 import {
   fetchCoreDataForApp,
@@ -258,11 +259,11 @@ const DEFAULT_RUBRICS = {
           weight: 25,
           curriculumRef: 'CE 7.1 · Bloque D (Grafema-fonema)',
           levels: [
-            'Confunde grafías frecuentes y requiere ayuda constante para unir sílabas.',
-            'Lee palabras sueltas con silabeo frecuente y varias sustituciones u omisiones.',
-            'Decodifica frases sencillas con precisión aceptable y errores ocasionales.',
-            'Lee con buena precisión palabras directas, inversas y sílabas trabadas frecuentes.',
-            'Reconoce palabras de forma global y lee casi sin errores acorde a su curso.'
+            'Confunde grafías frecuentes y requiere apoyo constante para unir sílabas.',
+            'Lee con silabeo marcado y 4 o más sustituciones u omisiones en el pasaje.',
+            'Decodifica frases sencillas con 2–3 errores puntuales en palabras largas.',
+            'Lee sílabas directas, inversas y trabadas frecuentes con un fallo aislado.',
+            'Reconoce palabras de forma global y decodifica todo el texto sin errores.'
           ]
         },
         {
@@ -271,11 +272,11 @@ const DEFAULT_RUBRICS = {
           weight: 25,
           curriculumRef: 'CE 7.1 · Bloque B (Lectura compartida)',
           levels: [
-            'Lectura muy entrecortada palabra a palabra con bloqueos prolongados.',
-            'Ritmo lento con frecuentes repeticiones; le cuesta sostener una frase completa.',
-            'Ritmo comprensible con alguna vacilación en palabras largas o menos conocidas.',
-            'Lectura continua y fluida en la mayor parte del texto.',
-            'Ritmo ágil, natural y bien dosificado para 1º Ciclo.'
+            'Lectura palabra a palabra con bloqueos prolongados.',
+            'Ritmo lento con repeticiones frecuentes; corta las frases a mitad.',
+            'Ritmo comprensible con vacilaciones aisladas en palabras nuevas.',
+            'Lectura continua y fluida en casi todo el pasaje.',
+            'Ritmo ágil, continuo y natural propio del 1º Ciclo.'
           ]
         },
         {
@@ -284,11 +285,11 @@ const DEFAULT_RUBRICS = {
           weight: 20,
           curriculumRef: 'Bloque B y D (Punto, coma, ¿?, ¡!)',
           levels: [
-            'No realiza pausas en los puntos ni distingue preguntas o exclamaciones.',
-            'Pasa por alto la mayoría de comas y puntos; necesita guía verbal.',
-            'Realiza pausa en el punto final y reconoce algunas exclamaciones o preguntas.',
-            'Respeta puntos y comas de enumeración con regularidad.',
-            'Ajusta las pausas con naturalidad ante punto, coma, ¿? y ¡!.'
+            'Omite pausas en puntos y no distingue preguntas ni exclamaciones.',
+            'Pasa por alto la mayoría de comas y puntos; requiere señalización visual.',
+            'Pausa en el punto final y reconoce algunas preguntas o exclamaciones.',
+            'Respeta con constancia puntos y comas de enumeración.',
+            'Aplica pausas precisas ante punto, coma, ¿? y ¡!.'
           ]
         },
         {
@@ -297,11 +298,11 @@ const DEFAULT_RUBRICS = {
           weight: 20,
           curriculumRef: 'Bloque B (Lectura expresiva)',
           levels: [
-            'Tono completamente plano que dificulta captar el sentido del texto.',
-            'Entonación muy débil; apenas marca cambios en diálogos o emociones.',
-            'Inicia una entonación básica acorde al sentido de frases sencillas.',
-            'Modula la voz con claridad en preguntas, exclamaciones y narración.',
-            'Lee con gran expresividad y transmite con naturalidad el sentido del relato.'
+            'Tono plano que dificulta captar el sentido de las frases.',
+            'Escasa variación tonal en diálogos, preguntas o exclamaciones.',
+            'Entona frases sencillas marcando preguntas o exclamaciones evidentes.',
+            'Modula la voz con claridad en diálogos, preguntas y narración.',
+            'Expresividad natural que transmite la intención y emoción del texto.'
           ]
         },
         {
@@ -310,11 +311,11 @@ const DEFAULT_RUBRICS = {
           weight: 10,
           curriculumRef: 'Bloque B (Producción oral y postura)',
           levels: [
-            'Voz apenas audible y postura que dificulta seguir la lectura.',
-            'Volumen bajo o postura encogida; se distrae con facilidad.',
-            'Volumen audible para cerca y postura aceptable durante la lectura.',
-            'Voz clara para el grupo y postura relajada manteniendo la línea.',
-            'Proyección vocal segura, articulación nítida y postura muy atenta.'
+            'Voz apenas audible acorde a sus posibilidades; pierde la línea con facilidad.',
+            'Volumen bajo desde mitad del aula o requiere apoyo constante para seguir el renglón.',
+            'Volumen audible cerca y seguimiento estable de la línea acorde a sus posibilidades.',
+            'Voz clara para el grupo y postura cómoda siguiendo el texto sin perderse.',
+            'Proyección vocal firme, articulación nítida y postura atenta acorde a sus posibilidades.'
           ]
         }
       ]
@@ -330,11 +331,11 @@ const DEFAULT_RUBRICS = {
           weight: 35,
           curriculumRef: 'CE 4.1 · Bloque B (Información explícita)',
           levels: [
-            'No localiza datos básicos (personajes o lugar) ni con apoyo directo.',
-            'Identifica solo algún dato aislado con relectura guiada.',
-            'Localiza personajes, lugar y hechos principales en textos cortos.',
-            'Responde con precisión a preguntas explícitas y ordena sucesos sencillos.',
-            'Localiza detalles y secuencia completa con autonomía y seguridad.'
+            'No localiza personajes, lugar ni hechos explícitos ni con guía.',
+            'Localiza un dato aislado únicamente tras relectura acompañada.',
+            'Identifica personajes, lugar y hecho principal en textos breves.',
+            'Responde preguntas explícitas y ordena la secuencia de sucesos.',
+            'Recupera detalles concretos y la secuencia completa con autonomía.'
           ]
         },
         {
@@ -344,10 +345,10 @@ const DEFAULT_RUBRICS = {
           curriculumRef: 'CE 4.1 · Bloque B (Sentido global e implícitos)',
           levels: [
             'No capta la idea global ni deduce emociones o causas evidentes.',
-            'Necesita mucha ayuda para relacionar hechos o anticipar qué ocurrirá.',
-            'Realiza deducciones sencillas apoyándose en pistas del texto o ilustraciones.',
-            'Infiere causas, emociones y significados básicos por contexto.',
-            'Integra pistas con facilidad y comprende mensajes implícitos sencillos.'
+            'Requiere preguntas guiadas paso a paso para anticipar o relacionar hechos.',
+            'Hace deducciones sencillas apoyándose en pistas del texto o imágenes.',
+            'Infiere causas, emociones y palabras desconocidas por contexto.',
+            'Integra varias pistas textuales para captar mensajes implícitos sencillos.'
           ]
         },
         {
@@ -357,10 +358,10 @@ const DEFAULT_RUBRICS = {
           curriculumRef: 'CE 4.2 y CE 8.1 · Valoración acompañada',
           levels: [
             'No expresa opinión ni conecta el texto con su experiencia.',
-            'Responde con «sí/no» o «me gusta» sin dar una razón sencilla.',
-            'Expresa si le gustó o no dando una razón breve con ayuda.',
-            'Valora acciones de los personajes y relaciona el tema con su vida.',
-            'Opina con claridad, aporta una razón coherente y propone alternativas sencillas.'
+            'Responde «sí/no» o «me gusta» sin aportar una razón.',
+            'Expresa si le gustó y aporta una razón breve con ayuda.',
+            'Valora decisiones de los personajes y las conecta con su vida diaria.',
+            'Opina con claridad, justifica con un ejemplo y propone alternativas.'
           ]
         }
       ]
@@ -379,10 +380,10 @@ const DEFAULT_RUBRICS = {
           curriculumRef: 'CE 7.1 · Bloque B (Precisión léxica)',
           levels: [
             'Errores frecuentes en sílabas complejas y pérdida habitual de la línea.',
-            'Vacilaciones y sustituciones en palabras polisílabas o poco frecuentes.',
-            'Precisión adecuada con errores puntuales que en ocasiones corrige.',
-            'Alta precisión en la lectura de todo tipo de palabras; autocorrige fallos.',
-            'Lectura exacta y segura incluso en léxico nuevo o estructuras largas.'
+            'Sustituciones o vacilaciones en palabras polisílabas o poco frecuentes.',
+            'Precisión estable con 2–3 errores puntuales que a veces corrige.',
+            'Lee con alta precisión todo tipo de palabras y autocorrige deslices.',
+            'Lectura exacta y segura incluso en léxico nuevo o frases extensas.'
           ]
         },
         {
@@ -391,11 +392,11 @@ const DEFAULT_RUBRICS = {
           weight: 25,
           curriculumRef: 'CE 7.1 · Bloque B (Fluidez y ritmo)',
           levels: [
-            'Lectura muy lenta y segmentada que impide seguir el hilo.',
-            'Alterna tramos rápidos e imprecisos con paradas largas.',
-            'Ritmo sostenido aceptable con alguna duda en párrafos densos.',
-            'Ritmo fluido, equilibrado y cómodo para el oyente.',
-            'Fluidez natural y constante adaptada a la estructura del texto.'
+            'Lectura fragmentada o muy lenta que impide seguir el hilo.',
+            'Alterna tramos precipitados e imprecisos con paradas largas.',
+            'Ritmo sostenido con vacilación puntual en párrafos densos.',
+            'Ritmo equilibrado y continuo, cómodo para el oyente.',
+            'Fluidez natural y constante adaptada a la estructura textual.'
           ]
         },
         {
@@ -404,10 +405,10 @@ const DEFAULT_RUBRICS = {
           weight: 20,
           curriculumRef: 'Bloque B y D (., , , ;, ..., ¡!, ¿?)',
           levels: [
-            'Ignora la puntuación y lee de corrido sin pausas respiratorias.',
-            'Respeta solo puntos y aparte o necesita recordatorio frecuente.',
-            'Pausa en puntos y comas principales; detecta parte de ¿? y ¡!.',
-            'Respeta con regularidad puntos, comas, interrogaciones y exclamaciones.',
+            'Ignora la puntuación y lee de corrido sin pausas.',
+            'Respeta solo punto y aparte o requiere recordatorio continuo.',
+            'Pausa en puntos y comas principales; marca parte de ¿? y ¡!.',
+            'Respeta con constancia puntos, comas, interrogaciones y exclamaciones.',
             'Aplica pausas y matices con precisión ante toda la puntuación del ciclo.'
           ]
         },
@@ -417,11 +418,11 @@ const DEFAULT_RUBRICS = {
           weight: 20,
           curriculumRef: 'Bloque B (Lectura expresiva y prosodia)',
           levels: [
-            'Lectura monótona sin variación tonal alguna.',
-            'Entonación rígida o poco ajustada al tipo de oración.',
-            'Entonación correcta en la narración y en preguntas evidentes.',
-            'Varía el tono de forma expresiva en diálogos y momentos clave.',
-            'Lectura muy expresiva que mantiene el interés y refleja emociones.'
+            'Tono monótono sin variación tonal en todo el texto.',
+            'Entonación rígida o poco ajustada a preguntas, diálogos o exclamaciones.',
+            'Entonación adecuada en narración y en preguntas evidentes.',
+            'Varía el tono con expresividad en diálogos y momentos clave.',
+            'Prosodia natural que refleja emociones y mantiene la atención.'
           ]
         },
         {
@@ -430,11 +431,11 @@ const DEFAULT_RUBRICS = {
           weight: 10,
           curriculumRef: 'Bloque B (Dicción y postura)',
           levels: [
-            'Volumen inaudible y postura cerrada que entorpece la voz.',
-            'Voz baja o articulación poco clara desde el fondo del aula.',
-            'Volumen suficiente y postura adecuada durante la lectura.',
-            'Voz proyectada, clara y postura segura mirando puntualmente.',
-            'Dicción nítida, volumen equilibrado y presencia muy segura.'
+            'Voz apenas audible acorde a sus posibilidades; lectura difícil de seguir.',
+            'Volumen bajo desde el fondo del aula o articulación poco nítida.',
+            'Volumen audible y seguimiento estable acorde a sus posibilidades.',
+            'Voz proyectada y clara; postura abierta con contacto visual puntual.',
+            'Dicción nítida, volumen equilibrado y presencia segura acorde a sus posibilidades.'
           ]
         }
       ]
@@ -450,11 +451,11 @@ const DEFAULT_RUBRICS = {
           weight: 30,
           curriculumRef: 'CE 4.1 · Bloque B (Ideas relevantes)',
           levels: [
-            'Dificultad importante para recuperar información explícita básica.',
-            'Localiza datos concretos solo si son muy evidentes o con ayuda.',
-            'Identifica ideas principales y responde correctamente preguntas explícitas.',
+            'No logra recuperar datos explícitos básicos del texto.',
+            'Localiza únicamente datos muy evidentes o tras relectura guiada.',
+            'Identifica ideas principales y responde preguntas explícitas.',
             'Recupera detalles relevantes y sintetiza el orden de los hechos.',
-            'Domina la información explícita y la usa con exactitud como evidencia.'
+            'Cita con exactitud la información explícita como evidencia.'
           ]
         },
         {
@@ -463,11 +464,11 @@ const DEFAULT_RUBRICS = {
           weight: 40,
           curriculumRef: 'CE 4.1 · Bloque B (Inferencias y contexto)',
           levels: [
-            'No logra ir más allá de lo literal ni deducir significados por contexto.',
-            'Realiza inferencias aisladas con errores frecuentes de interpretación.',
-            'Deduce relaciones de causa-efecto e intenciones básicas del texto.',
-            'Infiere información implícita y vocabulario desconocido con seguridad.',
-            'Establece inferencias precisas integrando varias pistas del texto.'
+            'Se limita a lo literal; no deduce significados ni causas por contexto.',
+            'Formula inferencias aisladas con errores de interpretación.',
+            'Deduce relaciones causa-efecto e intenciones básicas del texto.',
+            'Infiere información implícita y vocabulario desconocido con acierto.',
+            'Integra múltiples pistas del texto para construir inferencias precisas.'
           ]
         },
         {
@@ -477,10 +478,10 @@ const DEFAULT_RUBRICS = {
           curriculumRef: 'CE 4.2 · Valoración de contenido y estructura',
           levels: [
             'No emite valoración ni identifica la intención del texto.',
-            'Da una opinión muy vaga sin relacionarla con el texto leído.',
-            'Opina sobre el contenido y señala algún aspecto que le llamó la atención.',
-            'Justifica su valoración con un ejemplo o idea del texto.',
-            'Argumenta con claridad sobre el contenido, propósito o estructura del texto.'
+            'Aporta una opinión vaga sin relación con el contenido leído.',
+            'Valora el contenido y señala un elemento concreto del texto.',
+            'Justifica su opinión con un ejemplo o idea tomada del texto.',
+            'Argumenta con claridad sobre contenido, propósito o estructura.'
           ]
         }
       ]
@@ -498,11 +499,11 @@ const DEFAULT_RUBRICS = {
           weight: 25,
           curriculumRef: 'CE 7.1 · Bloque B (Precisión y léxico complejo)',
           levels: [
-            'Errores frecuentes que alteran gravemente el significado del texto.',
+            'Errores frecuentes que alteran el significado de varias frases.',
             'Precisión inestable ante tecnicismos, extranjerismos o palabras largas.',
-            'Buena precisión general con autocorrecciones puntuales.',
+            'Precisión estable con autocorrecciones puntuales.',
             'Lectura precisa en textos de relativa complejidad y léxico variado.',
-            'Precisión sobresaliente y fluida incluso en textos exigentes.'
+            'Exactitud lectora constante incluso en vocabulario técnico o extenso.'
           ]
         },
         {
@@ -512,10 +513,10 @@ const DEFAULT_RUBRICS = {
           curriculumRef: 'CE 7.1 · Bloque B (Prosodia: ritmo)',
           levels: [
             'Ritmo muy fragmentado o apresurado que impide comprender.',
-            'Frecuentes interrupciones o velocidad descompensada.',
-            'Ritmo estable y adecuado en la mayor parte del texto.',
-            'Ritmo equilibrado con pausas naturales según la sintaxis.',
-            'Dominio completo del ritmo lector adaptado al género y propósito.'
+            'Interrupciones frecuentes o velocidad desigual entre párrafos.',
+            'Ritmo estable y comprensible en la mayor parte del texto.',
+            'Ritmo equilibrado con pausas ajustadas a la sintaxis.',
+            'Control completo del ritmo lector adaptado al género y propósito.'
           ]
         },
         {
@@ -524,11 +525,11 @@ const DEFAULT_RUBRICS = {
           weight: 20,
           curriculumRef: 'Bloque D (Raya, comillas, dos puntos, ..., ¿?, ¡!)',
           levels: [
-            'No atiende a los signos de puntuación ni a la estructura en párrafos.',
-            'Aplica pausas irregulares y omite signos secundarios (raya, comillas, :).',
-            'Respeta puntuación principal y comienza a marcar incisos y diálogos.',
+            'Omite pausas de signos básicos y no marca cambios de párrafo.',
+            'Pausas irregulares; ignora signos secundarios (raya, comillas, :).',
+            'Respeta puntuación principal e inicia marcas de inciso y diálogo.',
             'Interpreta con acierto raya, comillas, dos puntos y puntos suspensivos.',
-            'Integra toda la puntuación al servicio de la claridad y el énfasis.'
+            'Integra toda la puntuación al servicio del sentido y el énfasis.'
           ]
         },
         {
@@ -537,11 +538,11 @@ const DEFAULT_RUBRICS = {
           weight: 20,
           curriculumRef: 'Bloque B (Prosodia: entonación y énfasis)',
           levels: [
-            'Tono completamente neutro que no refleja el sentido textual.',
-            'Entonación poco variada; no diferencia registro ni intención.',
-            'Adecua la entonación al sentido general del texto.',
-            'Modula voz, intención y ritmo en función del género textual.',
-            'Expresividad y matices prosódicos sobresalientes y naturales.'
+            'Tono neutro sin reflejar intención ni emoción textual.',
+            'Entonación poco variada; no diferencia registro ni diálogos.',
+            'Adecua la entonación al sentido global del pasaje.',
+            'Modula voz, intención y énfasis según el género textual.',
+            'Prosodia expresiva, matizada y natural en todo el texto.'
           ]
         },
         {
@@ -550,11 +551,11 @@ const DEFAULT_RUBRICS = {
           weight: 10,
           curriculumRef: 'Bloque B (Dicción: articulación y volumen)',
           levels: [
-            'Voz deficiente y articulación confusa para el grupo.',
-            'Volumen irregular o postura insegura durante la lectura.',
-            'Buena articulación y volumen suficiente en todo el aula.',
-            'Proyección vocal firme, postura erguida y contacto visual ocasional.',
-            'Dominio escénico y vocal sobresaliente durante la lectura en voz alta.'
+            'Voz apenas audible acorde a sus posibilidades o articulación confusa.',
+            'Volumen desigual en el aula o lectura insegura.',
+            'Articulación clara y volumen suficiente para toda la clase.',
+            'Proyección vocal firme y contacto visual puntual acorde a sus posibilidades.',
+            'Dicción nítida, volumen equilibrado y presencia segura acorde a sus posibilidades.'
           ]
         }
       ]
@@ -571,10 +572,10 @@ const DEFAULT_RUBRICS = {
           curriculumRef: 'CE 4.1 · Bloque B (Ideas clave y estructura)',
           levels: [
             'No identifica ideas principales ni datos explícitos relevantes.',
-            'Confunde ideas principales con secundarias; necesita relectura guiada.',
-            'Localiza datos explícitos y resume el contenido esencial con corrección.',
-            'Selecciona con exactitud evidencias textuales y organiza ideas clave.',
-            'Síntesis precisa y rigurosa de la información explícita y la estructura.'
+            'Confunde ideas principales con secundarias; requiere relectura guiada.',
+            'Localiza datos explícitos y resume el contenido esencial.',
+            'Selecciona evidencias textuales exactas y organiza ideas clave.',
+            'Síntesis rigurosa de información explícita y estructura textual.'
           ]
         },
         {
@@ -584,10 +585,10 @@ const DEFAULT_RUBRICS = {
           curriculumRef: 'CE 4.1 · Bloque B (Implícitos y lenguaje figurado)',
           levels: [
             'No interpreta implícitos, ironías ni vocabulario por contexto.',
-            'Deduce relaciones muy simples con errores en inferencias complejas.',
+            'Deduce relaciones simples con fallos en inferencias complejas.',
             'Realiza inferencias coherentes sobre motivos, causas y sentido global.',
-            'Interpreta lenguaje figurado básico y deduce significados con soltura.',
-            'Inferencias profundas y fundamentadas integrando todo el texto.'
+            'Interpreta lenguaje figurado básico y deduce significados con precisión.',
+            'Inferencias profundas respaldadas integrando todo el texto.'
           ]
         },
         {
@@ -596,11 +597,11 @@ const DEFAULT_RUBRICS = {
           weight: 35,
           curriculumRef: 'CE 4.2 · Calidad, fiabilidad e idoneidad',
           levels: [
-            'No formula juicios ni evalúa la intención del autor.',
+            'No formula juicios ni identifica la intención del autor.',
             'Expresa opiniones sin base textual ni argumentos.',
-            'Valora contenido y propósito con al menos una razón pertinente.',
-            'Argumenta con evidencias del texto y cuestiona aspectos formales o fiabilidad.',
-            'Reflexión crítica autónoma, matizada y respaldada por criterios sólidos.'
+            'Valora contenido y propósito aportando una razón pertinente.',
+            'Argumenta con citas o datos y evalúa aspectos formales o fiabilidad.',
+            'Reflexión crítica autónoma y matizada apoyada en criterios sólidos.'
           ]
         }
       ]
@@ -1714,48 +1715,17 @@ function populateLibrarySelects() {
 function renderRubricScoringCards(containerId, rubric, scoresObj, dataAttrPrefix) {
   const container = $(containerId);
   if (!container || !rubric) return;
-  const isDark = Boolean(state.config.darkMode);
-  const labels = rubric.levelLabels || DEFAULT_LEVEL_LABELS;
-  const totalLevels = labels.length;
-
-  container.innerHTML = rubric.criteria.map((crit) => {
-    const selected = Number(scoresObj[crit.id]) || 0;
-    return `
-      <div class="rounded-2xl border p-4 sm:p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3">
-        <div class="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <h3 class="font-bold text-sm sm:text-base">${escapeHtml(crit.name)}</h3>
-              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">${Number(crit.weight) || 0}%</span>
-            </div>
-            <p class="text-[11px] text-violet-600 dark:text-violet-400 font-medium mt-0.5">${escapeHtml(crit.curriculumRef || '')}</p>
-          </div>
-          ${selected ? `<span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/30">N${selected} · ${escapeHtml(labels[selected - 1] || '')}</span>` : `<span class="text-[11px] text-slate-400 dark:text-zinc-500">Sin marcar</span>`}
-        </div>
-        <div class="criteria-levels-grid">
-          ${labels.map((lbl, idx) => {
-            const lvl = idx + 1;
-            const isSel = selected === lvl;
-            const vis = getLevelVisual(idx, totalLevels, isDark);
-            const cls = isSel
-              ? vis.selected + ' ring-1 ring-current/20 shadow-sm'
-              : 'bg-slate-50/70 dark:bg-zinc-950/60 border-slate-200/80 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 hover:border-violet-400/60';
-            return `
-              <button type="button" data-${dataAttrPrefix}-crit="${escapeHtml(crit.id)}" data-${dataAttrPrefix}-level="${lvl}" class="level-btn text-left p-3 rounded-xl border flex flex-col gap-1.5 ${cls}">
-                <div class="flex items-center justify-between gap-1.5 w-full">
-                  <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold">
-                    <span class="w-2 h-2 rounded-full ${vis.dot}"></span>N${lvl}
-                  </span>
-                  <span class="text-[10px] font-bold opacity-80 truncate">${escapeHtml(lbl)}</span>
-                </div>
-                <p class="text-[11px] leading-snug opacity-90">${escapeHtml((crit.levels && crit.levels[idx]) || '')}</p>
-              </button>
-            `;
-          }).join('')}
-        </div>
-      </div>
-    `;
-  }).join('');
+  const totalWeight = getTotalWeight(rubric);
+  const numLevels = (rubric.levelLabels && rubric.levelLabels.length) || 5;
+  container.innerHTML = renderRubricMatrixTable({
+    rubric,
+    scores: scoresObj || {},
+    showPartialScore: true,
+    totalWeight: totalWeight > 0 ? totalWeight : 100,
+    caption: rubric.title || 'Rúbrica de lectura',
+    headerNote: `${rubric.title || 'Rúbrica'} · Escala de ${numLevels} niveles · Ponderación: ${totalWeight}%`,
+    getCellAttrs: (crit, levelVal) => `data-${dataAttrPrefix}-crit="${escapeHtml(crit.id)}" data-${dataAttrPrefix}-level="${levelVal}"`
+  });
 }
 
 function renderFluidezView() {
@@ -3211,32 +3181,14 @@ function renderRubricasView() {
     </div>
   `).join('');
 
-  $('rubric-criteria-editor').innerHTML = rubric.criteria.map((c) => `
-    <div class="rounded-2xl border p-4 sm:p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 space-y-3">
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
-        <div class="md:col-span-5">
-          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Criterio</label>
-          <input data-rub-crit="${escapeHtml(c.id)}" data-rub-field="name" type="text" value="${escapeHtml(c.name)}" class="w-full px-3 py-1.5 rounded-lg border text-sm font-bold bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-700" />
-        </div>
-        <div class="md:col-span-2">
-          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Peso (%)</label>
-          <input data-rub-crit="${escapeHtml(c.id)}" data-rub-field="weight" type="number" min="0" max="100" value="${Number(c.weight) || 0}" class="w-full px-3 py-1.5 rounded-lg border text-sm font-bold tabular-nums bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-700" />
-        </div>
-        <div class="md:col-span-5">
-          <label class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Referencia Decreto 61/2022</label>
-          <input data-rub-crit="${escapeHtml(c.id)}" data-rub-field="curriculumRef" type="text" value="${escapeHtml(c.curriculumRef || '')}" class="w-full px-3 py-1.5 rounded-lg border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-700" />
-        </div>
-      </div>
-      <div class="criteria-levels-grid">
-        ${rubric.levelLabels.map((lbl, idx) => `
-          <div>
-            <label class="block text-[10px] font-bold text-slate-500 mb-0.5">N${idx + 1} · ${escapeHtml(lbl)}</label>
-            <textarea data-rub-desc="${escapeHtml(c.id)}" data-rub-lvl="${idx}" rows="3" class="w-full p-2 rounded-lg border text-[11px] bg-slate-50/70 dark:bg-zinc-950 border-slate-200 dark:border-zinc-700">${escapeHtml((c.levels && c.levels[idx]) || '')}</textarea>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-  `).join('');
+  $('rubric-criteria-editor').innerHTML = renderRubricEditorMatrix({
+    rubric,
+    headerLabelAttr: 'data-rub-hdr-lbl',
+    getCritNameAttrs: (c) => `data-rub-crit="${escapeHtml(c.id)}" data-rub-field="name"`,
+    getCritWeightAttrs: (c) => `data-rub-crit="${escapeHtml(c.id)}" data-rub-field="weight"`,
+    getCritRefAttrs: (c) => `data-rub-crit="${escapeHtml(c.id)}" data-rub-field="curriculumRef"`,
+    getDescAttrs: (c, _cIdx, lIdx) => `data-rub-desc="${escapeHtml(c.id)}" data-rub-lvl="${lIdx}"`
+  });
 }
 
 // ============================================================================
@@ -3645,7 +3597,11 @@ function bindEvents() {
   $('btn-ws-print-now').onclick = () => {
     if (!ui.printTextObj) return;
     $('print-worksheet-root').innerHTML = buildWorksheetHtml(ui.printTextObj, ui.printVariant);
+    document.body.classList.add('printing-worksheet');
+    const cleanup = () => document.body.classList.remove('printing-worksheet');
+    window.addEventListener('afterprint', cleanup, { once: true });
     window.print();
+    setTimeout(cleanup, 1500);
   };
 
   // Historial events
@@ -3745,7 +3701,11 @@ function bindEvents() {
   $('rubric-level-labels').addEventListener('input', (e) => {
     const idx = e.target.getAttribute('data-rub-lbl');
     if (idx === null || ui.rubricTab === 'ppm') return;
-    state.rubrics[ui.rubricCycle][ui.rubricTab].levelLabels[Number(idx)] = e.target.value;
+    const val = e.target.value;
+    state.rubrics[ui.rubricCycle][ui.rubricTab].levelLabels[Number(idx)] = val;
+    document.querySelectorAll(`[data-rub-hdr-lbl="${idx}"]`).forEach((span) => {
+      span.textContent = `N${Number(idx) + 1} · ${val || `Nivel ${Number(idx) + 1}`}`;
+    });
     scheduleRubricSave();
   });
   $('rubric-criteria-editor').addEventListener('input', (e) => {

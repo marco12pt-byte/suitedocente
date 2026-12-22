@@ -1,5 +1,6 @@
 import { createFirebaseSync, EMBEDDED_FIREBASE_CONFIG } from '../shared/firebase.js';
 import { openCutoutModal } from '../shared/recortables.js';
+import { renderRubricMatrixTable, renderRubricEditorMatrix } from '../shared/rubric-matrix.js';
 import { mountAppSwitcher } from '../shared/app-switcher.js';
 import {
   fetchCoreDataForApp,
@@ -257,11 +258,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 30,
         curriculumRef: 'CE 5.1 · CE 9.1 · Bloque D (Ortografía fonética)',
         levels: [
-          'Numerosas omisiones, inversiones o sustituciones de grafías que impiden leer el dictado.',
-          'Frecuentes errores de ortografía natural y en la regla básica trabajada en el dictado.',
-          'Algunos errores puntuales en correspondencias fonema-grafía o grupos trabajados.',
-          'Escasos errores; aplica correctamente la ortografía natural y casi toda la regla trabajada.',
-          'Escritura precisa y sin faltas en la ortografía natural y en la regla principal del dictado.'
+          'Omite, invierte o sustituye más de 6 grafías básicas; impide descifrar varias palabras.',
+          'Presenta 4–6 fallos en ortografía natural (k/z/g/r, bl/br, mb/nv) o en la regla del dictado.',
+          'Presenta 2–3 fallos puntuales en grupos trabajados o palabras frecuentes.',
+          'Comete 1 fallo leve; aplica la ortografía natural y la regla del dictado en casi todo el texto.',
+          'Escribe sin errores las correspondencias fonema-grafía y la regla trabajada.'
         ]
       },
       {
@@ -270,11 +271,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 20,
         curriculumRef: 'CE 5.1 · Bloque B (Linealidad y cuidado)',
         levels: [
-          'Dificultad importante en el trazo, direccionalidad o pauta acorde a sus posibilidades individuales; necesita apoyo constante para hacer legible el dictado.',
-          'Legibilidad, tamaño de letra o cuidado de la hoja irregulares acorde a sus posibilidades individuales; requiere recordatorios frecuentes para mantener el orden.',
-          'Letra legible, aunque se sale con frecuencia de la pauta o presenta algún tachón.',
-          'Letra clara, respeta la linealidad del renglón y cuida la limpieza del escrito.',
-          'Trazo muy claro, regular y proporcionado; excelente limpieza y orden en la hoja.'
+          'Trazo apenas legible o fuera de pauta acorde a sus posibilidades individuales; múltiples tachones sin orden.',
+          'Tamaño o direccionalidad irregulares acorde a sus posibilidades individuales; requiere guía para seguir el renglón.',
+          'Escritura legible acorde a sus posibilidades individuales, con salidas puntuales de la pauta o algún tachón.',
+          'Letra clara, linealidad estable y hoja limpia acorde a sus posibilidades individuales.',
+          'Trazo regular, espaciado uniforme y presentación cuidada acorde a sus posibilidades individuales.'
         ]
       },
       {
@@ -283,11 +284,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 20,
         curriculumRef: 'CE 9.2 · CPSAA5 (Revisión acompañada)',
         levels: [
-          'No revisa su escrito ni corrige los errores incluso con acompañamiento directo.',
-          'Revisión muy superficial; apenas corrige errores cuando se le señala la palabra.',
-          'Revisa con guía y corrige algunos errores evidentes de su dictado.',
-          'Relee con atención y corrige la mayoría de los fallos con mínima ayuda.',
-          'Relee cuidadosamente, detecta y corrige casi todos sus errores mostrando interés por mejorar.'
+          'No relee ni corrige errores incluso con acompañamiento directo.',
+          'Solo corrige cuando el docente le señala la palabra exacta.',
+          'Con guía oral, detecta y corrige algunos errores evidentes.',
+          'Relee el escrito y corrige la mayoría de fallos con apoyo mínimo.',
+          'Relee con atención, identifica sus fallos y los corrige por iniciativa propia.'
         ]
       },
       {
@@ -296,11 +297,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 10,
         curriculumRef: 'CE 5.1 · CE 9.1 · Bloque D (Punto y mayúscula)',
         levels: [
-          'No utiliza mayúscula inicial ni punto final en ninguna oración.',
-          'Uso muy escaso o incorrecto de mayúsculas y puntos básicos.',
-          'Usa mayúscula inicial y punto final, aunque olvida algunos signos básicos trabajados.',
-          'Usa adecuadamente mayúsculas, puntos y signos sencillos (¿? ¡! o comas enumerativas).',
-          'Aplica con precisión mayúsculas iniciales, nombres propios, puntos y signos trabajados.'
+          'Omite mayúscula inicial y punto final en las oraciones dictadas.',
+          'Aplica mayúscula o punto de forma aislada, con olvidos reiterados.',
+          'Usa mayúscula inicial y punto final; omite signos expresivos o comas de enumeración.',
+          'Aplica mayúsculas, puntos y signos básicos (¿? ¡! o comas) con un olvido puntual.',
+          'Coloca sin errores mayúsculas iniciales, nombres propios, puntos y signos trabajados.'
         ]
       },
       {
@@ -309,11 +310,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 10,
         curriculumRef: 'CE 5.1 · Bloque B (Código escrito)',
         levels: [
-          'Escribe casi todas las palabras unidas en bloque o fragmentadas sin criterio.',
-          'Frecuentes uniones o separaciones incorrectas de palabras sencillas.',
-          'Separa bien la mayoría de palabras, con algún fallo aislado en artículos o nexos.',
-          'Segmentación correcta en casi todo el dictado con espacios adecuados.',
-          'Separa todas las palabras correctamente y con espaciado uniforme.'
+          'Une frases en bloque o fragmenta la mayoría de palabras sin criterio.',
+          'Presenta 3 o más uniones o separaciones erróneas en palabras sencillas.',
+          'Separa correctamente casi todas las palabras; 1–2 fallos con artículos o nexos.',
+          'Separa las palabras con espacios visibles y un único desacierto aislado.',
+          'Segmentación exacta y espaciado constante en todo el dictado.'
         ]
       },
       {
@@ -322,11 +323,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 10,
         curriculumRef: 'CE 2.1 · CCL2 (Escucha activa)',
         levels: [
-          'Se desconecta con facilidad; deja el dictado muy incompleto.',
-          'Necesita repeticiones constantes y omite partes importantes de las frases.',
-          'Sigue el ritmo del dictado con alguna distracción y omite palabras sueltas.',
-          'Escucha con atención y transcribe prácticamente todo el dictado al ritmo del aula.',
-          'Escucha activa constante y transcripción completa y fiel del texto dictado.'
+          'Pierde el hilo con frecuencia y deja sin escribir frases enteras.',
+          'Requiere repeticiones continuas; omite 3 o más palabras clave.',
+          'Sigue el ritmo del dictado con distracciones puntuales (1–2 palabras omitidas).',
+          'Escucha con atención y transcribe prácticamente todo al ritmo de clase.',
+          'Escucha sostenida y transcripción completa y fiel del texto dictado.'
         ]
       }
     ]
@@ -343,11 +344,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 30,
         curriculumRef: 'CE 5.1 · CE 9.1 · Bloque D (Ortografía reglada)',
         levels: [
-          'Numerosos errores ortográficos que dificultan mucho la comprensión del texto.',
-          'Abundantes errores ortográficos, fallando frecuentemente en la regla principal del dictado.',
-          'Algunos errores ortográficos en la regla trabajada o en vocabulario común.',
-          'Escasos errores ortográficos. Aplica correctamente la mayoría de las reglas trabajadas.',
-          'Redacción impecable. Domina y aplica a la perfección la regla ortográfica del dictado.'
+          'Más de 6 faltas ortográficas que dificultan leer y comprender el texto.',
+          '4–6 faltas en la regla principal trabajada (b/v, g/j, ll/y, h, r/rr, c/qu, z/c).',
+          '2–3 errores puntuales en la regla trabajada o en vocabulario frecuente.',
+          '1 error leve; aplica las reglas trabajadas en casi todas las palabras.',
+          'Sin faltas ortográficas en la regla principal ni en el vocabulario del curso.'
         ]
       },
       {
@@ -356,11 +357,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 20,
         curriculumRef: 'CE 5.1 · Bloque B (Limpieza y orden)',
         levels: [
-          'Presentación muy descuidada o difícilmente legible acorde a sus posibilidades individuales, sin respetar márgenes ni limpieza.',
-          'Legibilidad y regularidad del trazo mejorables acorde a sus posibilidades individuales, con tachones frecuentes o falta de orden.',
-          'Legible, pero con irregularidades espaciales y algún borrón aislado.',
-          'Clara, ordenada y limpia. Respeta adecuadamente los márgenes con ligeros fallos.',
-          'Muy clara, uniforme y excelente presentación. Uso ejemplar del espacio y márgenes.'
+          'Escrito apenas legible o desordenado acorde a sus posibilidades individuales; sin márgenes ni limpieza.',
+          'Regularidad y márgenes inestables acorde a sus posibilidades individuales; tachones frecuentes.',
+          'Escritura legible acorde a sus posibilidades individuales, con algún borrón o desajuste de margen.',
+          'Letra clara, márgenes respetados y hoja ordenada acorde a sus posibilidades individuales.',
+          'Presentación limpia, uniforme y fácil de revisar acorde a sus posibilidades individuales.'
         ]
       },
       {
@@ -369,11 +370,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 20,
         curriculumRef: 'CE 9.2 · CPSAA5 (Revisión guiada / progresivamente autónoma)',
         levels: [
-          'No revisa el texto ni corrige los errores aunque se le ofrezca pauta o ayuda.',
-          'Revisión mínima, apenas detecta o corrige errores evidentes al releer.',
-          'Revisa y corrige algunos errores por sí mismo/a, pero omite otros relevantes.',
-          'Revisión atenta; detecta y corrige la gran mayoría de fallos con autonomía.',
-          'Revisión exhaustiva y corrección eficaz de forma autónoma, reflexionando sobre el error.'
+          'No revisa el texto ni corrige fallos aunque cuente con pauta o ayuda.',
+          'Revisión superficial; detecta menos de la mitad de los errores señalables.',
+          'Corrige varios errores evidentes, aunque mantiene fallos en la regla trabajada.',
+          'Relee con criterio y corrige la mayoría de sus fallos de forma autónoma.',
+          'Revisión completa y autónoma: detecta, justifica la regla y corrige sus errores.'
         ]
       },
       {
@@ -382,11 +383,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 10,
         curriculumRef: 'CE 5.1 · CE 9.1 · Bloque D (Puntuación)',
         levels: [
-          'Ausencia casi total de mayúsculas (inicio, nombres propios) y signos de puntuación.',
-          'Uso muy limitado o incorrecto de puntos, comas y mayúsculas.',
-          'Uso básico con olvidos frecuentes (ej. olvida mayúscula tras punto o signos trabajados).',
-          'Uso adecuado y mayoritariamente correcto de los signos trabajados en el dictado.',
-          'Uso preciso y variado de mayúsculas, puntos, comas y signos expresivos trabajados.'
+          'Omite mayúsculas iniciales, nombres propios y puntos esenciales.',
+          'Uso escaso de puntos y comas; frecuentes olvidos de mayúscula tras punto.',
+          'Coloca puntos y mayúsculas principales; omite 1–2 signos trabajados (coma, :, ¿?, ¡!).',
+          'Aplica con acierto los signos y mayúsculas del dictado con un único olvido leve.',
+          'Emplea con exactitud mayúsculas, puntos, comas, dos puntos y signos expresivos.'
         ]
       },
       {
@@ -395,11 +396,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 10,
         curriculumRef: 'CE 5.1 · Bloque B (Código escrito)',
         levels: [
-          'Junta y separa multitud de palabras de forma incorrecta dificultando la lectura.',
-          'Frecuentes errores de unión o fragmentación (ej. "melo" por "me lo").',
-          'Algunos errores aislados, especialmente con artículos, pronombres o preposiciones.',
-          'Segmentación mayoritariamente correcta a lo largo de todo el dictado.',
-          'Segmentación impecable, precisa y coherente en la totalidad del escrito.'
+          'Une o fragmenta numerosas palabras impidiendo una lectura fluida.',
+          '3 o más uniones/cortes incorrectos (ej. "melo" por "me lo").',
+          '1–2 desaciertos aislados con artículos, pronombres o preposiciones.',
+          'Segmentación correcta en todo el texto salvo un detalle aislado.',
+          'Todas las palabras separadas con precisión y espaciado homogéneo.'
         ]
       },
       {
@@ -408,11 +409,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 10,
         curriculumRef: 'CE 2.1 · CCL2 (Escucha activa)',
         levels: [
-          'Se pierde constantemente, el texto queda muy incompleto o sin sentido global.',
-          'Comprende parcialmente, omite fragmentos enteros o varias palabras seguidas.',
-          'Sigue el dictado con alguna distracción y omite palabras sueltas puntuales.',
-          'Sigue bien el ritmo de lectura, comprende y transcribe casi todo el dictado.',
-          'Atención sostenida y transcripción fiel, manteniendo el sentido completo del texto.'
+          'Pierde el hilo de forma reiterada y deja fragmentos sin sentido.',
+          'Omite frases parciales o varias palabras consecutivas durante el dictado.',
+          'Mantiene la atención general con 1–2 omisiones de palabras sueltas.',
+          'Sigue el ritmo de lectura y transcribe casi todo conservando el sentido.',
+          'Atención constante y transcripción fiel de la totalidad del texto.'
         ]
       }
     ]
@@ -429,11 +430,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 30,
         curriculumRef: 'CE 5.1 · CE 9.1 · Bloque D (Ortografía y tildes)',
         levels: [
-          'Numerosos errores ortográficos y de acentuación que perjudican gravemente el texto.',
-          'Abundantes faltas en la regla ortográfica o de acentuación trabajada en la unidad.',
-          'Algunos errores aislados en tildes (agudas/llanas/esdrújulas/hiatos) o reglas vistas.',
-          'Escasos errores leves; domina las reglas de ortografía y acentuación trabajadas.',
-          'Corrección ortográfica y acentual excelente en la totalidad del dictado.'
+          'Más de 6 faltas en ortografía o acentuación que alteran la lectura del texto.',
+          '4–6 faltas en tildes (agudas, llanas, esdrújulas, hiatos) o en la regla de la unidad.',
+          '2–3 errores puntuales en acentuación especial o grafías trabajadas.',
+          '1 error leve; aplica las normas ortográficas y de acentuación en casi todo el escrito.',
+          'Corrección ortográfica y acentual exacta en todo el dictado.'
         ]
       },
       {
@@ -442,11 +443,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 20,
         curriculumRef: 'CE 5.1 · Bloque B (Limpieza y orden)',
         levels: [
-          'Presentación muy desordenada o difícilmente legible acorde a sus posibilidades individuales, sin respeto de márgenes ni párrafos.',
-          'Caligrafía irregular o tachones visibles acorde a sus posibilidades individuales, con distribución desigual en la página.',
-          'Letra legible y orden aceptable, aunque con descuidos puntuales en márgenes o limpieza.',
-          'Presentación cuidada, letra clara y buena organización visual en párrafos.',
-          'Presentación sobresaliente: caligrafía fluida, limpieza impecable y márgenes perfectos.'
+          'Escrito desordenado o apenas legible acorde a sus posibilidades individuales; sin párrafos ni márgenes.',
+          'Distribución desigual o tachones frecuentes acorde a sus posibilidades individuales.',
+          'Letra legible y orden básico acorde a sus posibilidades individuales, con descuido puntual en márgenes.',
+          'Presentación cuidada, letra clara y separación correcta en párrafos acorde a sus posibilidades individuales.',
+          'Página limpia, márgenes uniformes y estructura visual clara acorde a sus posibilidades individuales.'
         ]
       },
       {
@@ -455,11 +456,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 20,
         curriculumRef: 'CE 9.2 · CPSAA5 (Revisión autónoma)',
         levels: [
-          'No realiza revisión final ni corrige errores evidentes tras la relectura.',
-          'Revisión superficial que apenas mejora la versión inicial del dictado.',
-          'Detecta y corrige algunos fallos ortográficos o de sentido durante la revisión.',
-          'Revisa con autonomía y corrige la mayoría de errores aplicando estrategias propias.',
-          'Revisión meticulosa y autónoma; reflexiona sobre la norma y corrige con gran eficacia.'
+          'Entrega sin revisar ni corregir errores evidentes tras la lectura final.',
+          'Revisión superficial que mantiene la mayoría de las faltas iniciales.',
+          'Detecta y corrige algunos errores ortográficos o de sentido al releer.',
+          'Revisa con autonomía y corrige la mayoría de fallos aplicando la norma.',
+          'Revisión rigurosa y autónoma: detecta, razona la norma y subsana sus errores.'
         ]
       },
       {
@@ -468,11 +469,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 10,
         curriculumRef: 'CE 5.1 · CE 9.1 · Bloque D (Puntuación avanzada)',
         levels: [
-          'Omite sistemáticamente signos de puntuación esenciales impidiendo la lectura fluida.',
-          'Uso deficiente de puntos, comas, diálogos o signos expresivos del dictado.',
-          'Aplica signos básicos (punto y coma) pero falla en otros (dos puntos, raya, comillas, guion).',
-          'Uso adecuado de casi todos los signos de puntuación para organizar el texto.',
-          'Dominio preciso de todos los signos trabajados (puntuación, diálogos, citas y guion).'
+          'Omite signos esenciales (puntos y comas) rompiendo el sentido de las oraciones.',
+          'Aplica signos básicos con fallos reiterados en diálogos, comas o signos expresivos.',
+          'Aplica punto y coma, pero falla en 1–2 signos avanzados (:, ..., raya, comillas, guion).',
+          'Aplica correctamente casi toda la puntuación para estructurar ideas y diálogos.',
+          'Domina los signos del ciclo (punto, coma, :, ..., raya, comillas y guion de partición).'
         ]
       },
       {
@@ -481,11 +482,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 10,
         curriculumRef: 'CE 5.1 · Bloque B (Cohesión textual)',
         levels: [
-          'Errores frecuentes en separación de palabras, homófonos o división a final de línea.',
-          'Varios fallos en unión/separación de palabras compuestas, pronombres o partículas.',
-          'Algún error aislado en palabras compuestas, homófonas (a ver/haber) o partición silábica.',
-          'Segmentación y uso léxico mayoritariamente correctos en todo el dictado.',
-          'Segmentación impecable, partición de palabras correcta y distinción precisa de homófonos.'
+          'Frecuentes fallos al separar palabras, dividir al final de línea o usar homófonos.',
+          '3 o más errores en palabras compuestas, pronombres, partición silábica u homófonos.',
+          '1–2 fallos puntuales en homófonos (a ver/haber) o partición a final de renglón.',
+          'Segmentación correcta y uso léxico adecuado con un desacierto aislado.',
+          'Segmentación exacta, partición correcta a final de línea y uso preciso de homófonos.'
         ]
       },
       {
@@ -494,11 +495,11 @@ const DEFAULT_RUBRICS_BY_CYCLE = {
         weight: 10,
         curriculumRef: 'CE 2.1 · CCL2 (Escucha comprensiva)',
         levels: [
-          'Pierde el hilo del dictado de forma constante y omite fragmentos amplios.',
-          'Retiene con dificultad frases largas, alterando palabras o el sentido del texto.',
-          'Mantiene la atención general con omisiones o cambios léxicos puntuales.',
-          'Sigue el ritmo con soltura y transcribe con fidelidad casi la totalidad del texto.',
-          'Comprensión auditiva excelente; retiene enunciados complejos y los transcribe con total fidelidad.'
+          'Pierde el hilo repetidamente y omite fragmentos completos del dictado.',
+          'Retiene con dificultad enunciados largos; altera palabras o el sentido de la frase.',
+          'Conserva el sentido global con 1–2 omisiones o cambios léxicos aislados.',
+          'Retiene frases extensas y transcribe con fidelidad casi todo el texto.',
+          'Escucha comprensiva y retención exacta de enunciados complejos de principio a fin.'
         ]
       }
     ]
@@ -1468,65 +1469,18 @@ function renderEvaluateView() {
   }
   renderEvalSupportChips();
 
-  // Tarjetas de criterios
+  // Matriz clásica compacta de criterios (estilo Cuadernos)
   const listEl = $('evaluate-criteria-list');
   if (listEl) {
-    listEl.innerHTML = rubric.criteria.map((crit, critIndex) => {
-      const selectedLevel = ui.scores[crit.id];
-      const maxPartial = ((Number(crit.weight) || 0) / weightBase) * 10;
-      const partialGrade = selectedLevel ? (selectedLevel / numLevels) * maxPartial : 0;
-
-      const idxBadgeCls = selectedLevel
-        ? 'bg-indigo-600 text-white'
-        : 'bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400';
-      const scoreBadgeCls = selectedLevel
-        ? 'bg-slate-900 dark:bg-zinc-800 border-slate-900 dark:border-zinc-700 text-white'
-        : 'bg-slate-50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 text-slate-400 dark:text-zinc-500';
-
-      const levelsHtml = crit.levels.map((levelText, levelIdx) => {
-        const levelVal = levelIdx + 1;
-        const isSelected = selectedLevel === levelVal;
-        const vis = getLevelVisual(levelIdx, numLevels, isDark);
-        const lbl = rubric.levelLabels[levelIdx] || `Nivel ${levelVal}`;
-        const btnCls = isSelected
-          ? vis.selected
-          : 'bg-slate-50/50 dark:bg-zinc-950/60 border-slate-200/80 dark:border-zinc-800 hover:border-slate-300 dark:hover:border-zinc-700 hover:bg-white dark:hover:bg-zinc-800/40 text-slate-700 dark:text-zinc-300';
-        const checkSvg = isSelected
-          ? `<svg class="w-4 h-4 shrink-0 text-current" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`
-          : '';
-        return `
-          <button type="button" data-score-crit="${escapeHtml(crit.id)}" data-score-level="${levelVal}" class="level-btn text-left p-3.5 rounded-xl border flex flex-col justify-between gap-2 ${btnCls}">
-            <div class="flex items-center justify-between gap-2 w-full">
-              <span class="flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full ${vis.dot}"></span>
-                <span class="text-[11px] font-bold uppercase tracking-wide">N${levelVal} · ${escapeHtml(lbl)}</span>
-              </span>
-              ${checkSvg}
-            </div>
-            <p class="text-xs leading-relaxed opacity-90">${escapeHtml(levelText)}</p>
-          </button>
-        `;
-      }).join('');
-
-      return `
-        <div class="print-card rounded-2xl border p-4 sm:p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
-          <div class="flex flex-wrap items-start justify-between gap-3 mb-3.5">
-            <div class="space-y-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center ${idxBadgeCls}">${critIndex + 1}</span>
-                <h3 class="text-base font-bold tracking-tight">${escapeHtml(crit.name)}</h3>
-                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">${Number(crit.weight) || 0}%</span>
-              </div>
-              ${crit.curriculumRef ? `<p class="text-xs pl-8 text-slate-500 dark:text-zinc-400">${escapeHtml(crit.curriculumRef)}</p>` : ''}
-            </div>
-            <div class="px-3 py-1 rounded-xl border text-xs font-bold tabular-nums ${scoreBadgeCls}">
-              ${selectedLevel ? `${partialGrade.toFixed(2)} / ${maxPartial.toFixed(2)} pts` : `Sin valorar (máx. ${maxPartial.toFixed(1)})`}
-            </div>
-          </div>
-          <div class="criteria-levels-grid">${levelsHtml}</div>
-        </div>
-      `;
-    }).join('');
+    listEl.innerHTML = renderRubricMatrixTable({
+      rubric,
+      scores: ui.scores,
+      showPartialScore: true,
+      totalWeight: weightBase,
+      caption: rubric.title || 'Rúbrica de dictado',
+      headerNote: `${rubric.title || 'Rúbrica'} · Escala de ${numLevels} niveles · Ponderación: ${totalWeight}%`,
+      getCellAttrs: (crit, levelVal) => `data-score-crit="${escapeHtml(crit.id)}" data-score-level="${levelVal}"`
+    });
   }
 
   updateFloatingScoreBar();
@@ -1915,42 +1869,22 @@ function renderDesignerView() {
     `).join('');
   }
 
-  // Tarjetas de criterios editables
+  // Matriz clásica editable de criterios (estilo Cuadernos)
   const critList = $('designer-criteria-list');
   if (critList) {
-    critList.innerHTML = rubric.criteria.map((crit, idx) => {
-      const descHtml = crit.levels.map((text, lIdx) => `
-        <div class="space-y-1">
-          <span data-des-lbl="${lIdx}" class="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">N${lIdx + 1} · ${escapeHtml(rubric.levelLabels[lIdx] || `Nivel ${lIdx + 1}`)}</span>
-          <textarea rows="3" data-crit-desc="${escapeHtml(crit.id)}" data-level-idx="${lIdx}" class="w-full p-2.5 rounded-xl border text-xs leading-relaxed resize-none bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15">${escapeHtml(text)}</textarea>
-        </div>
-      `).join('');
-
-      return `
-        <div class="rounded-2xl border p-5 space-y-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800">
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <div class="md:col-span-5">
-              <label class="block text-[11px] font-bold uppercase mb-1 text-slate-500 dark:text-zinc-400">Criterio #${idx + 1}</label>
-              <input type="text" data-crit-field="name" data-crit-id="${escapeHtml(crit.id)}" value="${escapeHtml(crit.name)}" class="w-full px-3 py-2 rounded-xl border text-sm font-bold bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15" />
-            </div>
-            <div class="md:col-span-2">
-              <label class="block text-[11px] font-bold uppercase mb-1 text-slate-500 dark:text-zinc-400">Peso (%)</label>
-              <input type="number" min="1" max="100" data-crit-field="weight" data-crit-id="${escapeHtml(crit.id)}" value="${Number(crit.weight) || 0}" class="w-full px-3 py-2 rounded-xl border text-sm font-bold bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15" />
-            </div>
-            <div class="md:col-span-4">
-              <label class="block text-[11px] font-bold uppercase mb-1 text-slate-500 dark:text-zinc-400">Ref. Decreto 61/2022</label>
-              <input type="text" data-crit-field="curriculumRef" data-crit-id="${escapeHtml(crit.id)}" value="${escapeHtml(crit.curriculumRef || '')}" class="w-full px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15" />
-            </div>
-            <div class="md:col-span-1 flex justify-end">
-              <button type="button" data-remove-crit="${escapeHtml(crit.id)}" title="Eliminar criterio" class="p-2.5 rounded-xl text-rose-500 hover:bg-rose-500/10 transition-colors">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-              </button>
-            </div>
-          </div>
-          <div class="criteria-levels-grid">${descHtml}</div>
-        </div>
-      `;
-    }).join('');
+    critList.innerHTML = renderRubricEditorMatrix({
+      rubric,
+      headerLabelAttr: 'data-des-lbl',
+      getCritNameAttrs: (crit) => `data-crit-field="name" data-crit-id="${escapeHtml(crit.id)}"`,
+      getCritWeightAttrs: (crit) => `data-crit-field="weight" data-crit-id="${escapeHtml(crit.id)}"`,
+      getCritRefAttrs: (crit) => `data-crit-field="curriculumRef" data-crit-id="${escapeHtml(crit.id)}"`,
+      getDescAttrs: (crit, _cIdx, lIdx) => `data-crit-desc="${escapeHtml(crit.id)}" data-level-idx="${lIdx}"`,
+      getRemoveButtonHtml: (crit) => `
+        <button type="button" data-remove-crit="${escapeHtml(crit.id)}" title="Eliminar criterio" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        </button>
+      `
+    });
   }
 
   renderTemplatesList();
@@ -2511,7 +2445,8 @@ REGLAS ESTRICTAS:
 4. Incluye siempre en "curriculumRef" la referencia al Decreto 61/2022 para ${activeCourse.cycle} (incluyendo CE 9.1 cuando proceda en ortografía o puntuación).
 5. Adapta el lenguaje y exigencia evolutiva para ser justo, inclusivo y adecuado a ${activeCourse.grade}. En criterios de caligrafía o presentación, usa formulaciones inclusivas ("acorde a sus posibilidades individuales") que no penalicen dificultades grafomotoras.
 6. Conserva los "id" existentes (ej. ortografia, presentacion, autocorreccion, puntuacion, segmentacion, comprension) en los criterios que se mantengan o editen para no perder puntuaciones ya marcadas; asigna nuevos IDs únicamente a criterios nuevos.
-7. Devuelve estrictamente el JSON solicitado.`;
+7. Redacta cada descriptor siguiendo el estilo compacto y clásico de Cuadernos: frases breves, directas y escaneables en 1–2 segundos, centradas en evidencias observables claramente graduadas entre niveles (evita vaguedades como «bien», «regular», «algo» o «mucho»).
+8. Devuelve estrictamente el JSON solicitado.`;
 
       const userText = `CURSO ACTIVO: ${activeCourse.name} (${activeCourse.grade} · ${activeCourse.cycle})
 RÚBRICA ACTUAL (JSON):

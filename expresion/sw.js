@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'expresion-';
-const CACHE_NAME = 'expresion-v7';
+const CACHE_NAME = 'expresion-v8';
 
 const ASSETS = [
   './',
@@ -17,7 +17,9 @@ const ASSETS = [
   '../shared/core-store.js',
   '../shared/core-bridge.js',
   '../shared/app-switcher.js',
-  '../shared/app-switcher.css'
+  '../shared/app-switcher.css',
+  '../shared/rubric-matrix.css',
+  '../shared/rubric-matrix.js'
 ];
 
 self.addEventListener('install', (event) => {

@@ -295,7 +295,9 @@ textarea:focus-visible {
 }
 
 @media print {
-  #app-shell,
+  body.printing-worksheet #app-shell,
+  #sidebar,
+  #topbar,
   #toast-container,
   #floating-score-bar,
   #mobile-sidebar-overlay,
@@ -304,15 +306,28 @@ textarea:focus-visible {
     display: none !important;
   }
 
+  body:not(.printing-worksheet) #print-worksheet-root {
+    display: none !important;
+  }
+
   html,
-  body {
+  body,
+  html.dark,
+  html.dark body {
     background: #ffffff !important;
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
-  #print-worksheet-root {
+  body:not(.printing-worksheet) main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  body.printing-worksheet #print-worksheet-root {
     display: block !important;
     width: 100% !important;
     margin: 0 !important;

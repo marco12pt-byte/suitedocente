@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'diario-';
-const CACHE_NAME = 'diario-v5';
+const CACHE_NAME = 'diario-v6';
 
 const ASSETS = [
   './',

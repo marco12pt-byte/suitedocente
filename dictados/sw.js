@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'dictados-';
-const CACHE_NAME = 'dictados-v11';
+const CACHE_NAME = 'dictados-v12';
 
 const ASSETS = [
   './',

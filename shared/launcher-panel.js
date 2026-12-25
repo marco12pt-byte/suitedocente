@@ -93,6 +93,9 @@ function summarizeCollectionCount(slug, data) {
   if (slug === 'medias') {
     return `${Array.isArray(data.evidences) ? data.evidences.length : 0} evidencia(s)`;
   }
+  if (slug === 'examenes') {
+    return `${Array.isArray(data.exams) ? data.exams.length : 0} examen(es)`;
+  }
   if (Array.isArray(data.evaluations)) {
     return `${data.evaluations.length} eval.`;
   }

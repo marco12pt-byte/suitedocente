@@ -1,0 +1,33 @@
+{
+  "id": "./",
+  "name": "Exámenes · Creador de Pruebas Escritas EP",
+  "short_name": "Exámenes",
+  "description": "Creador de exámenes y pruebas escritas para 1º a 6º de Educación Primaria (Decreto 61/2022, Comunidad de Madrid) con control de 10,0 puntos, Modelos A/B, versión DUA, solucionario, corrección anónima y Copiloto IA.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f8fb",
+  "theme_color": "#be123c",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

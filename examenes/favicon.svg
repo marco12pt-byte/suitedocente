@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Exámenes SuiteDocente">
+  <defs>
+    <linearGradient id="ex-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#e11d48"/>
+      <stop offset="52%" stop-color="#be123c"/>
+      <stop offset="100%" stop-color="#881337"/>
+    </linearGradient>
+    <linearGradient id="ex-spark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="44" fill="url(#ex-bg)"/>
+  <rect x="5" y="5" width="182" height="182" rx="39" fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="3"/>
+  <!-- Exam sheet -->
+  <rect x="44" y="34" width="96" height="124" rx="14" fill="#ffffff" fill-opacity="0.97"/>
+  <!-- Header bar -->
+  <rect x="58" y="48" width="52" height="8" rx="4" fill="#be123c" fill-opacity="0.85"/>
+  <rect x="58" y="61" width="34" height="5" rx="2.5" fill="#fda4af"/>
+  <!-- Multiple-choice check rows -->
+  <rect x="58" y="80" width="12" height="12" rx="3" fill="#be123c"/>
+  <path d="M61 86l2 2.2 4-4.2" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="77" y="83" width="48" height="6" rx="3" fill="#64748b" fill-opacity="0.7"/>
+
+  <rect x="58" y="102" width="12" height="12" rx="3" fill="none" stroke="#be123c" stroke-width="2.5"/>
+  <rect x="77" y="105" width="42" height="6" rx="3" fill="#94a3b8" fill-opacity="0.75"/>
+
+  <rect x="58" y="124" width="12" height="12" rx="3" fill="#be123c" fill-opacity="0.16" stroke="#be123c" stroke-width="2.2"/>
+  <path d="M61 130l2 2.2 4-4.2" fill="none" stroke="#be123c" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="77" y="127" width="46" height="6" rx="3" fill="#94a3b8" fill-opacity="0.65"/>
+
+  <!-- Grade / 10 badge -->
+  <circle cx="142" cy="54" r="24" fill="#4c0519" stroke="#ffffff" stroke-width="4"/>
+  <text x="142" y="62" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Arial, sans-serif" font-size="22" font-weight="800" fill="#ffe4e6">10</text>
+
+  <!-- AI Sparkle badge -->
+  <circle cx="142" cy="142" r="22" fill="#881337" stroke="#ffffff" stroke-width="3.5"/>
+  <path d="M142 128l3.5 10.5L156 142l-10.5 3.5L142 156l-3.5-10.5L128 142l10.5-3.5z" fill="url(#ex-spark)"/>
+</svg>

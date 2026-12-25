@@ -1,0 +1,924 @@
+/* =====================================================================
+   Exámenes · Creador de Pruebas Escritas (SuiteDocente)
+   Estilos complementarios a Tailwind CDN, theme.css y rubric-matrix.css
+   Incluye tipografía escolar, pautas de escritura y @media print A4 B/N
+   ===================================================================== */
+
+:root {
+  --bg-page: #f6f8fb;
+  --text-main: #0f172a;
+  --ex-accent: #be123c;
+  --ex-accent-soft: #fff1f2;
+  --scrollbar-thumb: #cbd5e1;
+  --scrollbar-thumb-hover: #94a3b8;
+}
+
+html.dark,
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-page: #09090b;
+  --text-main: #f4f4f5;
+  --ex-accent: #fb7185;
+  --ex-accent-soft: rgba(225, 29, 72, 0.16);
+  --scrollbar-thumb: #3f3f46;
+  --scrollbar-thumb-hover: #52525b;
+}
+
+html,
+body {
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.toast-enter {
+  animation: fadeInUp 0.18s ease-out;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid rgba(190, 18, 60, 0.55);
+  outline-offset: 1px;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details > summary {
+  list-style: none;
+}
+
+/* Ajuste sticky bajo la barra compartida App Switcher */
+body.sd-has-switcher #topbar {
+  top: var(--sd-switcher-h, 49px);
+}
+
+@media (min-width: 1024px) {
+  body.sd-has-switcher #sidebar {
+    top: var(--sd-switcher-h, 49px);
+    height: calc(100vh - var(--sd-switcher-h, 49px));
+  }
+}
+
+/* =====================================================================
+   Referentes CE limpios (estándar rubricas-cuadernos: sin cajas azules)
+   ===================================================================== */
+.ex-ce-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: transparent;
+  color: #334155;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.ex-ce-chip:hover {
+  border-color: #64748b;
+  color: #0f172a;
+}
+
+.ex-ce-chip.is-selected {
+  background: #fff1f2;
+  border-color: #be123c;
+  color: #881337;
+}
+
+html.dark .ex-ce-chip,
+html[data-theme="dark"] .ex-ce-chip {
+  border-color: #3f3f46;
+  color: #d4d4d8;
+}
+
+html.dark .ex-ce-chip:hover,
+html[data-theme="dark"] .ex-ce-chip:hover {
+  border-color: #71717a;
+  color: #fafafa;
+}
+
+html.dark .ex-ce-chip.is-selected,
+html[data-theme="dark"] .ex-ce-chip.is-selected {
+  background: rgba(225, 29, 72, 0.2);
+  border-color: #fb7185;
+  color: #ffe4e6;
+}
+
+/* =====================================================================
+   Raíz de impresión A4 (oculta en pantalla)
+   ===================================================================== */
+#print-exam-root {
+  display: none;
+}
+
+/* =====================================================================
+   Documento imprimible A4 B/N (compartido en vista previa e impresión)
+   ===================================================================== */
+.ex-paper {
+  background: #ffffff;
+  color: #000000;
+  line-height: 1.48;
+  font-size: 10.5pt;
+}
+
+/* Tipografías escolares */
+.ex-font-imprenta {
+  font-family: 'Andika', 'Century Gothic', 'Trebuchet MS', Verdana, Arial, sans-serif;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0;
+  letter-spacing: 0.015em;
+  font-size: 11pt;
+  line-height: 1.56;
+}
+
+.ex-font-sans {
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  font-size: 10.2pt;
+  line-height: 1.45;
+}
+
+.ex-font-dua-large {
+  font-family: 'Andika', 'Century Gothic', 'Trebuchet MS', Verdana, Arial, sans-serif;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "clig" 0;
+  font-size: 13.2pt;
+  line-height: 1.78;
+  letter-spacing: 0.025em;
+  word-spacing: 0.06em;
+}
+
+.ex-paper-head {
+  border-bottom: 1.6pt solid #000000;
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+.ex-paper-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ex-paper-kicker {
+  font-size: 8.5pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #222222;
+}
+
+.ex-model-badge {
+  display: inline-block;
+  border: 1.2pt solid #000000;
+  padding: 2px 8px;
+  font-size: 8pt;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #000000;
+  background: #ececec;
+  white-space: nowrap;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ex-model-badge--soft {
+  background: #ffffff;
+  border-style: dashed;
+}
+
+.ex-paper-title {
+  margin: 4px 0 8px;
+  font-size: 15.5pt;
+  font-weight: 800;
+  line-height: 1.18;
+  color: #000000;
+}
+
+.ex-paper--dua .ex-paper-title {
+  font-size: 17.5pt;
+}
+
+.ex-student-fields {
+  display: grid;
+  grid-template-columns: 2fr 1.1fr 0.9fr 0.95fr;
+  gap: 6px 12px;
+  padding-top: 7px;
+  border-top: 0.8pt solid #555555;
+  font-size: 9.2pt;
+  align-items: end;
+}
+
+.ex-field {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.ex-field-line {
+  flex: 1;
+  min-width: 24px;
+  border-bottom: 0.9pt solid #000000;
+  height: 13px;
+}
+
+.ex-field--score {
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+.ex-key-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding-top: 6px;
+  border-top: 0.8pt solid #555555;
+  font-size: 9pt;
+}
+
+.ex-instructions-box {
+  border: 0.9pt solid #444444;
+  background: #fafafa;
+  padding: 7px 11px;
+  margin-bottom: 12px;
+  font-size: 9.3pt;
+  line-height: 1.44;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ex-paper--dua .ex-instructions-box {
+  font-size: 11.4pt;
+  line-height: 1.65;
+  border-width: 1.2pt;
+  border-style: dashed;
+  padding: 10px 14px;
+}
+
+.ex-support-note {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 0.6pt dashed #666666;
+  font-size: 9.5pt;
+  font-style: italic;
+}
+
+.ex-block-title {
+  margin: 13px 0 6px;
+  padding: 3px 0;
+  border-bottom: 1.2pt solid #000000;
+  font-size: 9.6pt;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.ex-card-print {
+  margin: 8px 0 12px;
+  padding: 8px 10px;
+  border: 0.75pt solid #888888;
+  border-radius: 3px;
+  background: #ffffff;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.ex-paper--dua .ex-card-print {
+  padding: 12px 14px;
+  margin: 12px 0 16px;
+  border-color: #444444;
+}
+
+.ex-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.ex-card-prompt {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+}
+
+.ex-num-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  border: 1.2pt solid #000000;
+  background: #ececec;
+  color: #000000;
+  font-size: 9.2pt;
+  font-weight: 800;
+  flex-shrink: 0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ex-card-pts {
+  white-space: nowrap;
+  font-size: 8.6pt;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.ex-pts-box {
+  display: inline-block;
+  border: 0.8pt solid #444444;
+  padding: 2px 6px;
+  background: #fafafa;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ex-dua-hint {
+  margin: 4px 0 8px;
+  padding: 5px 9px;
+  border-left: 2.5pt solid #333333;
+  background: #f5f5f5;
+  font-size: 10.6pt;
+  line-height: 1.5;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ex-card-body {
+  margin-top: 6px;
+}
+
+/* Opción múltiple */
+.ex-mc-item {
+  margin: 6px 0 8px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.ex-mc-q {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.ex-mc-opts {
+  list-style: none;
+  margin: 0;
+  padding-left: 14px;
+  display: grid;
+  gap: 3px;
+}
+
+.ex-mc-opts li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ex-checkbox {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 1pt solid #000000;
+  background: #ffffff;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.ex-paper--dua .ex-checkbox {
+  width: 14px;
+  height: 14px;
+}
+
+/* Verdadero / Falso */
+.ex-tf-row {
+  padding: 5px 0;
+  border-bottom: 0.5pt dashed #bbbbbb;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.ex-tf-row:last-child {
+  border-bottom: none;
+}
+
+.ex-tf-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.ex-tf-stmt {
+  flex: 1;
+}
+
+.ex-tf-boxes {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ex-tf-boxes > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ex-tf-just {
+  margin-top: 4px;
+  font-size: 9pt;
+  color: #222222;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.ex-inline-line {
+  flex: 1;
+  border-bottom: 0.75pt solid #444444;
+  height: 13px;
+}
+
+/* Completar huecos */
+.ex-word-bank {
+  border: 0.9pt dashed #333333;
+  background: #fafafa;
+  padding: 6px 10px;
+  margin-bottom: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ex-wb-chip {
+  display: inline-block;
+  border: 0.75pt solid #444444;
+  background: #ffffff;
+  padding: 1px 7px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+.ex-fill-text {
+  line-height: 2.05;
+}
+
+.ex-blank {
+  display: inline-block;
+  min-width: 78px;
+  border-bottom: 1pt solid #000000;
+  margin: 0 3px;
+  height: 1em;
+}
+
+/* Relacionar columnas */
+.ex-match-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.ex-match-head {
+  font-size: 8.6pt;
+  font-weight: 800;
+  text-transform: uppercase;
+  border-bottom: 0.9pt solid #000000;
+  padding-bottom: 2px;
+  margin-bottom: 5px;
+}
+
+.ex-match-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 0;
+}
+
+.ex-num-box {
+  display: inline-block;
+  width: 22px;
+  height: 20px;
+  border: 1pt solid #000000;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+/* Secuencia */
+.ex-seq-list {
+  display: grid;
+  gap: 5px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.ex-seq-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 3px 0;
+}
+
+/* Comprensión lectora */
+.ex-passage-box {
+  border: 1pt solid #333333;
+  background: #fafafa;
+  padding: 9px 12px;
+  margin-bottom: 10px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ex-subq-item {
+  margin: 8px 0;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.ex-subq-q {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* =====================================================================
+   Estilos de espacio de respuesta (renglón, pauta doble, cuadrícula, caja)
+   ===================================================================== */
+.ex-space-lines {
+  margin-top: 4px;
+}
+
+.ex-space-line {
+  height: 22px;
+  border-bottom: 0.75pt solid #555555;
+}
+
+.ex-space-line--dua {
+  height: 28px;
+  border-bottom: 0.9pt solid #333333;
+}
+
+.ex-space-double-wrap {
+  margin-top: 4px;
+  display: grid;
+  gap: 7px;
+}
+
+.ex-space-double-rule {
+  height: 22px;
+  border-top: 0.6pt solid #888888;
+  border-bottom: 0.6pt solid #888888;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    transparent 29%,
+    #f0f0f0 29%,
+    #f0f0f0 71%,
+    transparent 71%,
+    transparent 100%
+  );
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ex-space-grid {
+  margin-top: 5px;
+  width: 100%;
+  border: 0.8pt solid #555555;
+  background-image:
+    linear-gradient(to right, #d4d4d4 0.6pt, transparent 0.6pt),
+    linear-gradient(to bottom, #d4d4d4 0.6pt, transparent 0.6pt);
+  background-size: 5mm 5mm;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ex-space-box {
+  margin-top: 5px;
+  width: 100%;
+  border: 0.9pt solid #444444;
+  background: #ffffff;
+}
+
+/* =====================================================================
+   Solucionario docente y Tabla de especificaciones
+   ===================================================================== */
+.ex-key-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1.4pt solid #000000;
+  padding-bottom: 3px;
+  margin: 10px 0 8px;
+}
+
+.ex-key-section-head h2 {
+  margin: 0;
+  font-size: 11.5pt;
+  font-weight: 800;
+}
+
+.ex-key-card {
+  border-color: #666666;
+}
+
+.ex-key-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 9.2pt;
+  line-height: 1.45;
+}
+
+.ex-key-ol {
+  list-style: decimal;
+}
+
+.ex-key-line {
+  font-size: 9.2pt;
+  line-height: 1.45;
+}
+
+.ex-key-guide {
+  margin-top: 6px;
+  padding: 4px 8px;
+  border-top: 0.6pt dashed #777777;
+  background: #fafafa;
+  font-size: 8.6pt;
+  color: #222222;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ex-orig-ref {
+  font-size: 8pt;
+  color: #444444;
+  font-weight: 500;
+}
+
+.ex-ce-pill {
+  display: inline-block;
+  border: 0.6pt solid #555555;
+  background: transparent;
+  color: #000000;
+  font-size: 7.6pt;
+  font-weight: 700;
+  padding: 0 4px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.ex-ce-desc {
+  font-size: 7.8pt;
+  color: #333333;
+  font-weight: 400;
+  margin-top: 2px;
+}
+
+.ex-specs-sub {
+  margin: 12px 0 6px;
+  font-size: 10.5pt;
+  font-weight: 800;
+}
+
+.ex-specs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.7pt;
+  margin-bottom: 10px;
+}
+
+.ex-specs-table th,
+.ex-specs-table td {
+  border: 0.65pt solid #555555;
+  padding: 5px 7px;
+  vertical-align: top;
+  text-align: left;
+}
+
+.ex-specs-table thead th {
+  background: #ececec;
+  color: #000000;
+  font-weight: 800;
+  border-bottom: 1pt solid #000000;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.ex-specs-table tbody tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.ex-td-num {
+  text-align: center !important;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.ex-td-ce {
+  text-align: center !important;
+}
+
+.ex-td-pts {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ex-paper-footer {
+  margin-top: 16px;
+  padding-top: 6px;
+  border-top: 0.8pt solid #555555;
+  font-size: 8pt;
+  color: #333333;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ex-page-break {
+  height: 16px;
+  border-top: 1px dashed #999999;
+  margin: 18px 0;
+}
+
+/* Responsivo en vista previa dentro de móvil */
+@media (max-width: 640px) {
+  .ex-student-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ex-field--wide {
+    grid-column: 1 / -1;
+  }
+  .ex-match-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+
+/* =====================================================================
+   @page y @media print · Estándar SuiteDocente A4 B/N real
+   ===================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 13mm 13mm 16mm 13mm;
+  @bottom-right {
+    content: "Página " counter(page) " de " counter(pages);
+    font-size: 8pt;
+    color: #333333;
+  }
+}
+
+@media print {
+  :root,
+  :root[data-theme="dark"],
+  html.dark,
+  html[data-theme="dark"] {
+    color-scheme: light !important;
+    --bg-page: #ffffff !important;
+    --text-main: #000000 !important;
+    --sd-switcher-h: 0px !important;
+  }
+
+  html,
+  body,
+  html.dark,
+  html.dark body,
+  html[data-theme="dark"],
+  html[data-theme="dark"] body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  html.dark [class*="dark:bg-"],
+  html[data-theme="dark"] [class*="dark:bg-"] {
+    background-color: #ffffff !important;
+  }
+
+  html.dark [class*="dark:text-"],
+  html[data-theme="dark"] [class*="dark:text-"] {
+    color: #000000 !important;
+  }
+
+  html.dark [class*="dark:border-"],
+  html[data-theme="dark"] [class*="dark:border-"] {
+    border-color: #555555 !important;
+  }
+
+  #app-shell,
+  #sidebar,
+  #topbar,
+  #mobile-sidebar-overlay,
+  #toast-container,
+  .modal-backdrop,
+  .sd-switcher,
+  .sd-switcher-popover,
+  .sd-switcher-backdrop,
+  .sd-theme-toggle,
+  .sd-support-chips,
+  .sd-dua-notice,
+  #btn-toggle-dark,
+  .no-print {
+    display: none !important;
+  }
+
+  body.sd-has-switcher #topbar,
+  body.sd-has-switcher #sidebar {
+    top: 0 !important;
+  }
+
+  #print-exam-root {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .ex-paper,
+  .ex-paper * {
+    color: #000000 !important;
+    box-shadow: none !important;
+  }
+
+  .ex-page-break {
+    height: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+
+  .ex-student-fields {
+    grid-template-columns: 2fr 1.1fr 0.9fr 0.95fr !important;
+  }
+
+  .ex-match-grid {
+    grid-template-columns: 1fr 1fr !important;
+  }
+}

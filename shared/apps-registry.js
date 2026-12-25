@@ -122,6 +122,19 @@ export const SUITE_APPS = Object.freeze([
     accent: '#0d9488',
     softBg: '#f0fdfa',
     borderColor: '#99f6e4'
+  }),
+  Object.freeze({
+    slug: 'examenes',
+    name: 'Exámenes',
+    shortName: 'Exámenes',
+    relPath: 'examenes/',
+    iconPath: 'examenes/favicon.svg',
+    emoji: '📑',
+    collection: 'examenes_app',
+    storageKey: 'examenes_datos',
+    accent: '#be123c',
+    softBg: '#fff1f2',
+    borderColor: '#fecdd3'
   })
 ]);
 

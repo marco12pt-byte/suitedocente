@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'medias-';
-const CACHE_NAME = 'medias-v5';
+const CACHE_NAME = 'medias-v6';
 
 const ASSETS = [
   './',

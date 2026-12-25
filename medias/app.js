@@ -360,6 +360,7 @@ const SOURCE_APP_LABELS = {
   expresion: 'Expresión',
   lectura: 'Lectura',
   proyectos: 'Proyectos',
+  examenes: 'Exámenes',
   manual: 'Manual',
   generico: 'CSV genérico'
 };
@@ -1391,6 +1392,28 @@ function detectSourceAppProfile(headers, rows) {
     };
   }
 
+  // 5.5. Exámenes (examenes/app.js)
+  if (has(/codigo alumno/) && has(/^examen$/) && has(/nota \(?\/10\)?/)) {
+    const termIdx = findHeaderIdx(headers, [/^trimestre$/]);
+    const uniqueTerm = detectUniqueTerm(rows, termIdx);
+    const areaIdx = findHeaderIdx(headers, [/^area$/, /^asignatura$/]);
+    const sampleAreas = areaIdx >= 0 ? rows.map((r) => String(r[areaIdx] || '').trim()).filter(Boolean) : [];
+    const isSociales = sampleAreas.length > 0 && sampleAreas.every((a) => /^(sociales|ciencias sociales)/i.test(a));
+    return {
+      appId: 'examenes',
+      label: 'Exámenes',
+      codeIdx: findHeaderIdx(headers, [/codigo alumno/, /codigo/]),
+      scoreIdx: findHeaderIdx(headers, [/nota \(?\/10\)?/, /nota/]),
+      scale: '0-10',
+      subjectId: isSociales ? 'sociales' : 'lengua',
+      categoryId: isSociales ? 'soc_controles' : 'examenes',
+      term: uniqueTerm,
+      dedup: 'average',
+      filterColIdx: -1,
+      hint: `Detectado formato real de Exámenes (${isSociales ? 'Sociales → Controles' : 'Lengua → Exámenes / Controles'}).`
+    };
+  }
+
   // 6. Genérico
   const codeIdx = Math.max(0, findHeaderIdx(headers, [/codigo/, /^id$/, /alumno\/a/, /alumnado/, /student/, /alumno/]));
   let scoreIdx = findHeaderIdx(headers, [/nota final/, /nota/, /media/, /score/, /grade/, /puntuacion/, /puntos/, /calificacion/]);
@@ -1458,13 +1481,18 @@ function looksLikeRealNameOrPII(val, headerIsNameLike = false) {
 
 function inspectCsvPrivacy(headers, rows) {
   const suspiciousHeaderRe = /(nombre|apellido|full\s*name|^name$|alumno|alumna|estudiante|familia|tutor|correo|email|e-mail|dni|nie|telefono|tlf|direccion)/i;
+  const nonPersonalMetaHeaderRe = /^(area|asignatura|curso|trimestre|examen|calificacion|adaptacion)/;
+  const explicitPiiRe = /(^[^\s@]+@[^\s@]+\.[^\s@]+$)|(^\d{8}[A-Za-z]$)|(^(\+?\d[\d\s\-]{7,}\d)$)/;
   const columns = [];
 
   headers.forEach((h, idx) => {
     const nh = normHeader(h);
     const headerSusp = suspiciousHeaderRe.test(nh);
     const sampleVals = rows.map((r) => String(r[idx] || '').trim()).filter(Boolean);
-    const hits = sampleVals.filter((v) => looksLikeRealNameOrPII(v, headerSusp));
+    const isNonPersonalMeta = nonPersonalMetaHeaderRe.test(nh);
+    const hits = isNonPersonalMeta
+      ? sampleVals.filter((v) => explicitPiiRe.test(v))
+      : sampleVals.filter((v) => looksLikeRealNameOrPII(v, headerSusp));
     const isCodeHeader = /codigo|alumnado \/ codigo|alumno\/a/.test(nh);
     // Si es la cabecera típica de "Alumno/a" o "Alumnado / Código" pero TODOS los valores son códigos, NO dar falso positivo
     if (isCodeHeader && hits.length === 0) return;

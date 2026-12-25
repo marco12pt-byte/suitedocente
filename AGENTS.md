@@ -11,6 +11,8 @@ SuiteDocente/
 ├── index.html              # Portada-lanzador responsive (PC, iPad y móvil)
 ├── .gitignore
 ├── AGENTS.md
+├── .agents/
+│   └── skills/             # Agent Skills bajo demanda (rúbricas, impresión A4, cierre Git)
 ├── shared/
 │   └── firebase.js         # Módulo ES reutilizable: Firebase Auth (Google) + Firestore
 └── cuadernos/              # App activa: Rúbricas de Cuadernos LOMLOE v5
@@ -69,7 +71,7 @@ Cada aplicación de la suite se identifica mediante un `slug` único en minúscu
 - **Medidas de acceso**: marca `adaptedAccess` (Arts. 14–16).
 - **Asistente IA**: conservar `AbortController` (timeout de 60 s, cancelación y soporte multifile).
 - **Compartir plantilla limpia (`#rubrica=`)**: nunca incluir datos de alumnado, observaciones ni `_privateAi`/API Keys.
-- **Impresión A4**: conservar `@media print` en blanco y negro de alto contraste.
+- **Impresión A4**: conservar `@media print` en blanco y negro de alto contraste (ver skill `impresion-a4-bn`).
 
 ## 5. Privacidad y RGPD (LO 3/2018 · Art. 26 Decreto 61/2022)
 
@@ -86,7 +88,15 @@ Cada aplicación de la suite se identifica mediante un `slug` único en minúscu
 
 - **Al empezar una sesión (antes de editar archivos)**: comprobar el estado del repositorio y ejecutar `git pull` para traer los últimos cambios subidos desde el otro ordenador, confirmando si había novedades o si ya estaba al día.
 - **Si hay cambios locales sin subir antes de `git pull`**: avisar al usuario antes de tocar nada para evitar conflictos.
-- **Autoauditoría previa al cierre**: al terminar cada tarea, realizar primero una autoauditoría completa (verificación funcional/visual en servidor HTTP local si aplica, 0 errores de consola o módulos, revisión de privacidad/RGPD y limpieza de scripts o servidores temporales).
+- **Autoauditoría previa al cierre**: al terminar cada tarea, realizar primero una autoauditoría completa (verificación funcional/visual en servidor HTTP local si aplica, 0 errores de consola o módulos, revisión de privacidad/RGPD y limpieza de scripts o servidores temporales; checklist detallado en la skill `autoauditoria-git`).
 - **Commit y push automáticos**: si la autoauditoría pasa sin fallos y el árbol de trabajo contiene únicamente los cambios esperados, ejecutar automáticamente `git add`, `git commit` (con un mensaje claro en español) y `git push` sin pedir confirmación previa para dejar el repositorio sincronizado antes de cambiar de equipo.
 - **Cuándo detenerse y consultar**: solo parar y preguntar al usuario antes de hacer commit/push si se detecta algún error, conflicto de Git, duda de diseño o cambios inesperados en archivos que no correspondían a la tarea.
 - **Árbol de trabajo limpio**: mantener siempre el repositorio limpio, sin dejar scripts ni servidores temporales de prueba.
+
+## 8. Agent Skills del repositorio (`.agents/skills/`)
+
+Para ahorrar contexto en cada turno, el detalle operativo se carga bajo demanda desde estas 3 skills:
+
+- **`rubricas-cuadernos`** (`.agents/skills/rubricas-cuadernos/SKILL.md`): estándar visual de tabla-matriz compacta, referentes `CE` limpios, lenguaje inclusivo grafomotor, consulta curricular en `docs/` y protección de `id`, `rubricSnapshot` y `migrarDatos`.
+- **`impresion-a4-bn`** (`.agents/skills/impresion-a4-bn/SKILL.md`): reglas de `@media print` A4 en blanco y negro real (incluso desde modo oscuro), ocultación de controles y `shared/app-switcher.js`, tarjetas recortables y vista previa obligatoria.
+- **`autoauditoria-git`** (`.agents/skills/autoauditoria-git/SKILL.md`): checklist de cierre de la sección 7 (servidor HTTP sin Node, consola/ES modules, responsive, RGPD, `CACHE_NAME` en `sw.js`, limpieza y `git add`/`commit`/`push`).

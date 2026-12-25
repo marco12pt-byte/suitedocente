@@ -1,0 +1,175 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Proyecto Firebase: cuadernos-4177e · Base de datos: (default)
+// Edición: STANDARD / FIRESTORE_NATIVE
+//
+// Modelo de datos compartido por SuiteDocente:
+// Cada aplicación guarda un único documento de estado aislado en
+// la colección `{slug}_app/{userId}`, perteneciente únicamente al
+// docente titular autorizado (UID fijo con correo verificado).
+//
+// Colecciones autorizadas (11):
+//   - core_app/{userId}
+//   - cuadernos_app/{userId}
+//   - reports_app/{userId}
+//   - dictados_app/{userId}
+//   - expresion_app/{userId}
+//   - lectura_app/{userId}
+//   - diario_app/{userId}
+//   - proyectos_app/{userId}
+//   - medias_app/{userId}
+//   - materiales_app/{userId}
+//   - examenes_app/{userId}
+//
+// Document ID: {userId} (debe coincidir con request.auth.uid y el UID titular)
+// Campos:
+//   - Esquema heterogéneo y evolutivo por aplicación (map, máx. 100 claves raíz).
+//     No se aplica hasOnly() en raíz para mantener compatibilidad con
+//     setDoc(..., { merge: false }) y futuras apps como materiales_app.
+//   - updatedAt: string ISO (<= 64 chars) | timestamp | number | null (opcional)
+//   - _privateAi: map (<= 10 claves) | null (opcional, configuración privada IA)
+//   - uid: string (opcional; si existe, debe coincidir con el titular y no cambiar)
+//
+// Nota de privacidad (repositorio público):
+// Prohibido incluir correos electrónicos, nombres reales, API Keys ni PII
+// en este archivo o en sus comentarios.
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Comprueba si la petición procede de un usuario autenticado
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Comprueba si el usuario autenticado es el propietario de la ruta {userId}
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Restringe el acceso exclusivamente al docente titular (UID fijo + correo verificado)
+    function isAuthorizedTeacher(userId) {
+      return isOwner(userId) &&
+             request.auth.uid == '7ogVhwbVsKTww9SphI6y7iArMXP2' &&
+             request.auth.token.email_verified == true;
+    }
+
+    // Impide suplantar el campo opcional uid en la creación
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+             request.resource.data.uid == request.auth.uid;
+    }
+
+    // Impide modificar el campo opcional uid en la actualización
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+             (('uid' in resource.data && request.resource.data.uid == resource.data.uid) ||
+              (!('uid' in resource.data) && request.resource.data.uid == request.auth.uid));
+    }
+
+    // ===============================================================
+    // Domain Validators (aplicados en create y update)
+    // ===============================================================
+
+    // Valida el contenedor privado opcional de configuración IA
+    function isValidPrivateAi(ai) {
+      return ai == null || (ai is map && ai.keys().size() <= 10);
+    }
+
+    // Valida la estructura común de un documento de aplicación SuiteDocente
+    // sin restringir claves raíz específicas (compatibilidad heterogénea y evolutiva)
+    function isValidAppDocument(data) {
+      return data is map &&
+             data.keys().size() <= 100 &&
+             (!('updatedAt' in data) || data.updatedAt == null || (data.updatedAt is string && data.updatedAt.size() <= 64) || data.updatedAt is timestamp || data.updatedAt is number) &&
+             (!('_privateAi' in data) || isValidPrivateAi(data._privateAi));
+    }
+
+    // ===============================================================
+    // Colecciones de aplicaciones SuiteDocente
+    // ===============================================================
+
+    match /core_app/{userId} {
+      allow read, delete: if isAuthorizedTeacher(userId);
+      allow create: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidUnchanged();
+      allow update: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidNotModified();
+    }
+
+    match /cuadernos_app/{userId} {
+      allow read, delete: if isAuthorizedTeacher(userId);
+      allow create: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidUnchanged();
+      allow update: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidNotModified();
+    }
+
+    match /reports_app/{userId} {
+      allow read, delete: if isAuthorizedTeacher(userId);
+      allow create: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidUnchanged();
+      allow update: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidNotModified();
+    }
+
+    match /dictados_app/{userId} {
+      allow read, delete: if isAuthorizedTeacher(userId);
+      allow create: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidUnchanged();
+      allow update: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidNotModified();
+    }
+
+    match /expresion_app/{userId} {
+      allow read, delete: if isAuthorizedTeacher(userId);
+      allow create: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidUnchanged();
+      allow update: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidNotModified();
+    }
+
+    match /lectura_app/{userId} {
+      allow read, delete: if isAuthorizedTeacher(userId);
+      allow create: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidUnchanged();
+      allow update: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidNotModified();
+    }
+
+    match /diario_app/{userId} {
+      allow read, delete: if isAuthorizedTeacher(userId);
+      allow create: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidUnchanged();
+      allow update: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidNotModified();
+    }
+
+    match /proyectos_app/{userId} {
+      allow read, delete: if isAuthorizedTeacher(userId);
+      allow create: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidUnchanged();
+      allow update: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidNotModified();
+    }
+
+    match /medias_app/{userId} {
+      allow read, delete: if isAuthorizedTeacher(userId);
+      allow create: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidUnchanged();
+      allow update: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidNotModified();
+    }
+
+    match /materiales_app/{userId} {
+      allow read, delete: if isAuthorizedTeacher(userId);
+      allow create: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidUnchanged();
+      allow update: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidNotModified();
+    }
+
+    match /examenes_app/{userId} {
+      allow read, delete: if isAuthorizedTeacher(userId);
+      allow create: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidUnchanged();
+      allow update: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidNotModified();
+    }
+
+    // ===============================================================
+    // Cierre por defecto (denegar cualquier otra ruta o subcolección)
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

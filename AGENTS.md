@@ -47,6 +47,7 @@ Cada aplicación de la suite se identifica mediante un `slug` único en minúscu
    - Colección aislada por app: `${slug}_app` con documento `{userId}` (en Cuadernos: `cuadernos_app/{userId}`).
    - Carga **dinámica** de los módulos de `gstatic.com` (`firebase-app.js`, `firebase-auth.js`, `firebase-firestore.js`) dentro de `ensureInitialized()` para garantizar que el modo local funcione sin errores incluso sin conexión.
    - Mantener intactos: modo local aislado sin sesión, detección de `permission-denied`, sincronización privada de `_privateAi` (API Key y modelo de Gemini) y cambio de `firebaseConfig` personalizada.
+   - **Reglas de Firestore (`firestore.rules`, `firebase.json`, `.firebaserc`)**: cada vez que se cree una app o colección nueva `{slug}_app`, actualizar `firestore.rules` (usando el subagente `firestore-rules-author` y la skill `firebase-security-rules-auditor`, manteniendo `isAuthorizedTeacher(userId)` por `UID` y sin correos personales en el repo público), validar la sintaxis con `npx -y firebase-tools@latest deploy --only firestore:rules --dry-run`, mostrar el diff completo al usuario antes de publicar y ejecutar `npx -y firebase-tools@latest deploy --only firestore:rules` solo tras su confirmación cuando el CLI esté autenticado.
 3. **Service Worker (`${slug}/sw.js`)**:
    - `CACHE_PREFIX = '${slug}-'` (en Cuadernos: `'cuadernos-'`, `CACHE_NAME = 'cuadernos-v6'`).
    - En `activate`, purgar únicamente cachés que empiecen por `CACHE_PREFIX` y sean distintas de `CACHE_NAME`.

@@ -12,7 +12,7 @@ rules_version = '2';
 // la colección `{slug}_app/{userId}`, perteneciente únicamente al
 // docente titular autorizado (UID fijo con correo verificado).
 //
-// Colecciones autorizadas (11):
+// Colecciones autorizadas (12):
 //   - core_app/{userId}
 //   - cuadernos_app/{userId}
 //   - reports_app/{userId}
@@ -24,6 +24,7 @@ rules_version = '2';
 //   - medias_app/{userId}
 //   - materiales_app/{userId}
 //   - examenes_app/{userId}
+//   - sesiones_app/{userId}
 //
 // Document ID: {userId} (debe coincidir con request.auth.uid y el UID titular)
 // Campos:
@@ -159,6 +160,12 @@ service cloud.firestore {
     }
 
     match /examenes_app/{userId} {
+      allow read, delete: if isAuthorizedTeacher(userId);
+      allow create: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidUnchanged();
+      allow update: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidNotModified();
+    }
+
+    match /sesiones_app/{userId} {
       allow read, delete: if isAuthorizedTeacher(userId);
       allow create: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidUnchanged();
       allow update: if isAuthorizedTeacher(userId) && isValidAppDocument(request.resource.data) && uidNotModified();

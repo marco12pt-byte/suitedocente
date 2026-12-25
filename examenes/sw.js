@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'examenes-';
-const CACHE_NAME = 'examenes-v1';
+const CACHE_NAME = 'examenes-v2';
 
 const ASSETS = [
   './',

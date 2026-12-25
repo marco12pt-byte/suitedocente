@@ -135,6 +135,19 @@ export const SUITE_APPS = Object.freeze([
     accent: '#be123c',
     softBg: '#fff1f2',
     borderColor: '#fecdd3'
+  }),
+  Object.freeze({
+    slug: 'sesiones',
+    name: 'Sesiones',
+    shortName: 'Sesiones',
+    relPath: 'sesiones/',
+    iconPath: 'sesiones/favicon.svg',
+    emoji: '🎯',
+    collection: 'sesiones_app',
+    storageKey: 'sesiones_datos',
+    accent: '#ea580c',
+    softBg: '#fff7ed',
+    borderColor: '#fed7aa'
   })
 ]);
 

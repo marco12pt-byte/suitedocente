@@ -46,7 +46,7 @@ body.dark .sd-switcher,
 }
 
 .sd-switcher-inner {
-  max-width: 1280px;
+  max-width: 1380px;
   margin: 0 auto;
   padding: 6px 14px;
   display: flex;
@@ -90,6 +90,12 @@ body.dark .sd-switcher,
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.sd-switcher-link {
+  padding: 0 8px;
+  font-size: 0.79rem;
+  gap: 5px;
 }
 
 .sd-switcher-brand {
@@ -345,6 +351,27 @@ html[data-theme="dark"] .sd-switcher-item-emoji {
   background: var(--sd-border);
   margin: 0 2px;
   flex-shrink: 0;
+}
+
+/* Escritorio compacto (1081px–1320px): ajustar padding para las 10 apps */
+@media (max-width: 1320px) and (min-width: 1081px) {
+  .sd-switcher-inner {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .sd-switcher-link {
+    padding: 0 6.5px;
+    font-size: 0.76rem;
+    gap: 4px;
+  }
+  .sd-switcher-core {
+    padding: 0 8px;
+    font-size: 0.78rem;
+  }
+  .sd-switcher-brand {
+    padding-right: 7px;
+    font-size: 0.8rem;
+  }
 }
 
 /* Tablet / pantallas medianas: agrupar apps en botón desplegable táctil */

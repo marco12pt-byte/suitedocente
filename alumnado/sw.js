@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'alumnado-';
-const CACHE_NAME = 'alumnado-v5';
+const CACHE_NAME = 'alumnado-v6';
 const ASSETS = [
   './',
   './index.html',

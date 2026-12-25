@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <script>(function(){try{var m=localStorage.getItem('suitedocente_theme');if(m!=='light'&&m!=='dark'&&m!=='system')m='system';var d=m==='dark'||(m==='system'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.setAttribute('data-theme-mode',m);r.classList.toggle('dark',d);}catch(e){}})();</script>
+  <title>Sesiones · Planificador y Presentador (SuiteDocente)</title>
+  <meta name="description" content="Planificador y presentador de sesiones obligatorias en 5 fases y 5 niveles de reto (Extra Mild → Super Hot), modo Pizarra 16:9, exportación JSON para plantilla .pptx, impresión A4 B/N y Copiloto IA." />
+  <meta name="theme-color" content="#ea580c" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- PptxGenJS opcional para exportación .pptx genérica rápida -->
+  <script defer src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+
+  <link rel="stylesheet" href="../shared/theme.css" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="bg-[#F6F8FB] dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 font-sans antialiased transition-colors duration-200">
+
+  <!-- TOAST FLOTANTE -->
+  <div id="toast-container" class="fixed top-5 right-5 z-[90] flex flex-col gap-2 pointer-events-none no-print" aria-live="polite"></div>
+
+  <!-- OVERLAY MÓVIL -->
+  <div id="mobile-sidebar-overlay" class="fixed inset-0 bg-black/50 backdrop-blur-[2px] z-40 hidden lg:hidden no-print"></div>
+
+  <!-- CONTENEDOR PRINCIPAL -->
+  <div id="app-shell" class="min-h-screen flex">
+
+    <!-- BARRA LATERAL -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 lg:z-30 h-screen w-72 shrink-0 border-r bg-white dark:bg-zinc-900/95 border-slate-200/80 dark:border-zinc-800 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0">
+      <div class="flex flex-col flex-1 min-h-0">
+        <div class="px-5 h-16 flex items-center justify-between border-b border-slate-200/80 dark:border-zinc-800">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="./favicon.svg" alt="Sesiones" class="w-9 h-9 rounded-xl shadow-sm shrink-0" width="36" height="36" />
+            <div class="leading-tight min-w-0">
+              <div class="font-bold text-sm tracking-tight truncate">Sesiones</div>
+              <div class="text-[11px] font-medium text-slate-500 dark:text-zinc-400 truncate">5 fases · 5 retos</div>
+            </div>
+          </div>
+          <button id="btn-close-sidebar" type="button" class="lg:hidden p-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:bg-slate-100 dark:hover:bg-zinc-800" aria-label="Cerrar menú">✕</button>
+        </div>
+
+        <div class="p-3.5 space-y-5 overflow-y-auto flex-1">
+          <a href="../" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 dark:text-zinc-400 hover:text-orange-700 dark:hover:text-orange-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition-colors">
+            ← SuiteDocente
+          </a>
+
+          <!-- Navegación principal -->
+          <nav class="space-y-1" aria-label="Vistas principales">
+            <div class="px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Espacio de trabajo</div>
+            <button type="button" data-view="editor" class="nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all">
+              <span>✏️ Editor de sesión</span>
+              <span id="nav-badge-ready" class="text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums">0/12</span>
+            </button>
+            <button type="button" data-view="impresion" class="nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all">
+              <span>🖨️ Impresión A4 B/N</span>
+            </button>
+            <button type="button" data-view="biblioteca" class="nav-btn w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all">
+              <span>📚 Mis sesiones</span>
+              <span id="nav-badge-lib" class="text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums">1</span>
+            </button>
+          </nav>
+
+          <!-- Acceso rápido a sesiones -->
+          <div class="space-y-1.5">
+            <div class="px-3 pb-1 flex items-center justify-between">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Recientes</span>
+              <button id="btn-sidebar-new" type="button" class="text-xs font-semibold text-orange-700 dark:text-orange-400 hover:underline">+ Nueva</button>
+            </div>
+            <div id="sidebar-sessions-list" class="space-y-1"></div>
+          </div>
+
+          <!-- Enlaces opcionales no invasivos a otras apps existentes -->
+          <div class="pt-3 border-t border-slate-200/70 dark:border-zinc-800/80 space-y-1">
+            <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500">Enlaces rápidos (solo lectura)</div>
+            <a href="../examenes/" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70">📑 Exámenes</a>
+            <a href="../diario/" class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800/70">📋 Diario de Aula</a>
+          </div>
+
+          <div class="px-2 pt-1 text-[10px] leading-snug text-slate-400 dark:text-zinc-500">
+            Privacidad: no subas imágenes binarias ni datos reales. Solo se guardan los nombres de archivo locales; usa el JSON con <code>docs/privado/rellenar_sesion.py</code>.
+          </div>
+        </div>
+      </div>
+
+      <!-- Pie del Sidebar -->
+      <div class="p-3.5 border-t border-slate-200/80 dark:border-zinc-800 space-y-2">
+        <button id="btn-open-ai-settings" type="button" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition-colors bg-white dark:bg-zinc-800/80 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700/80">
+          <span id="sidebar-api-label" class="truncate">Conectar API AI Studio</span>
+          <span aria-hidden="true">⚙</span>
+        </button>
+
+        <div class="flex items-center justify-between gap-2 px-0.5 pt-0.5">
+          <button id="btn-sync-status" type="button" class="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800 text-[11px] font-medium text-slate-600 dark:text-zinc-300 min-w-0">
+            <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+            <span id="sync-text" class="truncate">Modo local aislado</span>
+          </button>
+
+          <button id="btn-toggle-dark" type="button" class="p-1.5 rounded-lg border bg-white dark:bg-zinc-800/80 hover:bg-slate-50 dark:hover:bg-zinc-800 border-slate-200 dark:border-zinc-700/80 shrink-0" aria-label="Cambiar tema">
+            <span id="icon-moon" aria-hidden="true">🌙</span>
+            <span id="icon-sun" class="hidden" aria-hidden="true">☀️</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ÁREA PRINCIPAL -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- TOPBAR -->
+      <header id="topbar" class="sticky top-0 z-20 h-16 px-3 sm:px-6 border-b bg-white/85 dark:bg-zinc-950/85 border-slate-200/80 dark:border-zinc-800/80 backdrop-blur-md flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button id="btn-open-sidebar" type="button" class="lg:hidden p-2 rounded-xl border bg-white dark:bg-zinc-800/80 border-slate-200 dark:border-zinc-700/80 shrink-0" aria-label="Abrir menú">☰</button>
+          <div class="min-w-0">
+            <h1 id="topbar-title" class="text-sm sm:text-base font-bold truncate">Sesiones</h1>
+            <p id="topbar-subtitle" class="text-[11px] sm:text-xs truncate text-slate-500 dark:text-zinc-400">Year 2 · Spanish (Lengua)</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button id="btn-project" type="button" class="px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold border border-orange-300 dark:border-orange-500/40 bg-orange-50 dark:bg-orange-500/15 text-orange-800 dark:text-orange-200 hover:bg-orange-100 transition-colors">
+            ▶ <span class="hidden sm:inline">Proyectar (16:9)</span>
+          </button>
+          <button id="btn-export-json" type="button" class="px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 transition-opacity" title="Exporta el JSON exacto para docs/privado/rellenar_sesion.py">
+            ↓ <span class="hidden md:inline">Exportar JSON (.pptx)</span><span class="md:hidden">JSON</span>
+          </button>
+          <button id="btn-topbar-ai" type="button" class="px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-orange-600 to-amber-500 hover:brightness-110 shadow-sm">
+            ✨ <span class="hidden sm:inline">Copiloto IA</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- CUERPO -->
+      <main class="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-5 pb-24">
+
+        <!-- ============================================================ -->
+        <!-- VISTA 1: EDITOR DE SESIÓN                                    -->
+        <!-- ============================================================ -->
+        <section id="view-editor" class="space-y-5">
+
+          <!-- Barra de completitud y minutos -->
+          <div id="completeness-bar" class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <strong id="comp-label" class="text-sm font-extrabold tabular-nums">0 / 12 bloques listos</strong>
+                <span id="comp-min-pill" class="px-2 py-0.5 rounded-full text-[11px] font-bold border tabular-nums">60 / 60 min</span>
+                <select id="ses-estado" aria-label="Estado de la sesión" class="px-2.5 py-1 rounded-lg border text-xs font-semibold bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></select>
+              </div>
+              <div id="comp-missing" class="text-[11px] text-slate-500 dark:text-zinc-400"></div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-load-local-imgs" type="button" class="px-3 py-1.5 rounded-xl border text-xs font-semibold bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 hover:bg-slate-50" title="Previsualizar imágenes locales solo en memoria RAM durante esta sesión (no se suben)">
+                🖼️ Imágenes locales (<span id="local-img-count">0</span>)
+              </button>
+              <button id="btn-export-pptx-generic" type="button" class="px-3 py-1.5 rounded-xl border text-xs font-semibold bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 hover:bg-slate-50" title="Borrador rápido genérico. Para réplica fiel de la plantilla oficial usa Exportar JSON + docs/privado/rellenar_sesion.py">
+                PPTX genérico rápido
+              </button>
+              <button id="btn-duplicate-quick" type="button" class="px-3 py-1.5 rounded-xl border text-xs font-semibold bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 hover:bg-slate-50">
+                Duplicar
+              </button>
+            </div>
+          </div>
+
+          <div class="text-[11px] px-1 text-slate-500 dark:text-zinc-400">
+            <strong>Plantilla oficial:</strong> el botón principal <strong>Exportar JSON (.pptx)</strong> genera el esquema exacto para rellenar la plantilla oficial con <code>docs/privado/rellenar_sesion.py</code>. El botón <em>PPTX genérico rápido</em> es solo una vista alternativa opcional.
+          </div>
+
+          <!-- 1. PORTADA -->
+          <div class="rounded-2xl border p-4 sm:p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-base font-bold">1. Portada de la sesión</h2>
+              <span id="portada-block-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full border border-orange-300 bg-orange-50 text-orange-800 dark:bg-orange-500/15 dark:text-orange-200 dark:border-orange-500/40">(Lengua)</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div class="sm:col-span-2">
+                <label for="ses-titulo" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Título *</label>
+                <input id="ses-titulo" type="text" placeholder="Ej. Describimos nuestro lugar favorito" class="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+              <div>
+                <label for="ses-unidad" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Unidad</label>
+                <input id="ses-unidad" type="text" placeholder="Ej. U1" class="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+              <div>
+                <label for="ses-fecha" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Fecha *</label>
+                <input id="ses-fecha" type="date" class="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+
+              <div>
+                <label for="ses-asignatura" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Asignatura (bloque) *</label>
+                <select id="ses-asignatura" class="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+                  <option value="Spanish (Lengua)">Spanish (Lengua)</option>
+                  <option value="Spanish (Sociales)">Spanish (Sociales)</option>
+                  <option value="Otra">Otra (editable)</option>
+                </select>
+              </div>
+              <div id="ses-asignatura-otra-wrap" class="hidden">
+                <label for="ses-asignatura-otra" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Asignatura personalizada</label>
+                <input id="ses-asignatura-otra" type="text" placeholder="Ej. Tutoría / Repaso" class="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+              <div>
+                <label for="ses-curso" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Curso (editable 1º–7º) *</label>
+                <input id="ses-curso" type="text" list="courses-datalist" placeholder="Year 2 / Year 6" class="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+                <datalist id="courses-datalist"></datalist>
+              </div>
+              <div>
+                <label for="ses-grupo" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Grupo (core_app o libre)</label>
+                <input id="ses-grupo" type="text" list="groups-datalist" placeholder="Year 2 - Grupo A" class="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+                <datalist id="groups-datalist"></datalist>
+              </div>
+              <div>
+                <label for="ses-duracion" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Duración (min)</label>
+                <input id="ses-duracion" type="number" min="15" max="180" step="5" class="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 tabular-nums" />
+              </div>
+            </div>
+
+            <!-- Tipografía opcional para plantilla .pptx -->
+            <div class="pt-3 border-t border-slate-200/70 dark:border-zinc-800/80 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              <div>
+                <label for="ses-tip-familia" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Tipografía .pptx (opcional)</label>
+                <input id="ses-tip-familia" type="text" placeholder="Vacío en Year 6 · ej. Andika en Year 2" class="w-full px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+              <div>
+                <label for="ses-tip-tamano" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Tamaño pt .pptx (opcional)</label>
+                <input id="ses-tip-tamano" type="number" min="8" max="72" step="0.5" placeholder="Vacío = plantilla oficial" class="w-full px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 tabular-nums" />
+              </div>
+              <div class="text-[11px] text-slate-500 dark:text-zinc-400 pb-1">
+                En <strong>Year 6</strong> se deja vacío para respetar la fuente oficial; en <strong>Year 2</strong> se sugiere letra de imprenta clara.
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. FICHA DE SESIÓN -->
+          <div class="rounded-2xl border p-4 sm:p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 space-y-4">
+            <h2 class="text-base font-bold">2. Ficha de sesión (OA, criterios y vocabulario)</h2>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div>
+                <label for="ses-oa" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Objetivo de Aprendizaje (OA) *</label>
+                <textarea id="ses-oa" rows="3" placeholder="Ej. Reconocer y emplear adjetivos para describir un lugar cercano." class="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></textarea>
+              </div>
+              <div>
+                <label for="ses-criterios" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Criterios de éxito (uno por línea) *</label>
+                <textarea id="ses-criterios" rows="3" placeholder="Nombro un lugar cercano.&#10;Uso al menos dos adjetivos." class="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></textarea>
+              </div>
+            </div>
+
+            <!-- Vocabulario -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Vocabulario clave</span>
+                <button id="btn-add-vocab" type="button" class="text-xs font-semibold text-orange-700 dark:text-orange-400 hover:underline">+ Añadir término</button>
+              </div>
+              <div id="vocab-list" class="space-y-2"></div>
+            </div>
+
+            <!-- Referencia de libro + imágenes locales -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-slate-200/70 dark:border-zinc-800/80">
+              <div>
+                <label for="ses-ref-libro" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Referencia libro / página (solo indicador, sin copiar texto)</label>
+                <input id="ses-ref-libro" type="text" placeholder="Ej. Libro p. 46 · Actividad 1 (solo referencia)" class="w-full px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+              <div>
+                <label for="ses-ficha-imgs" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Imágenes locales ficha (nombres separados por coma)</label>
+                <input id="ses-ficha-imgs" type="text" placeholder="ej. captura_act1_p46.png" class="w-full px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+            </div>
+
+            <!-- Referentes CE automáticos -->
+            <div class="pt-2 border-t border-slate-200/70 dark:border-zinc-800/80 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  Referentes CE opcionales (<span id="ce-source-label">Lengua · 1º Ciclo</span>)
+                </span>
+                <span class="text-[11px] text-slate-400 dark:text-zinc-500">Se filtran automáticamente por asignatura y curso</span>
+              </div>
+              <div id="ce-chips-container" class="flex flex-wrap gap-1.5"></div>
+            </div>
+          </div>
+
+          <!-- 3. SECUENCIA FIJA DE 5 FASES -->
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+              <h2 class="text-base font-bold">3. Secuencia pedagógica obligatoria (5 fases en orden fijo)</h2>
+              <span id="phases-time-summary" class="text-xs font-bold tabular-nums text-slate-500 dark:text-zinc-400"></span>
+            </div>
+            <div id="phases-container" class="space-y-3"></div>
+          </div>
+
+          <!-- 4. ESCALERA DE 5 NIVELES DE RETO -->
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+              <h2 class="text-base font-bold">4. Escalera de retos de la Misión (5 niveles obligatorios)</h2>
+              <div class="text-xs text-slate-500 dark:text-zinc-400 font-semibold">Extra Mild → Mild → Spicy → Hot → Super Hot</div>
+            </div>
+            <div id="challenges-container" class="space-y-3"></div>
+          </div>
+
+          <!-- 5. REPASO OPCIONAL -->
+          <div class="rounded-2xl border p-4 sm:p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="inline-flex items-center gap-2.5 cursor-pointer">
+                <input id="ses-repaso-activo" type="checkbox" class="w-4 h-4 accent-orange-600" />
+                <span class="text-base font-bold">5. Material opcional de repaso (no obligatorio)</span>
+              </label>
+            </div>
+            <div id="year6-reminder-box" class="hidden rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50/90 dark:bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200 leading-relaxed"></div>
+            <div id="repaso-fields" class="hidden grid grid-cols-1 gap-3 pt-1">
+              <div>
+                <label for="ses-repaso-etiqueta" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Etiqueta del bloque</label>
+                <input id="ses-repaso-etiqueta" type="text" class="w-full px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+              <div>
+                <label for="ses-repaso-contenido" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Propuesta voluntaria</label>
+                <textarea id="ses-repaso-contenido" rows="3" placeholder="Ej. Actividad voluntaria coherente con la sesión (sin copiar ítems del assessment)." class="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></textarea>
+              </div>
+              <div>
+                <label for="ses-repaso-imgs" class="block text-xs font-semibold mb-1 text-slate-500 dark:text-zinc-400">Imágenes locales (nombres separados por coma)</label>
+                <input id="ses-repaso-imgs" type="text" placeholder="ej. repaso_opcional.png" class="w-full px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 6. NOTAS ADICIONALES POR DIAPOSITIVA -->
+          <div class="rounded-2xl border p-4 sm:p-5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-bold">6. Notas del orador por diapositiva (opcional, no proyectadas)</h2>
+              <button id="btn-add-slide-note" type="button" class="text-xs font-semibold text-orange-700 dark:text-orange-400 hover:underline">+ Añadir nota</button>
+            </div>
+            <div id="slide-notes-list" class="space-y-2"></div>
+          </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- VISTA 2: IMPRESIÓN A4 B/N                                    -->
+        <!-- ============================================================ -->
+        <section id="view-impresion" class="hidden space-y-4">
+          <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex gap-1 p-1 rounded-xl bg-slate-100 dark:bg-zinc-950 border border-slate-200/80 dark:border-zinc-800" role="tablist">
+                <button type="button" data-print-mode="alumnado" class="pm-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Hoja de retos (alumnado)</button>
+                <button type="button" data-print-mode="docente" class="pm-tab-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-all">Guía docente completa</button>
+              </div>
+              <select id="print-typo-select" aria-label="Tipografía de impresión" class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+                <option value="imprenta">Imprenta escolar (rec. Year 2)</option>
+                <option value="sans">Sans-serif estándar</option>
+                <option value="dua">Ampliada DUA (+20%)</option>
+              </select>
+            </div>
+            <button id="btn-print-now" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 text-white">
+              Imprimir / Guardar PDF A4 (B/N)
+            </button>
+          </div>
+          <div class="rounded-2xl border border-slate-300/80 dark:border-zinc-800 bg-slate-200/80 dark:bg-zinc-950 p-3 sm:p-6 overflow-x-auto">
+            <div id="print-preview-sheet" class="max-w-[205mm] mx-auto bg-white text-black shadow-xl p-5 sm:p-8 rounded-sm"></div>
+          </div>
+        </section>
+
+        <!-- ============================================================ -->
+        <!-- VISTA 3: BIBLIOTECA "MIS SESIONES"                           -->
+        <!-- ============================================================ -->
+        <section id="view-biblioteca" class="hidden space-y-4">
+          <div class="rounded-2xl border p-4 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold">Mis sesiones</h2>
+              <p class="text-xs text-slate-500 dark:text-zinc-400">Biblioteca local y en Firestore (<code>sesiones_app</code>). Duplica cualquier sesión en 1 clic entre grupos o cursos.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-lib-new" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-orange-600 hover:bg-orange-700">+ Nueva sesión</button>
+              <button id="btn-lib-import" type="button" class="px-3 py-2 rounded-xl border text-xs font-semibold bg-white dark:bg-zinc-800 border-slate-200 dark:border-zinc-700 hover:bg-slate-50">Importar JSON</button>
+              <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+            </div>
+          </div>
+
+          <div class="rounded-2xl border p-3.5 bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 flex flex-wrap gap-2.5">
+            <input id="lib-search" type="search" placeholder="Buscar por título, unidad o OA..." class="flex-1 min-w-[180px] px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+            <select id="lib-filter-course" class="px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+              <option value="all">Todos los cursos</option>
+            </select>
+            <select id="lib-filter-group" class="px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+              <option value="all">Todos los grupos</option>
+            </select>
+            <select id="lib-filter-block" class="px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+              <option value="all">Lengua y Sociales</option>
+              <option value="lengua">(Lengua)</option>
+              <option value="sociales">(Sociales)</option>
+              <option value="otra">Otra</option>
+            </select>
+            <select id="lib-filter-status" class="px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+              <option value="all">Todos los estados</option>
+            </select>
+            <input id="lib-filter-date" type="date" aria-label="Filtrar por fecha" class="px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+          </div>
+
+          <div id="library-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODO PIZARRA DIGITAL WEB 16:9 -->
+  <div id="whiteboard-overlay" class="hidden" role="dialog" aria-modal="true" aria-label="Modo Pizarra Digital 16:9"></div>
+
+  <!-- RAÍZ DE IMPRESIÓN A4 B/N -->
+  <div id="print-session-root" aria-hidden="true"></div>
+
+  <!-- MODAL: IMÁGENES LOCALES DE SESIÓN (SOLO RAM) -->
+  <div id="modal-local-imgs" class="modal-backdrop fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print" role="dialog" aria-modal="true">
+    <div class="rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800">
+      <div class="p-4 border-b border-slate-200/80 dark:border-zinc-800 flex justify-between items-center">
+        <h3 class="text-sm font-bold">Previsualizar imágenes locales (solo esta sesión)</h3>
+        <button data-close-modal="modal-local-imgs" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <p class="text-slate-600 dark:text-zinc-300 leading-relaxed">
+          Selecciona archivos PNG/JPG de tu equipo (ej. capturas de fichas o del libro). <strong>Nunca se suben a Firestore ni a Git</strong>; solo viven en memoria RAM mientras tengas la pestaña abierta para proyectarlas en la Pizarra 16:9. En el JSON exportado solo se guarda el nombre de archivo.
+        </p>
+        <input id="input-local-imgs" type="file" accept="image/*" multiple class="block w-full text-xs" />
+        <div id="loaded-local-imgs-list" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
+      </div>
+      <div class="p-3.5 border-t border-slate-200/80 dark:border-zinc-800 flex justify-between gap-2">
+        <button id="btn-clear-local-imgs" type="button" class="px-3 py-1.5 rounded-lg border text-xs font-semibold text-rose-600 border-rose-200">Vaciar memoria</button>
+        <button data-close-modal="modal-local-imgs" type="button" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: COPILOTO IA (BORRADOR COMPLETO) -->
+  <div id="modal-ai-copilot" class="modal-backdrop fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-5 no-print" role="dialog" aria-modal="true">
+    <div class="rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden border bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800">
+      <div class="p-4 border-b border-slate-200/80 dark:border-zinc-800 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold">Copiloto IA · Generar sesión completa</h3>
+          <p class="text-xs text-slate-500 dark:text-zinc-400">Genera las 5 fases y los 5 retos (Extra Mild → Super Hot) con vista previa editable. No envíes nombres reales ni diagnósticos.</p>
+        </div>
+        <button data-close-modal="modal-ai-copilot" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800">✕</button>
+      </div>
+      <div class="flex-1 overflow-y-auto p-4 space-y-3 text-xs sm:text-sm">
+        <div>
+          <label for="ai-topic" class="block text-xs font-bold mb-1 text-slate-500 dark:text-zinc-400">Tema o contenidos de la sesión</label>
+          <input id="ai-topic" type="text" placeholder="Ej. La Edad Media: al-Ándalus y reinos cristianos / Los adjetivos" class="w-full px-3 py-2 rounded-xl border bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+        </div>
+        <div>
+          <label for="ai-notes" class="block text-xs font-bold mb-1 text-slate-500 dark:text-zinc-400">Indicaciones pedagógicas opcionales</label>
+          <textarea id="ai-notes" rows="2" placeholder="Ej. Dinámica rápida de parejas y banco de palabras en Extra Mild." class="w-full px-3 py-2 rounded-xl border text-xs bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></textarea>
+        </div>
+        <label class="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
+          <input id="ai-include-repaso" type="checkbox" class="accent-orange-600" />
+          <span>Proponer también material opcional de repaso (voluntario)</span>
+        </label>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button id="btn-ai-open-cfg" type="button" class="text-xs font-semibold text-orange-700 dark:text-orange-400 hover:underline">Configurar API Key / modelo Gemini</button>
+          <div class="flex gap-2">
+            <button id="btn-ai-cancel" type="button" class="hidden px-3 py-2 rounded-xl border text-xs font-semibold border-rose-300 text-rose-700">Cancelar</button>
+            <button id="btn-ai-generate" type="button" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-orange-600 hover:bg-orange-700">✨ Generar borrador</button>
+          </div>
+        </div>
+        <div id="ai-error-box" class="hidden p-3 rounded-xl border border-rose-300 bg-rose-50 dark:bg-rose-500/10 text-xs text-rose-800 dark:text-rose-200"></div>
+        <div id="ai-preview-box" class="hidden p-3 rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-500/10 space-y-2 text-xs"></div>
+      </div>
+      <div class="p-4 border-t border-slate-200/80 dark:border-zinc-800 flex justify-end gap-2">
+        <button data-close-modal="modal-ai-copilot" type="button" class="px-4 py-2 rounded-xl border text-xs font-semibold">Cerrar</button>
+        <button id="btn-ai-apply" type="button" class="hidden px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700">Aplicar borrador a esta sesión</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REGENERAR UNA FASE O UN RETO -->
+  <div id="modal-ai-regen" class="modal-backdrop fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print" role="dialog" aria-modal="true">
+    <div class="rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800">
+      <div class="p-4 border-b border-slate-200/80 dark:border-zinc-800 flex justify-between items-center">
+        <h3 id="regen-title" class="text-sm font-bold">Regenerar elemento con IA</h3>
+        <button data-close-modal="modal-ai-regen" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs">
+        <textarea id="regen-hint" rows="2" placeholder="Indicación opcional (ej. más visual, en parejas, frases más cortas)..." class="w-full px-3 py-2 rounded-xl border bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></textarea>
+        <div id="regen-error" class="hidden p-2.5 rounded-lg border border-rose-300 bg-rose-50 dark:bg-rose-500/10 text-rose-800 dark:text-rose-200"></div>
+        <div id="regen-preview" class="hidden p-3 rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-500/10 space-y-2">
+          <strong class="text-emerald-800 dark:text-emerald-300">Propuesta editable:</strong>
+          <textarea id="regen-preview-text" rows="5" class="w-full px-2.5 py-2 rounded-lg border bg-white dark:bg-zinc-950 border-emerald-300 dark:border-emerald-500/40"></textarea>
+        </div>
+      </div>
+      <div class="p-3.5 border-t border-slate-200/80 dark:border-zinc-800 flex justify-end gap-2">
+        <button data-close-modal="modal-ai-regen" type="button" class="px-3.5 py-2 rounded-xl border text-xs font-semibold">Cancelar</button>
+        <button id="btn-regen-run" type="button" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-orange-600 hover:bg-orange-700">Generar propuesta</button>
+        <button id="btn-regen-apply" type="button" class="hidden px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700">Aplicar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GOOGLE AI STUDIO (_privateAi aislado) -->
+  <div id="modal-ai-settings" class="modal-backdrop fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print" role="dialog" aria-modal="true">
+    <div class="rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800">
+      <div class="p-5 border-b border-slate-200/80 dark:border-zinc-800 flex justify-between items-center">
+        <h3 class="text-base font-bold">Conexión con Google AI Studio</h3>
+        <button data-close-modal="modal-ai-settings" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800">✕</button>
+      </div>
+      <div class="p-5 space-y-4 text-sm">
+        <div class="p-3.5 rounded-xl border text-xs leading-relaxed bg-orange-50 dark:bg-orange-500/10 border-orange-200 dark:border-orange-500/30 text-orange-900 dark:text-orange-200">
+          Tu clave API se guarda solo en este dispositivo (<code>sesiones_private_ai</code>) y, si lo activas, en tu espacio privado <code>_privateAi</code> de Firestore (<code>sesiones_app/{userId}</code>). <strong>Nunca</strong> se incluye en el JSON exportado ni en Git.
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="cfg-api-key" class="text-xs font-bold uppercase text-slate-500">API Key</label>
+            <div class="flex items-center gap-2">
+              <span id="ai-key-status" class="text-[11px] font-semibold">Sin clave</span>
+              <button id="btn-clear-api-key" type="button" class="text-[11px] font-semibold text-rose-600 hover:underline">Limpiar</button>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <input id="cfg-api-key" type="password" autocomplete="off" placeholder="Pega tu clave de Google AI Studio" class="flex-1 px-3 py-2 rounded-xl border text-sm font-mono bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800" />
+            <button id="btn-toggle-key-vis" type="button" class="px-3 py-2 rounded-xl border text-xs font-semibold">Ver</button>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="cfg-gemini-model" class="text-xs font-bold uppercase text-slate-500">Modelo Gemini</label>
+            <button id="btn-detect-models" type="button" class="text-xs font-semibold text-orange-700 dark:text-orange-400 hover:underline">Detectar disponibles</button>
+          </div>
+          <select id="cfg-gemini-model" class="w-full px-3 py-2 rounded-xl border text-sm bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800">
+            <option value="gemini-2.5-flash">Gemini 2.5 Flash (Recomendado)</option>
+            <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (Más rápido)</option>
+            <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+          </select>
+          <p id="gemini-model-hint" class="text-[11px] text-slate-500 mt-1"></p>
+        </div>
+        <label class="flex items-start gap-2 text-xs text-slate-600 dark:text-zinc-300 cursor-pointer">
+          <input id="cfg-sync-ai-key" type="checkbox" checked class="mt-0.5 accent-orange-600" />
+          <span>Sincronizar esta API Key en mi Firestore privado (<code>_privateAi</code>).</span>
+        </label>
+      </div>
+      <div class="p-4 border-t border-slate-200/80 dark:border-zinc-800 flex justify-end gap-2">
+        <button data-close-modal="modal-ai-settings" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold border">Cerrar</button>
+        <button id="btn-save-ai-settings" type="button" class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-orange-600 hover:bg-orange-700">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CLOUD FIREBASE -->
+  <div id="modal-cloud" class="modal-backdrop fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print" role="dialog" aria-modal="true">
+    <div class="rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden border bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800">
+      <div class="p-5 border-b border-slate-200/80 dark:border-zinc-800 flex justify-between items-center">
+        <h3 class="text-base font-bold">Almacenamiento local y Firebase</h3>
+        <button data-close-modal="modal-cloud" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-800">✕</button>
+      </div>
+      <div class="p-5 space-y-4 text-sm">
+        <div id="cloud-status-banner" class="p-3 rounded-xl border border-orange-200 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/10 text-xs text-orange-900 dark:text-orange-200"></div>
+        <div id="cloud-auth-controls" class="flex flex-wrap gap-2"></div>
+        <details class="rounded-xl border border-slate-200 dark:border-zinc-800 p-3">
+          <summary class="cursor-pointer text-xs font-bold">Configuración Firebase personalizada (opcional)</summary>
+          <div class="mt-3 space-y-2">
+            <textarea id="firebase-config-input" rows="4" class="w-full p-2 rounded-xl border text-xs font-mono bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800"></textarea>
+            <div class="flex justify-end gap-2">
+              <button id="btn-reset-firebase-config" type="button" class="px-3 py-1.5 rounded-lg border text-xs font-semibold">Usar integrada</button>
+              <button id="btn-save-firebase-config" type="button" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-orange-600 text-white">Guardar</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMACIÓN -->
+  <div id="modal-confirm" class="modal-backdrop fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print" role="dialog" aria-modal="true">
+    <div class="rounded-2xl shadow-2xl w-full max-w-md border bg-white dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 p-5 space-y-4">
+      <h3 id="confirm-title" class="text-base font-bold">Confirmar acción</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 dark:text-zinc-300"></p>
+      <div class="flex justify-end gap-2">
+        <button data-close-modal="modal-confirm" type="button" class="px-4 py-2 rounded-xl border text-xs font-semibold">Cancelar</button>
+        <button id="btn-confirm-ok" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

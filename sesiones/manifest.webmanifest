@@ -1,0 +1,33 @@
+{
+  "id": "./",
+  "name": "Sesiones · Planificador y Presentador Obligatorio",
+  "short_name": "Sesiones",
+  "description": "Planificador de sesiones en 5 fases y 5 niveles de reto (Extra Mild → Super Hot), modo Pizarra 16:9, exportación JSON para plantilla .pptx, impresión A4 B/N y Copiloto IA.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f8fb",
+  "theme_color": "#ea580c",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'lectura-';
-const CACHE_NAME = 'lectura-v7';
+const CACHE_NAME = 'lectura-v8';
 
 const ASSETS = [
   './',

@@ -96,6 +96,9 @@ function summarizeCollectionCount(slug, data) {
   if (slug === 'examenes') {
     return `${Array.isArray(data.exams) ? data.exams.length : 0} examen(es)`;
   }
+  if (slug === 'sesiones') {
+    return `${Array.isArray(data.sessions) ? data.sessions.length : 0} sesión(es)`;
+  }
   if (Array.isArray(data.evaluations)) {
     return `${data.evaluations.length} eval.`;
   }

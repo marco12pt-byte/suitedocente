@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-label="Sesiones SuiteDocente">
+  <defs>
+    <linearGradient id="ses-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f97316"/>
+      <stop offset="52%" stop-color="#ea580c"/>
+      <stop offset="100%" stop-color="#9a3412"/>
+    </linearGradient>
+    <linearGradient id="ses-spark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="44" fill="url(#ses-bg)"/>
+  <rect x="5" y="5" width="182" height="182" rx="39" fill="none" stroke="#ffffff" stroke-opacity="0.2" stroke-width="3"/>
+  <!-- Stand legs -->
+  <path d="M96 130v20M76 154l20-8 20 8" fill="none" stroke="#ffedd5" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 16:9 Slide screen -->
+  <rect x="28" y="42" width="136" height="88" rx="14" fill="#ffffff" fill-opacity="0.98"/>
+  <!-- Slide header bar -->
+  <rect x="42" y="56" width="68" height="9" rx="4.5" fill="#ea580c"/>
+  <rect x="42" y="71" width="96" height="6" rx="3" fill="#fed7aa"/>
+  <rect x="42" y="83" width="76" height="5" rx="2.5" fill="#94a3b8" fill-opacity="0.65"/>
+  <!-- 5 challenge circles (Extra Mild -> Super Hot) -->
+  <circle cx="50" cy="109" r="8" fill="#86efac" stroke="#15803d" stroke-width="2.2"/>
+  <circle cx="72" cy="109" r="8" fill="#fde047" stroke="#a16207" stroke-width="2.2"/>
+  <circle cx="94" cy="109" r="8" fill="#fdba74" stroke="#c2410c" stroke-width="2.2"/>
+  <circle cx="116" cy="109" r="8" fill="#fb7185" stroke="#be123c" stroke-width="2.2"/>
+  <circle cx="138" cy="109" r="8" fill="#ef4444" stroke="#7f1d1d" stroke-width="2.2"/>
+  <!-- AI sparkle badge -->
+  <circle cx="146" cy="46" r="21" fill="#7c2d12" stroke="#ffffff" stroke-width="3.5"/>
+  <path d="M146 33l3.2 9.8L159 46l-9.8 3.2L146 59l-3.2-9.8L133 46l9.8-3.2z" fill="url(#ses-spark)"/>
+</svg>
